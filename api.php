@@ -157,13 +157,16 @@ function collectDownlinesRecursive(PDO $pdo, string $sponsorId, int $level = 1):
 }
 
 function isStaffRole(string $role): bool {
-    return in_array(strtolower($role), ['superadmin', 'admin', 'manager', 'inventory_manager', 'event_manager', 'order_scheduler', 'doctor'], true);
+    return in_array(strtolower($role), ['superadmin', 'admin', 'manager', 'receptionist', 'inventory_manager', 'event_manager', 'order_scheduler', 'doctor'], true);
 }
 
 function hasStaffPermission(?array $user, string $perm): bool {
     if (!$user) return false;
     $role = strtolower($user['role'] ?? '');
-    if (in_array($role, ['superadmin', 'admin', 'manager'], true)) return true;
+    if (in_array($role, ['superadmin', 'admin'], true)) return true;
+    if (in_array($role, ['manager', 'receptionist'], true)) {
+        return in_array($perm, ['medical', 'inventory', 'orders', 'events'], true);
+    }
     $perms = json_decode($user['permissions_json'] ?? '[]', true);
     if (is_array($perms) && in_array($perm, $perms, true)) return true;
     return ($role === 'inventory_manager' && $perm === 'inventory')
@@ -1408,6 +1411,11 @@ if ($action === 'save_product' && $requestMethod === 'POST') {
     $status = ($stock <= 0) ? 'Out of Stock' : (($stock <= $threshold) ? 'Low Stock' : 'In Stock');
 
     if ($id > 0) {
+        $prevStmt = $pdo->prepare("SELECT stock_quantity FROM products WHERE id = ? LIMIT 1");
+        $prevStmt->execute([$id]);
+        $prevQty = (int)($prevStmt->fetchColumn() ?: 0);
+        $adjNote = trim($input['adjustment_note'] ?? '');
+
         $stmt = $pdo->prepare("
             UPDATE products SET 
                 code = ?, name = ?, category = ?, original_price = ?, discount_pct = ?, price = ?,
@@ -1415,7 +1423,9 @@ if ($action === 'save_product' && $requestMethod === 'POST') {
             WHERE id = ?
         ");
         $stmt->execute([$code, $name, $category, $origPrice, $discountPct, $price, $bv, $stock, $threshold, $showPrice, $img, $desc, $status, $id]);
-        logTelemetry($pdo, 'INVENTORY_UPDATE', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Updated product: $name ($code)", 'INFO', ['product_id' => $id, 'stock' => $stock]);
+        $delta = $stock - $prevQty;
+        $descMsg = "Updated product: $name ($code) • Stock: {$prevQty} -> {$stock}" . ($delta !== 0 ? " (" . ($delta > 0 ? "+{$delta}" : "{$delta}") . ")" : "") . ($adjNote !== '' ? " • Note: {$adjNote}" : "");
+        logTelemetry($pdo, $delta !== 0 ? 'STOCK_ADJUSTMENT' : 'INVENTORY_UPDATE', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', $descMsg, 'INFO', ['product_id' => $id, 'previous_stock' => $prevQty, 'new_stock' => $stock, 'delta' => $delta, 'note' => $adjNote]);
     } else {
         $stmt = $pdo->prepare("
             INSERT INTO products (code, name, category, original_price, discount_pct, price, bv, opening_stock, stock_added, stock_quantity, reorder_threshold, units_sold, show_price, is_featured, image_url, description, status)
@@ -2295,6 +2305,9 @@ if ($action === 'set_opening_stock' && $requestMethod === 'POST') {
 
     $pdo->prepare("INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json) VALUES ('OPENING_STOCK', ?, ?, ?, ?, ?, ?, ?, 'APPLIED_TO_LEDGER', ?, ?)")
         ->execute([$prod['id'], $prod['code'], $prod['name'], $openingQty, $docRef, $openingQty, $openingQty, $actorName, json_encode(['notes' => "Opening stock reset to {$openingQty} units"])]);
+
+    $openNote = trim($input['notes'] ?? '');
+    logTelemetry($pdo, 'STOCK_ADJUSTMENT', $actorName, $user ? $user['norland_id'] : null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Set Opening Stock for {$prod['name']} ({$prod['code']}) to {$openingQty} units" . ($openNote !== '' ? " • Note: {$openNote}" : ""), 'INFO', ['product_id' => $prod['id'], 'opening_stock' => $openingQty, 'ref' => $docRef, 'note' => $openNote]);
 
     respond(['status' => 'success', 'opening_stock' => $openingQty, 'stock_quantity' => $openingQty]);
 }
@@ -3440,7 +3453,48 @@ if ($action === 'update_appointment_status' && $requestMethod === 'POST') {
         respond(['status' => 'error', 'message' => 'Invalid appointment status.'], 422);
     }
     $pdo->prepare("UPDATE medical_appointments SET status = ? WHERE id = ?")->execute([$status, $id]);
+    logTelemetry($pdo, 'CLINIC_APPOINTMENT', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Updated appointment #{$id} status to {$status}", 'INFO', ['appointment_id' => $id, 'status' => $status]);
     respond(['status' => 'success', 'id' => $id, 'new_status' => $status]);
+}
+
+if ($action === 'collect_clinic_fee' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || !hasStaffPermission($user, 'medical') || strtolower($user['role'] ?? '') === 'doctor') {
+        respond(['status' => 'error', 'message' => 'Receptionist, Manager, or Super Admin permission required to collect clinic fees.'], 403);
+    }
+    $id = (int)($input['id'] ?? 0);
+    $feeUgx = max(0, (float)($input['fee_ugx'] ?? 250000));
+    $fx = getLatestUsdUgxRate(false);
+    $rate = (float)($fx['rate'] ?? 4350);
+    $feeUsd = round($feeUgx / ($rate > 0 ? $rate : 4350), 2);
+    $sendToDoctor = !isset($input['send_to_doctor']) || !empty($input['send_to_doctor']);
+
+    $st = $pdo->prepare("SELECT * FROM medical_appointments WHERE id = ? LIMIT 1");
+    $st->execute([$id]);
+    $apt = $st->fetch();
+    if (!$apt) respond(['status' => 'error', 'message' => 'Appointment not found.'], 404);
+
+    $newStatus = $sendToDoctor ? 'CHECKED_IN' : $apt['status'];
+    $pdo->prepare("UPDATE medical_appointments SET payment_status = 'PAID', consultation_fee_usd = ?, status = ? WHERE id = ?")
+        ->execute([$feeUsd, $newStatus, $id]);
+
+    logTelemetry($pdo, 'CLINIC_FEE_COLLECTED', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Collected UGX " . number_format($feeUgx) . " (\${$feeUsd}) consultation+checkup fee for {$apt['patient_name']} ({$apt['appointment_code']}) and set status {$newStatus}", 'SUCCESS', ['appointment_id' => $id, 'fee_ugx' => $feeUgx, 'fee_usd' => $feeUsd, 'status' => $newStatus]);
+
+    respond(['status' => 'success', 'id' => $id, 'fee_ugx' => $feeUgx, 'fee_usd' => $feeUsd, 'new_status' => $newStatus]);
+}
+
+if ($action === 'shift_checkin' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || !isStaffRole($user['role'] ?? '')) {
+        respond(['status' => 'error', 'message' => 'Staff authentication required.'], 403);
+    }
+    $eatNow = new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi'));
+    $today = $eatNow->format('Y-m-d');
+    $key = 'shift_checkin_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $user['norland_id']) . '_' . $today;
+    $stamp = $eatNow->format('Y-m-d H:i:s') . ' EAT';
+    setAppSetting($pdo, $key, $stamp);
+    logTelemetry($pdo, 'SHIFT_CHECKIN', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} ({$user['role']}) checked in & started shift at {$stamp}", 'SUCCESS', ['role' => $user['role'], 'checked_in_at' => $stamp]);
+    respond(['status' => 'success', 'checked_in_at' => $stamp, 'date' => $today]);
 }
 
 if ($action === 'submit_consultation' && $requestMethod === 'POST') {

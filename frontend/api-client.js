@@ -1477,6 +1477,34 @@
       return { ok: true, status: 200, data: { status: 'sent', recipient: db._superadmin_report_email || 'edson@norwell.com', eat_now: todayEat + ' EAT' } };
     }
 
+    if (action === 'shift_checkin') {
+      const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' EAT';
+      db.datalogs.unshift({
+        time_str: nowStr,
+        event_id: 'LOG-' + Math.floor(9100 + Math.random() * 800),
+        category: 'SHIFT_CHECKIN',
+        actor_name: 'Staff Member',
+        actor_norland_id: 'NL-STAFF',
+        ip_node: 'Operations Desk',
+        description: `Checked in & started shift at ${stamp}`,
+        severity: 'SUCCESS',
+        payload: { checked_in_at: stamp }
+      });
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', checked_in_at: stamp } };
+    }
+
+    if (action === 'collect_clinic_fee') {
+      const apt = (db.medical_appointments || []).find(a => Number(a.id) === Number(body.id));
+      if (apt) {
+        apt.payment_status = 'PAID';
+        apt.consultation_fee_usd = Math.round((Number(body.fee_ugx || 250000) / 4350) * 100) / 100;
+        apt.status = 'CHECKED_IN';
+        saveLocalDb(db);
+      }
+      return { ok: true, status: 200, data: { status: 'success', fee_ugx: Number(body.fee_ugx || 250000), new_status: 'CHECKED_IN' } };
+    }
+
     if (action === 'verify_staff_otp') {
       const sa = (db.distributors || []).find(u => u.norland_id === 'NL-778201') || db.distributors[0];
       if (!sa) return { ok: false, status: 404, data: { status: 'error', message: 'Staff account not found.' } };
