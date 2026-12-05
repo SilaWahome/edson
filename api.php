@@ -1,0 +1,3405 @@
+<?php
+// api.php - Unified Norwell & Norland WAMP PHP/MySQL/SQLite REST API
+
+ob_start();
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
+
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+
+$requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if ($requestMethod === 'OPTIONS') {
+    ob_end_clean();
+    http_response_code(200);
+    exit;
+}
+
+function respond(array $data, int $code = 200): void {
+    if (ob_get_length()) {
+        ob_clean();
+    }
+    http_response_code($code);
+    echo json_encode($data);
+    exit;
+}
+
+register_shutdown_function(function () {
+    $err = error_get_last();
+    if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        if (ob_get_length()) {
+            ob_clean();
+        }
+        http_response_code(500);
+        echo json_encode(['status' => 'error', 'message' => 'Server error: ' . $err['message']]);
+    }
+});
+
+require_once __DIR__ . '/db_setup.php';
+require_once __DIR__ . '/config.php';
+
+try {
+    $pdo = getDbConnection();
+} catch (Throwable $e) {
+    respond(['status' => 'error', 'message' => 'Database connection failed: ' . $e->getMessage()], 500);
+}
+
+$action = $_GET['action'] ?? ($_POST['action'] ?? '');
+$rawBody = file_get_contents('php://input');
+$jsonInput = json_decode($rawBody ?: '{}', true);
+if (!is_array($jsonInput)) {
+    $jsonInput = [];
+}
+$input = array_merge($_POST, $jsonInput);
+if (empty($input) && isset($test_input) && is_array($test_input)) {
+    $input = $test_input;
+} elseif (empty($input) && isset($GLOBALS['test_input']) && is_array($GLOBALS['test_input'])) {
+    $input = $GLOBALS['test_input'];
+}
+
+function getBearerToken(): ?string {
+    $headers = function_exists('getallheaders') ? getallheaders() : [];
+    $auth = $headers['Authorization'] ?? $headers['authorization'] ?? ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+    if (preg_match('/Bearer\s+(.+)/i', $auth, $m)) {
+        return trim($m[1]);
+    }
+    return $_GET['token'] ?? null;
+}
+
+function logTelemetry(PDO $pdo, string $cat, string $actorName, ?string $actorId, string $ipNode, string $desc, string $sev, array $payload = []): void {
+    $eventId = 'LOG-' . rand(9100, 9999);
+    $stmt = $pdo->prepare("
+        INSERT INTO datalogs (event_id, category, actor_name, actor_norland_id, ip_node, description, severity, payload_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ");
+    $stmt->execute([$eventId, $cat, $actorName, $actorId, $ipNode, $desc, $sev, json_encode($payload)]);
+}
+
+function createSessionToken(PDO $pdo, string $norlandId): string {
+    $token = 'nl_tok_' . bin2hex(random_bytes(20));
+    $stmt = $pdo->prepare("INSERT INTO user_sessions (token, norland_id) VALUES (?, ?)");
+    $stmt->execute([$token, $norlandId]);
+    return $token;
+}
+
+function getAuthenticatedUser(PDO $pdo): ?array {
+    $token = getBearerToken();
+    if (!$token) return null;
+
+    $stmt = $pdo->prepare("
+        SELECT d.* FROM user_sessions s
+        JOIN distributors d ON d.norland_id = s.norland_id
+        WHERE s.token = ?
+        LIMIT 1
+    ");
+    $stmt->execute([$token]);
+    $user = $stmt->fetch() ?: null;
+    if ($user && strtolower($user['status'] ?? 'Active') === 'suspended') {
+        return null;
+    }
+    return $user;
+}
+
+function gaugeIncomeTier(float $m1, float $m2, float $m3): array {
+    $monthsAt300 = ($m1 >= 300 ? 1 : 0) + ($m2 >= 300 ? 1 : 0) + ($m3 >= 300 ? 1 : 0);
+    $monthsAt500 = ($m1 >= 500 ? 1 : 0) + ($m2 >= 500 ? 1 : 0) + ($m3 >= 500 ? 1 : 0);
+
+    if ($monthsAt500 === 3) {
+        $tier = 'High Performer';
+        $rule = '$500+ Monthly (3/3 Months)';
+    } elseif ($monthsAt300 === 3) {
+        $tier = 'Middle Level';
+        $rule = '$300+ Consistently (3/3 Months)';
+    } else {
+        $tier = 'Entry Level';
+        $rule = $monthsAt300 >= 1 ? "{$monthsAt300}/3 Months at \$300+" : 'Building Toward $300/mo';
+    }
+
+    return [
+        'tier' => $tier,
+        'rule' => $rule,
+        'months' => [$m1, $m2, $m3],
+        'avg_monthly' => round(($m1 + $m2 + $m3) / 3, 2)
+    ];
+}
+
+function collectDownlinesRecursive(PDO $pdo, string $sponsorId, int $level = 1): array {
+    $stmt = $pdo->prepare("SELECT id, norland_id, username, role, name, email, phone, country, sponsor_id, leg, rank_title, personal_bv, group_bv, total_sales_usd, income_m1_usd, income_m2_usd, income_m3_usd, avatar_url, status, created_at, member_status, existing_norland_id, entry_tier, current_monthly_sales, projected_monthly_sales, cluster_category, consecutive_months_maintained, masterclass_claimed FROM distributors WHERE sponsor_id = ?");
+    $stmt->execute([$sponsorId]);
+    $children = $stmt->fetchAll();
+
+    $result = [];
+    foreach ($children as $child) {
+        $child['level'] = $level;
+        $child['income_status'] = gaugeIncomeTier(
+            (float) ($child['income_m1_usd'] ?? 0),
+            (float) ($child['income_m2_usd'] ?? 0),
+            (float) ($child['income_m3_usd'] ?? 0)
+        );
+        $result[] = $child;
+        $descendants = collectDownlinesRecursive($pdo, $child['norland_id'], $level + 1);
+        foreach ($descendants as $desc) {
+            $result[] = $desc;
+        }
+    }
+    return $result;
+}
+
+function isStaffRole(string $role): bool {
+    return in_array(strtolower($role), ['superadmin', 'admin', 'manager', 'inventory_manager', 'event_manager', 'order_scheduler', 'doctor'], true);
+}
+
+function hasStaffPermission(?array $user, string $perm): bool {
+    if (!$user) return false;
+    $role = strtolower($user['role'] ?? '');
+    if (in_array($role, ['superadmin', 'admin', 'manager'], true)) return true;
+    $perms = json_decode($user['permissions_json'] ?? '[]', true);
+    if (is_array($perms) && in_array($perm, $perms, true)) return true;
+    return ($role === 'inventory_manager' && $perm === 'inventory')
+        || ($role === 'event_manager' && $perm === 'events')
+        || ($role === 'order_scheduler' && $perm === 'orders')
+        || ($role === 'doctor' && $perm === 'medical');
+}
+
+// ================= ROUTER =================
+
+if ($action === 'login' && $requestMethod === 'POST') {
+    $identifier = trim($input['identifier'] ?? '');
+    $password = (string) ($input['password'] ?? '');
+
+    if ($identifier === '' || $password === '') {
+        respond(['status' => 'error', 'message' => 'Please enter your username / Norland ID and password.'], 422);
+    }
+
+    $stmt = $pdo->prepare("SELECT * FROM distributors WHERE norland_id = ? OR email = ? OR username = ? LIMIT 1");
+    $stmt->execute([$identifier, $identifier, $identifier]);
+    $user = $stmt->fetch();
+
+    if (!$user || !password_verify($password, $user['password_hash'])) {
+        logTelemetry($pdo, 'AUTH_LOGIN', $identifier, null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Failed login attempt for '$identifier'", 'WARNING', ['identifier' => $identifier]);
+        respond(['status' => 'error', 'message' => 'Invalid username, Norland ID, or password.'], 401);
+    }
+
+    if (strtolower($user['status'] ?? 'Active') === 'suspended') {
+        respond(['status' => 'error', 'message' => 'Your account has been suspended. Please contact the Super Admin.'], 403);
+    }
+
+    $expectedRole = strtolower(trim($input['expected_role'] ?? ''));
+    $actualRole = strtolower(trim($user['role'] ?? 'distributor'));
+    if ($expectedRole !== '') {
+        $roleMatches = ($expectedRole === $actualRole) || ($expectedRole === 'superadmin' && $actualRole === 'admin');
+        if (!$roleMatches) {
+            logTelemetry($pdo, 'SECURITY_ALERT', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Blocked role-layer sign-in attempt: {$user['name']} ({$actualRole}) tried '{$expectedRole}' layer", 'WARNING', ['expected_role' => $expectedRole, 'actual_role' => $actualRole]);
+            respond(['status' => 'error', 'message' => "Access Layer Denied: Your account role is '{$actualRole}', so you cannot sign in as '{$expectedRole}'."], 403);
+        }
+    }
+
+    $token = createSessionToken($pdo, $user['norland_id']);
+    logTelemetry($pdo, 'AUTH_LOGIN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} signed in ({$user['role']})", 'SUCCESS', ['norland_id' => $user['norland_id'], 'role' => $user['role']]);
+
+    unset($user['password_hash']);
+    $redirect = isStaffRole($user['role'] ?? '') ? './admin.html' : './mockup.html';
+    respond(['status' => 'success', 'token' => $token, 'user' => $user, 'redirect' => $redirect]);
+}
+
+if ($action === 'register' && $requestMethod === 'POST') {
+    $authAdmin = getAuthenticatedUser($pdo);
+    if (!$authAdmin || !in_array(strtolower($authAdmin['role'] ?? ''), ['superadmin', 'admin'], true)) {
+        respond(['status' => 'error', 'message' => 'Only Admin has permission to add or register new users.'], 403);
+    }
+
+    $name = trim($input['name'] ?? '');
+    $email = trim($input['email'] ?? '');
+    $phone = trim($input['phone'] ?? '');
+    $country = trim($input['country'] ?? 'KE');
+    $sponsorId = trim($input['sponsor_id'] ?? '');
+    $password = (string) ($input['password'] ?? '');
+
+    // Member status classification: EXISTING Norland Member vs NEW Prospect
+    $memberStatus = strtoupper(trim($input['member_status'] ?? 'NEW'));
+    if ($memberStatus !== 'EXISTING') {
+        $memberStatus = 'NEW';
+    }
+    $existingNorlandId = trim($input['existing_norland_id'] ?? '');
+    $norlandIdInput = trim($input['norland_id'] ?? $existingNorlandId);
+    $currentRank = trim($input['current_rank'] ?? ($input['rank_title'] ?? 'Distributor'));
+    $entryTier = trim($input['entry_tier'] ?? ($memberStatus === 'EXISTING' ? $currentRank : 'Senior Member (Standard)'));
+
+    // Performance and Clustering Fields (PV defaults to 50 if omitted)
+    $personalBv = max(0, (int)($input['pv'] ?? ($input['personal_bv'] ?? ($input['current_bv'] ?? 50))));
+    $currentMonthlySales = (float)($input['current_monthly_sales'] ?? ($input['current_sales'] ?? 0.0));
+    $projectedMonthlySales = (float)($input['projected_monthly_sales'] ?? ($input['projected_sales'] ?? 0.0));
+
+    // Dynamic Clustering logic: Graduate, Middle Level, High Potential
+    if ($projectedMonthlySales >= 3000.0 || $currentMonthlySales >= 3000.0 || $personalBv >= 3000) {
+        $clusterCategory = 'High Potential';
+    } elseif ($projectedMonthlySales >= 1000.0 || $currentMonthlySales >= 1000.0 || $personalBv >= 1000) {
+        $clusterCategory = 'Middle Level';
+    } else {
+        $clusterCategory = 'Graduate';
+    }
+    $consecutiveMonthsMaintained = 1;
+    $masterclassClaimed = 0;
+
+    if ($name === '' || $email === '' || strlen($password) < 6) {
+        respond(['status' => 'error', 'message' => 'Name, valid email, and password (6+ chars) are required.'], 422);
+    }
+
+    $check = $pdo->prepare("SELECT id FROM distributors WHERE email = ? LIMIT 1");
+    $check->execute([$email]);
+    if ($check->fetch()) {
+        respond(['status' => 'error', 'message' => 'An account with this email already exists. Please log in.'], 409);
+    }
+
+    // Determine Norland ID (use provided Norland ID if given, otherwise auto-generate)
+    if ($norlandIdInput !== '') {
+        $cleanId = strtoupper(preg_replace('/[^a-zA-Z0-9_-]/', '', $norlandIdInput));
+        if (!str_starts_with($cleanId, 'NL-')) {
+            $cleanId = 'NL-' . $cleanId;
+        }
+        $checkId = $pdo->prepare("SELECT id FROM distributors WHERE norland_id = ? LIMIT 1");
+        $checkId->execute([$cleanId]);
+        if ($checkId->fetch()) {
+            respond(['status' => 'error', 'message' => "Norland ID $cleanId is already registered in the system. Please log in."], 409);
+        }
+        $norlandId = $cleanId;
+        $rankTitle = $currentRank ?: 'Distributor';
+    } else {
+        $norlandId = 'NL-' . rand(10000, 99999);
+        $rankTitle = $memberStatus === 'EXISTING' ? $currentRank : 'Distributor';
+    }
+
+    if ($sponsorId === '') {
+        $sponsorId = 'NL-778201';
+    } else {
+        $spCheck = $pdo->prepare("SELECT norland_id FROM distributors WHERE norland_id = ? LIMIT 1");
+        $spCheck->execute([$sponsorId]);
+        if (!$spCheck->fetch()) {
+            $sponsorId = 'NL-778201';
+        }
+    }
+
+    $username = strtolower(preg_replace('/[^a-z0-9]/i', '.', $name)) . rand(10, 99);
+    $leg = (rand(0, 1) === 0) ? 'LEFT' : 'RIGHT';
+    $hash = password_hash($password, PASSWORD_DEFAULT);
+
+    $stmt = $pdo->prepare("
+        INSERT INTO distributors (
+            norland_id, username, role, name, email, phone, country,
+            password_hash, sponsor_id, leg, rank_title, personal_bv, group_bv,
+            total_sales_usd, avatar_url, member_status, existing_norland_id, entry_tier,
+            current_monthly_sales, projected_monthly_sales, cluster_category, consecutive_months_maintained, masterclass_claimed
+        ) VALUES (?, ?, 'distributor', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, './new-3.jpg', ?, ?, ?, ?, ?, ?, ?, ?)
+    ");
+    $stmt->execute([
+        $norlandId, $username, $name, $email, $phone, $country,
+        $hash, $sponsorId, $leg, $rankTitle, $personalBv, $personalBv, $currentMonthlySales,
+        $memberStatus, $existingNorlandId ?: null, $entryTier,
+        $currentMonthlySales, $projectedMonthlySales, $clusterCategory, $consecutiveMonthsMaintained, $masterclassClaimed
+    ]);
+
+    // Accumulate PV upward through every upline in the sponsorship tree (Me <- A <- B)
+    if ($personalBv > 0 && $sponsorId !== '') {
+        $visited = [$norlandId => true];
+        $curUpline = $sponsorId;
+        $upFetch = $pdo->prepare("SELECT norland_id, sponsor_id FROM distributors WHERE norland_id = ? LIMIT 1");
+        $upAdd = $pdo->prepare("UPDATE distributors SET group_bv = group_bv + ? WHERE norland_id = ?");
+        while ($curUpline !== '' && !isset($visited[$curUpline])) {
+            $visited[$curUpline] = true;
+            $upFetch->execute([$curUpline]);
+            $uRow = $upFetch->fetch();
+            if (!$uRow) break;
+            $upAdd->execute([$personalBv, $curUpline]);
+            $curUpline = trim($uRow['sponsor_id'] ?? '');
+        }
+    }
+
+    // Increment site subscribers count
+    $pdo->exec("UPDATE site_metrics SET metric_value = metric_value + 1 WHERE metric_key = 'site_subscribers'");
+
+    $descText = ($memberStatus === 'EXISTING') 
+        ? "Existing Norland Member $name ($norlandId - $rankTitle) enrolled under $sponsorId"
+        : "New distributor $name ($country) enrolled under $sponsorId";
+
+    logTelemetry($pdo, 'DOWNLINE_EVENT', $name, $norlandId, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', $descText, 'SUCCESS', [
+        'norland_id' => $norlandId,
+        'country' => $country,
+        'sponsor_id' => $sponsorId,
+        'member_status' => $memberStatus,
+        'existing_id' => $existingNorlandId,
+        'rank' => $rankTitle
+    ]);
+
+    $uStmt = $pdo->prepare("SELECT id, norland_id, username, role, name, email, phone, country, sponsor_id, leg, rank_title, personal_bv, group_bv, total_sales_usd, avatar_url, status, member_status, existing_norland_id, entry_tier, current_monthly_sales, projected_monthly_sales, cluster_category, consecutive_months_maintained, masterclass_claimed FROM distributors WHERE norland_id = ?");
+    $uStmt->execute([$norlandId]);
+
+    respond(['status' => 'success', 'user' => $uStmt->fetch()]);
+}
+
+if ($action === 'google_login' && $requestMethod === 'POST') {
+    $email = trim($input['email'] ?? ($_POST['email'] ?? ''));
+    $credential = trim($input['credential'] ?? ($input['id_token'] ?? ''));
+    $name = trim($input['name'] ?? '');
+    $avatar = trim($input['picture'] ?? ($input['avatar_url'] ?? ''));
+
+    // If Google OAuth JWT credential was provided, decode its payload
+    if ($credential) {
+        $jwtParts = explode('.', $credential);
+        if (count($jwtParts) >= 2) {
+            $payloadJson = base64_decode(strtr($jwtParts[1], '-_', '+/'));
+            $googlePayload = json_decode($payloadJson, true);
+            if (is_array($googlePayload) && !empty($googlePayload['email'])) {
+                $email = trim($googlePayload['email']);
+                if (empty($name) && !empty($googlePayload['name'])) {
+                    $name = trim($googlePayload['name']);
+                }
+                if (empty($avatar) && !empty($googlePayload['picture'])) {
+                    $avatar = trim($googlePayload['picture']);
+                }
+            }
+        }
+    }
+    
+    if ($email === '') {
+        respond(['status' => 'error', 'message' => 'A verified Google account email is required to sign in.'], 400);
+    }
+    $stmt = $pdo->prepare("SELECT id, norland_id, username, role, name, email, phone, country, sponsor_id, leg, rank_title, personal_bv, group_bv, total_sales_usd, avatar_url, status, member_status, existing_norland_id, entry_tier, current_monthly_sales, projected_monthly_sales, cluster_category, consecutive_months_maintained, masterclass_claimed FROM distributors WHERE email = ? OR norland_id = ? OR username = ? LIMIT 1");
+    $stmt->execute([$email, $email, $email]);
+    $user = $stmt->fetch();
+
+    if (!$user) {
+        respond(['status' => 'error', 'message' => "No Norwell account found matching Google account '$email'. Contact the Administrator."], 404);
+    }
+    if (in_array(strtolower($user['role'] ?? ''), ['superadmin', 'admin'], true) && $credential === '') {
+        respond(['status' => 'error', 'message' => 'Super Admin accounts require password or verified Google OAuth token sign-in.'], 403);
+    }
+    if (strtolower($user['status'] ?? 'Active') === 'suspended') {
+        respond(['status' => 'error', 'message' => 'Your account has been suspended. Please contact the Super Admin.'], 403);
+    }
+
+    $expectedRole = strtolower(trim($input['expected_role'] ?? ''));
+    $actualRole = strtolower(trim($user['role'] ?? 'distributor'));
+    if ($expectedRole !== '') {
+        $roleMatches = ($expectedRole === $actualRole) || ($expectedRole === 'superadmin' && $actualRole === 'admin');
+        if (!$roleMatches) {
+            logTelemetry($pdo, 'SECURITY_ALERT', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Blocked role-layer sign-in attempt: {$user['name']} ({$actualRole}) tried '{$expectedRole}' layer", 'WARNING', ['expected_role' => $expectedRole, 'actual_role' => $actualRole]);
+            respond(['status' => 'error', 'message' => "Access Layer Denied: Your account role is '{$actualRole}', so you cannot sign in as '{$expectedRole}'."], 403);
+        }
+    }
+
+    $token = createSessionToken($pdo, $user['norland_id']);
+    $redirect = isStaffRole($user['role'] ?? '') ? './admin.html' : './mockup.html';
+    logTelemetry($pdo, 'AUTH_LOGIN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} signed in via Google OAuth ({$user['role']})", 'SUCCESS', ['method' => 'google_oauth', 'role' => $user['role'], 'email' => $user['email']]);
+    respond(['status' => 'success', 'token' => $token, 'user' => $user, 'redirect' => $redirect]);
+}
+
+if ($action === 'dashboard' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user) {
+        respond(['status' => 'error', 'message' => 'Unauthorized. Please log in with your credentials.'], 401);
+    }
+
+    unset($user['password_hash']);
+    $user['income_status'] = gaugeIncomeTier(
+        (float) ($user['income_m1_usd'] ?? 0),
+        (float) ($user['income_m2_usd'] ?? 0),
+        (float) ($user['income_m3_usd'] ?? 0)
+    );
+    $isSuperAdmin = ($user['role'] === 'superadmin');
+    $downlines = collectDownlinesRecursive($pdo, $user['norland_id']);
+
+    $teamSales = (float) $user['total_sales_usd'];
+    $tierSummary = ['high_performer' => 0, 'middle_level' => 0, 'entry_level' => 0];
+    foreach ($downlines as $d) {
+        $teamSales += (float) $d['total_sales_usd'];
+        $t = $d['income_status']['tier'] ?? 'Entry Level';
+        if ($t === 'High Performer') $tierSummary['high_performer']++;
+        elseif ($t === 'Middle Level') $tierSummary['middle_level']++;
+        else $tierSummary['entry_level']++;
+    }
+
+    $topPerformers = $downlines;
+    usort($topPerformers, function ($a, $b) {
+        if ((int)$b['group_bv'] !== (int)$a['group_bv']) {
+            return (int)$b['group_bv'] <=> (int)$a['group_bv'];
+        }
+        return (float)$b['total_sales_usd'] <=> (float)$a['total_sales_usd'];
+    });
+    $topPerformers = array_slice($topPerformers, 0, 5);
+
+    $directLeft = null;
+    $directRight = null;
+    $level2 = [];
+    foreach ($downlines as $d) {
+        if ($d['level'] === 1) {
+            if ($d['leg'] === 'LEFT' && !$directLeft) $directLeft = $d;
+            elseif ($d['leg'] === 'RIGHT' && !$directRight) $directRight = $d;
+        } elseif ($d['level'] === 2) {
+            $level2[] = $d;
+        }
+    }
+
+    $siteAnalytics = null;
+    $logs = [];
+    if ($isSuperAdmin) {
+        $metricsRows = $pdo->query("SELECT metric_key, metric_value FROM site_metrics")->fetchAll();
+        $metrics = [];
+        foreach ($metricsRows as $r) {
+            $metrics[$r['metric_key']] = (int) $r['metric_value'];
+        }
+        $totalDist = (int) $pdo->query("SELECT COUNT(*) FROM distributors")->fetchColumn();
+        $siteAnalytics = [
+            'site_subscribers' => $metrics['site_subscribers'] ?? 1284,
+            'site_visitors_today' => $metrics['site_visitors_today'] ?? 418,
+            'total_page_views' => $metrics['total_page_views'] ?? 18940,
+            'total_registered_distributors' => $totalDist,
+        ];
+
+        $logs = $pdo->query("SELECT id, event_id, category, actor_name, actor_norland_id, ip_node, description, severity, payload_json, created_at FROM datalogs ORDER BY id DESC LIMIT 40")->fetchAll();
+        foreach ($logs as &$l) {
+            $l['time_str'] = substr((string)$l['created_at'], 11, 8) ?: '00:00:00';
+            $l['payload'] = json_decode($l['payload_json'] ?: '{}', true);
+        }
+    }
+
+    $videos = $pdo->query("SELECT * FROM videos ORDER BY id DESC")->fetchAll();
+    $countries = $pdo->query("SELECT * FROM countries ORDER BY share_pct DESC, id ASC")->fetchAll();
+
+    respond([
+        'status' => 'success',
+        'is_superadmin' => $isSuperAdmin,
+        'user' => $user,
+        'site_analytics' => $siteAnalytics,
+        'stats' => [
+            'personal_bv' => (int) $user['personal_bv'],
+            'group_bv' => (int) $user['group_bv'],
+            'personal_sales_usd' => (float) $user['total_sales_usd'],
+            'team_sales_usd' => round($teamSales, 2),
+            'downline_count' => count($downlines),
+            'estimated_earnings_usd' => round(((int) $user['group_bv']) * 0.12, 2),
+            'video_count' => count($videos)
+        ],
+        'top_performers' => $topPerformers,
+        'tier_summary' => $tierSummary,
+        'downlines' => $downlines,
+        'binary_tree' => [
+            'root' => $user,
+            'left' => $directLeft,
+            'right' => $directRight,
+            'level2' => array_slice($level2, 0, 4)
+        ],
+        'datalogs' => $logs,
+        'videos' => $videos,
+        'countries' => $countries
+    ]);
+}
+
+if ($action === 'countries' && $requestMethod === 'GET') {
+    $countries = $pdo->query("SELECT * FROM countries ORDER BY share_pct DESC, id ASC")->fetchAll();
+    respond(['status' => 'success', 'countries' => $countries]);
+}
+
+if ($action === 'add_country' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || $user['role'] !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin access required to add countries.'], 403);
+    }
+
+    $name = trim($input['name'] ?? '');
+    $code = strtoupper(trim($input['code'] ?? ''));
+    $flagCode = strtolower(trim($input['flag_code'] ?? ''));
+    $hubCity = trim($input['hub_city'] ?? '');
+
+    if ($name === '' || $code === '' || strlen($flagCode) !== 2) {
+        respond(['status' => 'error', 'message' => 'Country name, code, and 2-letter ISO flag code are required.'], 422);
+    }
+    if ($hubCity === '') {
+        $hubCity = $name . ' Hub';
+    }
+
+    $exists = $pdo->prepare("SELECT id FROM countries WHERE code = ? LIMIT 1");
+    $exists->execute([$code]);
+    if ($exists->fetch()) {
+        respond(['status' => 'error', 'message' => "Country code '$code' already exists."], 409);
+    }
+
+    $stmt = $pdo->prepare("INSERT INTO countries (code, flag_code, name, hub_city, share_pct) VALUES (?, ?, ?, ?, 1)");
+    $stmt->execute([$code, $flagCode, $name, $hubCity]);
+
+    logTelemetry($pdo, 'GATEWAY_SYNC', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Added supported country hub: $name ($code) • $hubCity", 'SUCCESS', ['code' => $code, 'flag_code' => $flagCode, 'hub_city' => $hubCity]);
+
+    respond(['status' => 'success']);
+}
+
+if ($action === 'embed_video' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $actorName = $user ? $user['name'] : 'Edson Prucka (Admin)';
+    $actorId = $user ? $user['norland_id'] : 'NL-778201';
+
+    $rawUrl = trim($input['youtube_url'] ?? '');
+    $title = trim($input['title'] ?? '');
+    $cat = trim($input['category'] ?? 'Tuesday Masterclass');
+    $dur = trim($input['duration'] ?? '45:00');
+    $targetCluster = trim($input['target_cluster'] ?? 'ALL');
+
+    if ($rawUrl === '' || $title === '') {
+        respond(['status' => 'error', 'message' => 'Video URL/ID and Title are required.'], 422);
+    }
+
+    $isDirect = (bool)preg_match('/\.(mp4|webm|mov|mkv)(\?.*)?$/i', $rawUrl) || str_starts_with($rawUrl, '/videos/') || str_starts_with($rawUrl, './uploads/') || str_starts_with($rawUrl, 'uploads/') || str_starts_with($rawUrl, 'blob:');
+    $videoSource = $isDirect ? 'VPS_DIRECT' : 'YOUTUBE';
+    $ytId = $rawUrl;
+
+    if (!$isDirect) {
+        if (preg_match('/(?:v=|\/embed\/|\.be\/)([A-Za-z0-9_-]{11})/', $rawUrl, $m)) {
+            $ytId = $m[1];
+        } else {
+            $ytId = substr($rawUrl, 0, 11);
+        }
+    }
+
+    $targetCluster = trim($input['target_cluster'] ?? ($_POST['target_cluster'] ?? 'ALL'));
+    if (!in_array($targetCluster, ['Graduate', 'Middle Level', 'High Potential', 'ALL'])) {
+        $targetCluster = 'ALL';
+    }
+    $isPaid = !empty($input['is_paid']) ? 1 : 0;
+    $priceUsd = $isPaid ? max(0, (float)($input['price_usd'] ?? 0)) : 0.00;
+    if ($priceUsd <= 0) {
+        $isPaid = 0;
+        $priceUsd = 0.00;
+    }
+
+    $stmt = $pdo->prepare("INSERT INTO videos (youtube_id, title, category, duration, added_by, video_source, target_cluster, is_paid, price_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt->execute([$ytId, $title, $cat, $dur, $actorName, $videoSource, $targetCluster, $isPaid, $priceUsd]);
+
+    logTelemetry($pdo, 'VIDEO_ACCESS', $actorName, $actorId, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Published video \"$title\" ($videoSource mode, cluster: $targetCluster)", 'SUCCESS', ['video_id' => $ytId, 'source' => $videoSource, 'target_cluster' => $targetCluster, 'is_paid' => $isPaid, 'price_usd' => $priceUsd]);
+
+    respond(['status' => 'success', 'youtube_id' => $ytId, 'video_source' => $videoSource, 'target_cluster' => $targetCluster, 'is_paid' => $isPaid, 'price_usd' => $priceUsd]);
+}
+
+if ($action === 'upload_video_chunk' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $actorName = $user ? $user['name'] : 'Edson Prucka (Admin)';
+    $actorId = $user ? $user['norland_id'] : 'NL-778201';
+
+    $uploadId = preg_replace('/[^a-zA-Z0-9_-]/', '', $_POST['upload_id'] ?? ($_GET['upload_id'] ?? ($_SERVER['HTTP_X_UPLOAD_ID'] ?? '')));
+    $chunkIndex = (int)($_POST['chunk_index'] ?? ($_GET['chunk_index'] ?? ($_SERVER['HTTP_X_CHUNK_INDEX'] ?? 0)));
+    $totalChunks = (int)($_POST['total_chunks'] ?? ($_GET['total_chunks'] ?? ($_SERVER['HTTP_X_TOTAL_CHUNKS'] ?? 1)));
+    $fileName = basename($_POST['file_name'] ?? ($_GET['file_name'] ?? ($_SERVER['HTTP_X_FILE_NAME'] ?? 'video.mp4')));
+    $title = trim($_POST['title'] ?? ($_GET['title'] ?? ($_SERVER['HTTP_X_VIDEO_TITLE'] ?? 'Masterclass Video')));
+    $category = trim($_POST['category'] ?? ($_GET['category'] ?? ($_SERVER['HTTP_X_VIDEO_CATEGORY'] ?? 'Tuesday Masterclass')));
+    $duration = trim($_POST['duration'] ?? ($_GET['duration'] ?? ($_SERVER['HTTP_X_VIDEO_DURATION'] ?? '45:00')));
+    $targetCluster = trim($_POST['target_cluster'] ?? ($_GET['target_cluster'] ?? ($_SERVER['HTTP_X_TARGET_CLUSTER'] ?? 'ALL')));
+    if (!in_array($targetCluster, ['Graduate', 'Middle Level', 'High Potential', 'ALL'])) {
+        $targetCluster = 'ALL';
+    }
+
+    if (!$uploadId) {
+        $uploadId = 'chunk_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4));
+    }
+
+    $tmpDir = __DIR__ . '/uploads/videos/tmp';
+    $finalDir = __DIR__ . '/uploads/videos/final';
+    $posterDir = __DIR__ . '/uploads/videos/posters';
+
+    if (!is_dir($tmpDir) && !@mkdir($tmpDir, 0777, true)) {
+        respond(['status' => 'error', 'message' => 'Failed to create temporary video upload directory.'], 500);
+    }
+    if (!is_dir($finalDir) && !@mkdir($finalDir, 0777, true)) {
+        respond(['status' => 'error', 'message' => 'Failed to create final video directory.'], 500);
+    }
+    if (!is_dir($posterDir) && !@mkdir($posterDir, 0777, true)) {
+        respond(['status' => 'error', 'message' => 'Failed to create video poster directory.'], 500);
+    }
+
+    $chunkFile = $tmpDir . '/' . $uploadId . '.part';
+    if ($chunkIndex === 0 && file_exists($chunkFile)) {
+        @unlink($chunkFile);
+    }
+
+    // Check explicit PHP upload errors first
+    if (isset($_FILES['chunk']['error']) && $_FILES['chunk']['error'] !== UPLOAD_ERR_OK) {
+        $errCode = (int)$_FILES['chunk']['error'];
+        $errMap = [
+            UPLOAD_ERR_INI_SIZE   => 'Video chunk exceeds PHP upload_max_filesize.',
+            UPLOAD_ERR_FORM_SIZE  => 'Video chunk exceeds form MAX_FILE_SIZE.',
+            UPLOAD_ERR_PARTIAL    => 'Video chunk was only partially uploaded.',
+            UPLOAD_ERR_NO_FILE    => 'No video chunk file was uploaded.',
+            UPLOAD_ERR_NO_TMP_DIR => 'Missing PHP temporary upload folder.',
+            UPLOAD_ERR_CANT_WRITE => 'Failed to write video chunk to disk.',
+            UPLOAD_ERR_EXTENSION  => 'A PHP extension stopped the video upload.',
+        ];
+        respond(['status' => 'error', 'message' => $errMap[$errCode] ?? "Chunk upload failed (PHP error code $errCode)."], 422);
+    }
+
+    // Support chunk sent as multipart FormData or raw binary stream
+    $chunkData = '';
+    if (!empty($_FILES['chunk']['tmp_name']) && file_exists($_FILES['chunk']['tmp_name'])) {
+        $chunkData = file_get_contents($_FILES['chunk']['tmp_name']);
+    } else {
+        $chunkData = file_get_contents('php://input');
+    }
+
+    if ($chunkData === false || strlen($chunkData) === 0) {
+        respond(['status' => 'error', 'message' => 'Empty chunk payload received.'], 422);
+    }
+
+    if (@file_put_contents($chunkFile, $chunkData, FILE_APPEND) === false) {
+        respond(['status' => 'error', 'message' => 'Could not write video chunk to server storage. Check folder permissions on uploads/videos/tmp.'], 500);
+    }
+
+    // If more chunks remain
+    if ($chunkIndex < ($totalChunks - 1)) {
+        respond([
+            'status' => 'in_progress',
+            'upload_id' => $uploadId,
+            'chunk_index' => $chunkIndex,
+            'total_chunks' => $totalChunks,
+            'percent' => round((($chunkIndex + 1) / $totalChunks) * 100)
+        ]);
+    }
+
+    // All chunks received: finalize video
+    $cleanExt = strtolower(pathinfo($fileName, PATHINFO_EXTENSION)) ?: 'mp4';
+    $safeBase = 'vid_' . date('Ymd_His') . '_' . substr(md5(uniqid()), 0, 6);
+    $finalVideoPath = $finalDir . '/' . $safeBase . '.' . $cleanExt;
+
+    if (!@rename($chunkFile, $finalVideoPath)) {
+        if (!@copy($chunkFile, $finalVideoPath)) {
+            respond(['status' => 'error', 'message' => 'Failed to finalize assembled video file in uploads/videos/final.'], 500);
+        }
+        @unlink($chunkFile);
+    }
+
+    $finalSizeBytes = @filesize($finalVideoPath) ?: 0;
+    $finalVideoUrl = '/videos/' . basename($finalVideoPath);
+    $finalPosterUrl = './logo.png';
+    $finalDuration = $duration;
+
+    $pyScript = __DIR__ . '/process_video.py';
+    if (file_exists($pyScript) && function_exists('shell_exec')) {
+        $cmd = "python " . escapeshellarg($pyScript) . " " . escapeshellarg($finalVideoPath) . " " . escapeshellarg($finalDir) . " " . escapeshellarg($posterDir) . " 2>&1";
+        $pyOutput = @shell_exec($cmd);
+        $pyResult = json_decode($pyOutput ?: '{}', true);
+
+        if (is_array($pyResult) && !empty($pyResult['success'])) {
+            if (!empty($pyResult['video_path']) && file_exists($pyResult['video_path'])) {
+                $finalVideoPath = $pyResult['video_path'];
+            }
+            $finalVideoUrl = $pyResult['video_url'] ?? $finalVideoUrl;
+            $finalPosterUrl = $pyResult['poster_url'] ?? $finalPosterUrl;
+            $finalDuration = $pyResult['duration'] ?? $finalDuration;
+            $finalSizeBytes = $pyResult['final_size_bytes'] ?? $finalSizeBytes;
+        }
+    }
+
+    $formattedSize = round($finalSizeBytes / (1024 * 1024), 1) . ' MB';
+
+    $stmt = $pdo->prepare("
+        INSERT INTO videos (youtube_id, title, category, duration, added_by, video_source, poster_url, file_size_bytes, storage_path, target_cluster)
+        VALUES (?, ?, ?, ?, ?, 'VPS_DIRECT', ?, ?, ?, ?)
+    ");
+    $stmt->execute([
+        $finalVideoUrl,
+        $title,
+        $category,
+        $finalDuration,
+        $actorName,
+        $finalPosterUrl,
+        $finalSizeBytes,
+        $finalVideoPath,
+        $targetCluster
+    ]);
+    $newVideoId = (int)$pdo->lastInsertId();
+
+    logTelemetry($pdo, 'VPS_VIDEO_UPLOAD', $actorName, $actorId, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Chunked Upload completed for \"$title\" ($formattedSize, cluster: $targetCluster)", 'SUCCESS', [
+        'video_id' => $newVideoId,
+        'video_url' => $finalVideoUrl,
+        'file_size' => $formattedSize,
+        'target_cluster' => $targetCluster
+    ]);
+
+    respond([
+        'status' => 'success',
+        'video_id' => $newVideoId,
+        'video_url' => $finalVideoUrl,
+        'poster_url' => $finalPosterUrl,
+        'title' => $title,
+        'category' => $category,
+        'duration' => $finalDuration,
+        'file_size' => $formattedSize,
+        'target_cluster' => $targetCluster,
+        'message' => 'Video uploaded and published successfully!'
+    ]);
+}
+
+if (($action === 'process_video_upload' || $action === 'upload_video') && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $actorName = $user ? $user['name'] : 'Edson Prucka (Admin)';
+    $actorId = $user ? $user['norland_id'] : 'NL-778201';
+
+    // 1. Determine temporary source file path (Nginx offload vs standard PHP upload)
+    $tempPath = $_SERVER['HTTP_X_TEMP_FILE_PATH'] ?? '';
+    $originalName = $_SERVER['HTTP_X_FILE_NAME'] ?? '';
+    $title = trim($_SERVER['HTTP_X_VIDEO_TITLE'] ?? ($_GET['title'] ?? ($_POST['title'] ?? ($input['title'] ?? 'Masterclass Video'))));
+    $category = trim($_SERVER['HTTP_X_VIDEO_CATEGORY'] ?? ($_GET['category'] ?? ($_POST['category'] ?? ($input['category'] ?? 'Tuesday Masterclass'))));
+    $duration = trim($_SERVER['HTTP_X_VIDEO_DURATION'] ?? ($_GET['duration'] ?? ($_POST['duration'] ?? ($input['duration'] ?? '45:00'))));
+    $targetCluster = trim($_SERVER['HTTP_X_TARGET_CLUSTER'] ?? ($_GET['target_cluster'] ?? ($_POST['target_cluster'] ?? ($input['target_cluster'] ?? 'ALL'))));
+    if (!in_array($targetCluster, ['Graduate', 'Middle Level', 'High Potential', 'ALL'])) {
+        $targetCluster = 'ALL';
+    }
+    $isNginxOffload = false;
+
+    if ($tempPath && file_exists($tempPath)) {
+        // High-Performance Nginx raw upload on NVMe disk (0 bytes buffered in PHP memory)
+        $isNginxOffload = true;
+    } elseif (!empty($_FILES['video_file']['tmp_name']) && file_exists($_FILES['video_file']['tmp_name'])) {
+        // Standard multipart upload fallback (e.g. on Windows WAMP or direct form)
+        $tempPath = $_FILES['video_file']['tmp_name'];
+        $originalName = $_FILES['video_file']['name'] ?? 'masterclass.mp4';
+    }
+
+    if (!$tempPath || !file_exists($tempPath)) {
+        respond(['status' => 'error', 'message' => 'No video file was received. Ensure X-Temp-File-Path or video_file is set.'], 422);
+    }
+
+    // 2. Determine target storage paths
+    $isLinuxVps = is_dir('/var/www/uploads/final');
+    $outputDir = $isLinuxVps ? '/var/www/uploads/final' : (__DIR__ . '/uploads/videos/final');
+    $posterDir = $isLinuxVps ? '/var/www/uploads/posters' : (__DIR__ . '/uploads/videos/posters');
+
+    if (!is_dir($outputDir)) {
+        mkdir($outputDir, 0777, true);
+    }
+    if (!is_dir($posterDir)) {
+        mkdir($posterDir, 0777, true);
+    }
+
+    // Sanitize unique base filename
+    $cleanExt = strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) ?: 'mp4';
+    $safeBase = 'vid_' . date('Ymd_His') . '_' . substr(md5(uniqid()), 0, 6);
+    $targetInputFile = $outputDir . '/' . $safeBase . '.' . $cleanExt;
+
+    // Move file into place
+    if ($isNginxOffload) {
+        if (!@rename($tempPath, $targetInputFile)) {
+            copy($tempPath, $targetInputFile);
+            @unlink($tempPath);
+        }
+    } else {
+        move_uploaded_file($tempPath, $targetInputFile);
+    }
+
+    // 3. Process with Python optimizer (faststart + poster frame + duration)
+    $pyScript = __DIR__ . '/process_video.py';
+    $finalVideoUrl = '/videos/' . basename($targetInputFile);
+    $finalPosterUrl = './logo.png';
+    $finalDuration = $duration;
+    $finalSizeBytes = filesize($targetInputFile);
+
+    if (file_exists($pyScript)) {
+        $cmd = "python " . escapeshellarg($pyScript) . " " . escapeshellarg($targetInputFile) . " " . escapeshellarg($outputDir) . " " . escapeshellarg($posterDir) . " 2>&1";
+        $pyOutput = @shell_exec($cmd);
+        $pyResult = json_decode($pyOutput ?: '{}', true);
+
+        if (is_array($pyResult) && !empty($pyResult['success'])) {
+            $finalVideoUrl = $pyResult['video_url'] ?? $finalVideoUrl;
+            $finalPosterUrl = $pyResult['poster_url'] ?? $finalPosterUrl;
+            $finalDuration = $pyResult['duration'] ?? $finalDuration;
+            $finalSizeBytes = $pyResult['final_size_bytes'] ?? $finalSizeBytes;
+        }
+    }
+
+    // Format human-readable file size
+    $formattedSize = round($finalSizeBytes / (1024 * 1024), 1) . ' MB';
+
+    // 4. Record in database
+    $stmt = $pdo->prepare("
+        INSERT INTO videos (youtube_id, title, category, duration, added_by, video_source, poster_url, file_size_bytes, storage_path, target_cluster)
+        VALUES (?, ?, ?, ?, ?, 'VPS_DIRECT', ?, ?, ?, ?)
+    ");
+    $stmt->execute([
+        $finalVideoUrl,
+        $title,
+        $category,
+        $finalDuration,
+        $actorName,
+        $finalPosterUrl,
+        $finalSizeBytes,
+        $targetInputFile,
+        $targetCluster
+    ]);
+    $newVideoId = (int)$pdo->lastInsertId();
+
+    $logMsg = "Uploaded VPS Masterclass \"$title\" ($formattedSize, cluster: $targetCluster) via " . ($isNginxOffload ? 'Nginx NVMe Offload (0 MB RAM)' : 'Standard Upload');
+    logTelemetry($pdo, 'VPS_VIDEO_UPLOAD', $actorName, $actorId, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', $logMsg, 'SUCCESS', [
+        'video_id' => $newVideoId,
+        'video_url' => $finalVideoUrl,
+        'file_size' => $formattedSize,
+        'target_cluster' => $targetCluster,
+        'nginx_offloaded' => $isNginxOffload
+    ]);
+
+    respond([
+        'status' => 'success',
+        'video_id' => $newVideoId,
+        'video_url' => $finalVideoUrl,
+        'poster_url' => $finalPosterUrl,
+        'title' => $title,
+        'category' => $category,
+        'duration' => $finalDuration,
+        'file_size' => $formattedSize,
+        'target_cluster' => $targetCluster,
+        'source' => 'VPS_DIRECT',
+        'nginx_offloaded' => $isNginxOffload,
+        'message' => 'Video stored with byte-range scrubbing support and ready for high-speed streaming.'
+    ]);
+}
+
+
+if ($action === 'claim_masterclass' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $actorId = $user ? $user['norland_id'] : trim($input['norland_id'] ?? '');
+
+    if ($actorId === '') {
+        respond(['status' => 'error', 'message' => 'Valid Norland ID required.'], 422);
+    }
+
+    $uStmt = $pdo->prepare("SELECT * FROM distributors WHERE norland_id = ? LIMIT 1");
+    $uStmt->execute([$actorId]);
+    $dist = $uStmt->fetch();
+
+    if (!$dist) {
+        respond(['status' => 'error', 'message' => 'Distributor not found.'], 404);
+    }
+
+    $cluster = $dist['cluster_category'] ?? 'Graduate';
+    $months = (int)($dist['consecutive_months_maintained'] ?? 1);
+
+    if ($months < 3) {
+        respond(['status' => 'error', 'message' => "You must maintain your $cluster monthly performance for at least 3 consecutive months (Current: $months/3)."], 400);
+    }
+
+    $upd = $pdo->prepare("UPDATE distributors SET masterclass_claimed = 1 WHERE norland_id = ?");
+    $upd->execute([$actorId]);
+
+    logTelemetry($pdo, 'MASTERCLASS_ENROLL', $dist['name'], $actorId, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$dist['name']} claimed exclusive {$cluster} Masterclass", 'SUCCESS', ['cluster' => $cluster, 'months' => $months]);
+
+    // Fetch video specific to this cluster
+    $vStmt = $pdo->prepare("SELECT * FROM videos WHERE target_cluster = ? OR target_cluster = 'ALL' ORDER BY (target_cluster = ?) DESC, id DESC LIMIT 1");
+    $vStmt->execute([$cluster, $cluster]);
+    $clusterVideo = $vStmt->fetch();
+
+    respond([
+        'status' => 'success',
+        'message' => "🎉 Congratulations! You are now enrolled in the {$cluster} Leadership Masterclass.",
+        'cluster' => $cluster,
+        'masterclass_claimed' => 1,
+        'unlocked_video' => $clusterVideo ?: null
+    ]);
+}
+
+if ($action === 'videos' && $requestMethod === 'GET') {
+    $category = trim($_GET['category'] ?? '');
+    $limit = (int)($_GET['limit'] ?? 50);
+    $limit = max(1, min($limit, 100));
+
+    if ($category !== '') {
+        $stmt = $pdo->prepare("SELECT * FROM videos WHERE category = ? ORDER BY id DESC LIMIT ?");
+        $stmt->bindValue(1, $category, PDO::PARAM_STR);
+        $stmt->bindValue(2, $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        $videos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } else {
+        $reqCluster = trim($_GET['cluster'] ?? '');
+    if ($reqCluster !== '' && $reqCluster !== 'ALL') {
+        $stmt = $pdo->prepare("SELECT * FROM videos WHERE target_cluster = ? OR target_cluster = 'ALL' ORDER BY (target_cluster = ?) DESC, id DESC LIMIT ?");
+        $stmt->bindValue(1, $reqCluster, PDO::PARAM_STR);
+        $stmt->bindValue(2, $reqCluster, PDO::PARAM_STR);
+        $stmt->bindValue(3, $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        $videos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } else
+    $stmt = $pdo->prepare("SELECT * FROM videos ORDER BY id DESC LIMIT ?");
+        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        $videos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    foreach ($videos as &$v) {
+        $ytRaw = trim((string)($v['youtube_id'] ?? ''));
+        $ytLower = strtolower($ytRaw);
+        $v['is_direct'] = (($v['video_source'] ?? '') === 'VPS_DIRECT') ||
+                          str_starts_with($ytLower, '/videos/') ||
+                          str_starts_with($ytLower, './uploads/') ||
+                          str_starts_with($ytLower, '../uploads/') ||
+                          str_starts_with($ytLower, 'uploads/') ||
+                          (bool)preg_match('/\.(mp4|webm|mov|m4v|ogg|mkv)(\?.*)?$/i', $ytLower);
+
+        $v['video_url'] = $v['youtube_id'];
+        if (!$v['is_direct']) {
+            $v['embed_url'] = "https://www.youtube.com/embed/" . $v['youtube_id'];
+            if (empty($v['poster_url'])) {
+                $v['poster_url'] = "https://img.youtube.com/vi/{$v['youtube_id']}/hqdefault.jpg";
+            }
+        } else {
+            $v['embed_url'] = $v['youtube_id'];
+            if (empty($v['poster_url'])) {
+                $v['poster_url'] = './logo.png';
+            }
+        }
+    }
+    unset($v);
+
+    respond([
+        'status' => 'success',
+        'count' => count($videos),
+        'videos' => $videos
+    ]);
+}
+
+if ($action === 'delete_video' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $actorName = $user ? $user['name'] : 'Edson Prucka (Admin)';
+    $actorId = $user ? $user['norland_id'] : 'NL-778201';
+
+    $id = (int)($input['id'] ?? ($_POST['id'] ?? ($_GET['id'] ?? 0)));
+    $rawUrl = trim($input['youtube_url'] ?? ($input['video_url'] ?? ''));
+
+    if ($id <= 0 && $rawUrl === '') {
+        respond(['status' => 'error', 'message' => 'Valid video ID or URL required for deletion.'], 422);
+    }
+
+    $vid = null;
+    if ($id > 0) {
+        $stmt = $pdo->prepare("SELECT * FROM videos WHERE id = ?");
+        $stmt->execute([$id]);
+        $vid = $stmt->fetch();
+    }
+    if (!$vid && $rawUrl !== '') {
+        $stmt = $pdo->prepare("SELECT * FROM videos WHERE youtube_id = ? OR storage_path LIKE ? LIMIT 1");
+        $stmt->execute([$rawUrl, '%' . basename($rawUrl)]);
+        $vid = $stmt->fetch();
+        if ($vid) $id = (int)$vid['id'];
+    }
+
+    if (!$vid) {
+        respond(['status' => 'error', 'message' => 'Video not found.'], 404);
+    }
+
+    if (!empty($vid['storage_path']) && file_exists($vid['storage_path'])) {
+        @unlink($vid['storage_path']);
+    }
+
+    $pdo->prepare("DELETE FROM videos WHERE id = ?")->execute([$id]);
+    logTelemetry($pdo, 'VIDEO_DELETE', $actorName, $actorId, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Deleted video #{$id}: {$vid['title']}", 'WARNING', [
+        'video_id' => $id,
+        'title' => $vid['title']
+    ]);
+
+    respond(['status' => 'success', 'video_id' => $id, 'message' => "Video \"{$vid['title']}\" successfully removed."]);
+}
+
+if ($action === 'products' && $requestMethod === 'GET') {
+    $isPublic = isset($_GET['public']) && $_GET['public'] === '1';
+    $products = $pdo->query("SELECT * FROM products ORDER BY units_sold DESC, id ASC")->fetchAll();
+
+    foreach ($products as &$p) {
+        $orig = (float) $p['original_price'];
+        $curr = (float) $p['price'];
+        if ($orig > 0 && $orig > $curr) {
+            $p['discount_amount'] = round($orig - $curr, 2);
+            $p['discount_pct'] = (int) ($p['discount_pct'] ?: round((($orig - $curr) / $orig) * 100));
+        } else {
+            $p['discount_amount'] = 0.00;
+            $p['discount_pct'] = 0;
+        }
+
+        // If public view and show_price is 0, hide monetary price from payload
+        if ($isPublic && (int)$p['show_price'] === 0) {
+            $p['price_display_text'] = 'Distributor Pricing Protected';
+            $p['price_hidden'] = true;
+        } else {
+            $p['price_display_text'] = '$' . number_format($curr, 2);
+            $p['price_hidden'] = false;
+        }
+    }
+
+    respond(['status' => 'success', 'products' => $products]);
+}
+
+if ($action === 'inventory_analytics' && $requestMethod === 'GET') {
+    $products = $pdo->query("SELECT * FROM products ORDER BY units_sold DESC")->fetchAll();
+    
+    $topSelling = !empty($products) ? $products[0] : null;
+    $slowMoving = null;
+    $lowStock = [];
+    $totalUnits = 0;
+    $totalValuation = 0.00;
+
+    foreach ($products as $p) {
+        $qty = (int) $p['stock_quantity'];
+        $sold = (int) $p['units_sold'];
+        $price = (float) $p['price'];
+        $thresh = (int) $p['reorder_threshold'];
+
+        $totalUnits += $qty;
+        $totalValuation += ($qty * $price);
+
+        if ($qty <= $thresh) {
+            $lowStock[] = $p;
+        }
+    }
+
+    // Slow moving item (lowest units sold with stock on hand)
+    $sortedSlow = $products;
+    usort($sortedSlow, function($a, $b) {
+        return (int)$a['units_sold'] <=> (int)$b['units_sold'];
+    });
+    $slowMoving = !empty($sortedSlow) ? $sortedSlow[0] : null;
+
+    $txs = $pdo->query("SELECT * FROM inventory_transactions ORDER BY id DESC LIMIT 20")->fetchAll();
+    foreach ($txs as &$tx) {
+        $tx['ocr_details'] = json_decode($tx['ocr_details_json'] ?: '{}', true);
+    }
+
+    respond([
+        'status' => 'success',
+        'top_selling' => $topSelling,
+        'slow_moving' => $slowMoving,
+        'low_stock' => $lowStock,
+        'total_units' => $totalUnits,
+        'total_valuation' => round($totalValuation, 2),
+        'products' => $products,
+        'recent_transactions' => $txs
+    ]);
+}
+
+if ($action === 'save_product' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!hasStaffPermission($user, 'inventory')) {
+        respond(['status' => 'error', 'message' => 'Inventory Manager or Super Admin permission required.'], 403);
+    }
+
+    $id = isset($input['id']) ? (int)$input['id'] : 0;
+    $code = strtoupper(trim($input['code'] ?? ''));
+    $name = trim($input['name'] ?? '');
+    $category = trim($input['category'] ?? 'Health & Longevity');
+    $origPrice = (float)($input['original_price'] ?? 0);
+    $discountPct = (int)($input['discount_pct'] ?? 0);
+    $price = (float)($input['price'] ?? 0);
+    $bv = (int)($input['bv'] ?? 0);
+    $stock = (int)($input['stock_quantity'] ?? 0);
+    $threshold = (int)($input['reorder_threshold'] ?? 15);
+    $showPrice = isset($input['show_price']) ? (int)$input['show_price'] : 1;
+    $desc = trim($input['description'] ?? '');
+    $img = trim($input['image_url'] ?? './logo.png');
+
+    // Auto-calculate price from discount if discount provided
+    if ($origPrice > 0 && $discountPct > 0 && ($price <= 0 || $price == $origPrice)) {
+        $price = round($origPrice * (1 - ($discountPct / 100)), 2);
+    } elseif ($origPrice > 0 && $price > 0 && $origPrice > $price && $discountPct <= 0) {
+        $discountPct = (int) round((($origPrice - $price) / $origPrice) * 100);
+    }
+
+    if ($code === '' || $name === '') {
+        respond(['status' => 'error', 'message' => 'Product Code and Name are required.'], 422);
+    }
+
+    $status = ($stock <= 0) ? 'Out of Stock' : (($stock <= $threshold) ? 'Low Stock' : 'In Stock');
+
+    if ($id > 0) {
+        $stmt = $pdo->prepare("
+            UPDATE products SET 
+                code = ?, name = ?, category = ?, original_price = ?, discount_pct = ?, price = ?,
+                bv = ?, stock_quantity = ?, reorder_threshold = ?, show_price = ?, image_url = ?, description = ?, status = ?
+            WHERE id = ?
+        ");
+        $stmt->execute([$code, $name, $category, $origPrice, $discountPct, $price, $bv, $stock, $threshold, $showPrice, $img, $desc, $status, $id]);
+        logTelemetry($pdo, 'INVENTORY_UPDATE', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Updated product: $name ($code)", 'INFO', ['product_id' => $id, 'stock' => $stock]);
+    } else {
+        $stmt = $pdo->prepare("
+            INSERT INTO products (code, name, category, original_price, discount_pct, price, bv, opening_stock, stock_added, stock_quantity, reorder_threshold, units_sold, show_price, is_featured, image_url, description, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?, 1, ?, ?, ?)
+        ");
+        $stmt->execute([$code, $name, $category, $origPrice, $discountPct, $price, $bv, $stock, $stock, $threshold, $showPrice, $img, $desc, $status]);
+        $id = (int)$pdo->lastInsertId();
+        if ($stock > 0) {
+            $pdo->prepare("INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json) VALUES ('OPENING_STOCK', ?, ?, ?, ?, ?, ?, ?, 'APPLIED_TO_LEDGER', ?, ?)")
+                ->execute([$id, $code, $name, $stock, 'OPEN-' . $code, $stock, $stock, $user['name'], json_encode(['notes' => 'Initial opening stock set on product creation'])]);
+        }
+        logTelemetry($pdo, 'INVENTORY_UPDATE', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Created new product: $name ($code) with opening stock $stock", 'SUCCESS', ['product_id' => $id, 'code' => $code, 'opening_stock' => $stock]);
+    }
+
+    respond(['status' => 'success', 'product_id' => $id]);
+}
+
+if ($action === 'toggle_product_price' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || $user['role'] !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin permission required.'], 403);
+    }
+
+    $productId = isset($input['product_id']) ? (int)$input['product_id'] : 0;
+    $toggleAll = isset($input['toggle_all']) && $input['toggle_all'];
+    $show = isset($input['show_price']) ? ((int)$input['show_price'] ? 1 : 0) : 1;
+
+    if ($toggleAll) {
+        $pdo->prepare("UPDATE products SET show_price = ?")->execute([$show]);
+        logTelemetry($pdo, 'CATALOG_CONFIG', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Set global public product price display to " . ($show ? 'VISIBLE' : 'HIDDEN'), 'INFO', ['show_price' => $show]);
+    } else {
+        $pdo->prepare("UPDATE products SET show_price = ? WHERE id = ?")->execute([$show, $productId]);
+    }
+
+    respond(['status' => 'success', 'show_price' => $show]);
+}
+
+if ($action === 'ocr_process_document' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $actorName = $user ? $user['name'] : 'Edson Prucka (Admin)';
+    $actorId = $user ? $user['norland_id'] : 'NL-778201';
+
+    $uploadDir = __DIR__ . '/uploads/documents';
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0777, true);
+    }
+
+    $imagePath = '';
+    $docType = 'STOCK_OUT';
+    $declaredQty = 0;
+    $rawProdVal = 'ALL';
+    $productId = 0;
+    $productCode = '';
+    $productName = '';
+
+    // Handle multipart form upload or JSON base64
+    if (!empty($_FILES['document_file']['tmp_name'])) {
+        $file = $_FILES['document_file'];
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) ?: 'png';
+        $destName = 'doc_' . time() . '_' . rand(100, 999) . '.' . $ext;
+        $imagePath = $uploadDir . '/' . $destName;
+        move_uploaded_file($file['tmp_name'], $imagePath);
+
+        $docType = strtoupper(trim($_POST['document_type'] ?? 'STOCK_OUT'));
+        $declaredQty = (int)($_POST['declared_qty'] ?? 0);
+        $rawProdVal = trim($_POST['product_id'] ?? 'ALL');
+        $docRef = trim($_POST['document_ref'] ?? ('DOC-' . date('Ymd-His')));
+    } else {
+        $docType = strtoupper(trim($input['document_type'] ?? 'STOCK_OUT'));
+        $declaredQty = (int)($input['declared_qty'] ?? 0);
+        $rawProdVal = trim((string)($input['product_id'] ?? 'ALL'));
+        $docRef = trim($input['document_ref'] ?? ('DOC-' . date('Ymd-His')));
+        
+        $base64 = $input['image_base64'] ?? '';
+        if ($base64) {
+            $destName = 'doc_' . time() . '_' . rand(100, 999) . '.png';
+            $imagePath = $uploadDir . '/' . $destName;
+            $data = preg_replace('#^data:image/\w+;base64,#i', '', $base64);
+            file_put_contents($imagePath, base64_decode($data));
+        }
+    }
+
+    if (!$imagePath || !file_exists($imagePath)) {
+        respond(['status' => 'error', 'message' => 'No valid document image was uploaded.'], 422);
+    }
+
+    $isMulti = ($rawProdVal === 'ALL' || $rawProdVal === '' || $rawProdVal === '0');
+    $productId = $isMulti ? 0 : (int)$rawProdVal;
+
+    // Export catalog to temp JSON for Python matcher
+    $allProducts = $pdo->query("SELECT id, code, name, stock_quantity, units_sold FROM products ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+    $catalogFile = sys_get_temp_dir() . '/norland_catalog_' . uniqid() . '.json';
+    file_put_contents($catalogFile, json_encode($allProducts));
+
+    // Lookup single product if targeted
+    if ($productId > 0) {
+        $pStmt = $pdo->prepare("SELECT id, code, name, stock_quantity, units_sold FROM products WHERE id = ? LIMIT 1");
+        $pStmt->execute([$productId]);
+        $prod = $pStmt->fetch();
+        if ($prod) {
+            $productCode = $prod['code'];
+            $productName = $prod['name'];
+        }
+    } else {
+        $productCode = 'ALL';
+        $productName = 'All Products / Multi-Item Waybill';
+    }
+
+    // Execute python OCR reader
+    $pythonCmd = 'python ' . escapeshellarg(__DIR__ . '/ocr_reader.py') . ' ' .
+                 escapeshellarg($imagePath) . ' ' .
+                 escapeshellarg($docType) . ' ' .
+                 escapeshellarg((string)$declaredQty) . ' ' .
+                 escapeshellarg($productCode) . ' ' .
+                 escapeshellarg($catalogFile);
+
+    $rawOutput = shell_exec($pythonCmd);
+    @unlink($catalogFile);
+    $ocrResult = json_decode($rawOutput ?: '{}', true);
+
+    if (empty($ocrResult['success'])) {
+        respond([
+            'status' => 'error',
+            'message' => 'OCR Scanner failed: ' . ($ocrResult['error'] ?? 'Execution error'),
+            'raw_output' => $rawOutput
+        ], 500);
+    }
+
+    $verStatus = $ocrResult['verification_status'] ?? 'SCANNED';
+    $detectedBestQty = $ocrResult['detected_best_quantity'] ?? ($ocrResult['total_detected_units'] ?? null);
+
+    // Record transaction
+    $txStmt = $pdo->prepare("
+        INSERT INTO inventory_transactions (
+            transaction_type, product_id, product_code, product_name, quantity, document_ref, 
+            document_image, declared_qty, ocr_detected_qty, verification_status, ocr_details_json, verified_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ");
+    $txStmt->execute([
+        $docType,
+        $productId,
+        $productCode ?: 'ALL',
+        $productName ?: 'Multi-Item Waybill',
+        $declaredQty,
+        $docRef,
+        basename($imagePath),
+        $declaredQty,
+        $detectedBestQty,
+        $verStatus,
+        json_encode($ocrResult),
+        $actorName
+    ]);
+    $txId = (int)$pdo->lastInsertId();
+
+    logTelemetry(
+        $pdo,
+        'OCR_VERIFICATION',
+        $actorName,
+        $actorId,
+        $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+        "Scanned $docType document ($docRef): " . $ocrResult['status_title'],
+        ($verStatus === 'VERIFIED_MATCH') ? 'SUCCESS' : (($verStatus === 'DISCREPANCY') ? 'WARNING' : 'INFO'),
+        ['tx_id' => $txId, 'declared_qty' => $declaredQty, 'ocr_detected_qty' => $detectedBestQty, 'match' => $ocrResult['matched'], 'is_multi' => $ocrResult['is_multi_product'] ?? false]
+    );
+
+    respond([
+        'status' => 'success',
+        'transaction_id' => $txId,
+        'is_multi_product' => $ocrResult['is_multi_product'] ?? false,
+        'verification' => $ocrResult,
+        'detected_products' => $ocrResult['detected_products'] ?? [],
+        'total_detected_units' => $ocrResult['total_detected_units'] ?? 0,
+        'product' => [
+            'id' => $productId,
+            'code' => $productCode,
+            'name' => $productName
+        ]
+    ]);
+}
+
+if ($action === 'apply_stock_movement' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || $user['role'] !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin permission required.'], 403);
+    }
+
+    $docType = strtoupper(trim($input['document_type'] ?? 'STOCK_OUT'));
+    $txId = (int)($input['transaction_id'] ?? 0);
+    $items = $input['items'] ?? null;
+
+    // Bulk Multi-Product Movement
+    if (is_array($items) && count($items) > 0) {
+        $pdo->beginTransaction();
+        $updatedList = [];
+        $totalUnits = 0;
+
+        foreach ($items as $item) {
+            $pid = (int)($item['product_id'] ?? 0);
+            $qty = (int)($item['quantity'] ?? 0);
+            if ($pid <= 0 || $qty <= 0) continue;
+
+            $pStmt = $pdo->prepare("SELECT * FROM products WHERE id = ? LIMIT 1");
+            $pStmt->execute([$pid]);
+            $prod = $pStmt->fetch();
+            if (!$prod) continue;
+
+            $curStock = (int)$prod['stock_quantity'];
+            $curSold = (int)$prod['units_sold'];
+
+            if ($docType === 'STOCK_IN') {
+                $newStock = $curStock + $qty;
+                $newAdded = (int)($prod['stock_added'] ?? 0) + $qty;
+                $pdo->prepare("UPDATE products SET stock_quantity = ?, stock_added = ? WHERE id = ?")->execute([$newStock, $newAdded, $pid]);
+            } else {
+                $newStock = max(0, $curStock - $qty);
+                $newSold = $curSold + $qty;
+                $pdo->prepare("UPDATE products SET stock_quantity = ?, units_sold = ? WHERE id = ?")->execute([$newStock, $newSold, $pid]);
+            }
+
+            $totalUnits += $qty;
+            $updatedList[] = [
+                'product_id' => $pid,
+                'code' => $prod['code'],
+                'name' => $prod['name'],
+                'qty' => $qty,
+                'new_stock' => $newStock
+            ];
+        }
+
+        $pdo->commit();
+
+        if ($txId > 0) {
+            $pdo->prepare("UPDATE inventory_transactions SET verification_status = 'APPLIED_TO_LEDGER' WHERE id = ?")->execute([$txId]);
+        }
+
+        $desc = "Applied multi-product $docType: {$totalUnits} units across " . count($updatedList) . " products.";
+        logTelemetry($pdo, 'INVENTORY_LEDGER', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', $desc, 'SUCCESS', ['items_count' => count($updatedList), 'total_units' => $totalUnits, 'type' => $docType]);
+
+        respond([
+            'status' => 'success',
+            'is_bulk' => true,
+            'total_units' => $totalUnits,
+            'updated_products' => $updatedList,
+            'message' => $desc
+        ]);
+    }
+
+    // Single Product Movement (Fallback / targeted)
+    $productId = (int)($input['product_id'] ?? 0);
+    $qty = (int)($input['quantity'] ?? 0);
+
+    if ($productId <= 0 || $qty <= 0) {
+        respond(['status' => 'error', 'message' => 'Valid product and positive quantity required.'], 422);
+    }
+
+    $pStmt = $pdo->prepare("SELECT * FROM products WHERE id = ? LIMIT 1");
+    $pStmt->execute([$productId]);
+    $prod = $pStmt->fetch();
+    if (!$prod) {
+        respond(['status' => 'error', 'message' => 'Product not found.'], 404);
+    }
+
+    $currentStock = (int)$prod['stock_quantity'];
+    $currentSold = (int)$prod['units_sold'];
+
+    if ($docType === 'STOCK_IN') {
+        $newStock = $currentStock + $qty;
+        $newAdded = (int)($prod['stock_added'] ?? 0) + $qty;
+        $pdo->prepare("UPDATE products SET stock_quantity = ?, stock_added = ? WHERE id = ?")->execute([$newStock, $newAdded, $productId]);
+        $desc = "Stock-In credited +{$qty} units to {$prod['name']}. New balance: {$newStock}";
+    } else {
+        $newStock = max(0, $currentStock - $qty);
+        $newSold = $currentSold + $qty;
+        $pdo->prepare("UPDATE products SET stock_quantity = ?, units_sold = ? WHERE id = ?")->execute([$newStock, $newSold, $productId]);
+        $desc = "Stock-Out dispatched -{$qty} units from {$prod['name']}. Balance: {$newStock}, Total Sold: {$newSold}";
+    }
+
+    if ($txId > 0) {
+        $pdo->prepare("UPDATE inventory_transactions SET verification_status = 'APPLIED_TO_LEDGER' WHERE id = ?")->execute([$txId]);
+    }
+
+    logTelemetry($pdo, 'INVENTORY_LEDGER', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', $desc, 'SUCCESS', ['product_id' => $productId, 'qty' => $qty, 'type' => $docType, 'new_stock' => $newStock]);
+
+    respond([
+        'status' => 'success',
+        'product_id' => $productId,
+        'new_stock' => $newStock,
+        'message' => $desc
+    ]);
+}
+
+if ($action === 'blog_posts' && $requestMethod === 'GET') {
+    $posts = $pdo->query("SELECT * FROM blog_posts ORDER BY id DESC")->fetchAll();
+    respond(['status' => 'success', 'posts' => $posts]);
+}
+
+if ($action === 'save_blog_post' && $requestMethod === 'POST') {
+    $id = isset($input['id']) ? (int)$input['id'] : 0;
+    $title = trim($input['title'] ?? '');
+    $category = trim($input['category'] ?? 'Leadership');
+    $excerpt = trim($input['excerpt'] ?? '');
+    $bodyHtml = trim($input['body_html'] ?? '');
+    $imgUrl = trim($input['img_url'] ?? './new-3.jpg');
+    $readTime = trim($input['read_time'] ?? '5 min read');
+    $author = trim($input['author'] ?? 'Edson Prucka');
+    $dateStr = trim($input['date_str'] ?? date('M d, Y'));
+
+    if ($title === '') {
+        respond(['status' => 'error', 'message' => 'Article title is required.'], 422);
+    }
+
+    if ($id > 0) {
+        $stmt = $pdo->prepare("
+            UPDATE blog_posts SET 
+                title = ?, category = ?, excerpt = ?, body_html = ?, img_url = ?, read_time = ?, author = ?, date_str = ?
+            WHERE id = ?
+        ");
+        $stmt->execute([$title, $category, $excerpt, $bodyHtml, $imgUrl, $readTime, $author, $dateStr, $id]);
+        $postId = $id;
+    } else {
+        $stmt = $pdo->prepare("
+            INSERT INTO blog_posts (title, category, date_str, read_time, img_url, excerpt, body_html, author, is_published)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+        ");
+        $stmt->execute([$title, $category, $dateStr, $readTime, $imgUrl, $excerpt, $bodyHtml, $author]);
+        $postId = (int)$pdo->lastInsertId();
+    }
+
+    logTelemetry($pdo, 'BLOG_PUBLISH', $author, null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Saved blog post: \"$title\"", 'SUCCESS', ['post_id' => $postId]);
+    respond(['status' => 'success', 'post_id' => $postId]);
+}
+
+if ($action === 'delete_blog_post' && $requestMethod === 'POST') {
+    $id = (int)($input['id'] ?? 0);
+    if ($id > 0) {
+        $pdo->prepare("DELETE FROM blog_posts WHERE id = ?")->execute([$id]);
+    }
+    respond(['status' => 'success']);
+}
+
+if ($action === 'gallery' && $requestMethod === 'GET') {
+    $cat = trim($_GET['cat'] ?? 'all');
+    if ($cat !== 'all' && $cat !== 'ALL' && $cat !== '') {
+        $stmt = $pdo->prepare("SELECT * FROM gallery WHERE cat = ? ORDER BY id DESC");
+        $stmt->execute([$cat]);
+        $items = $stmt->fetchAll();
+    } else {
+        $items = $pdo->query("SELECT * FROM gallery ORDER BY id DESC")->fetchAll();
+    }
+    respond(['status' => 'success', 'gallery' => $items]);
+}
+
+if ($action === 'add_gallery_item' && $requestMethod === 'POST') {
+    $imgUrl = trim($input['img_url'] ?? ($input['img'] ?? ''));
+    $title = trim($input['title'] ?? '');
+    $cat = trim($input['cat'] ?? 'awards');
+    $label = trim($input['label'] ?? 'Awards & Trophies');
+
+    if ($imgUrl === '' || $title === '') {
+        respond(['status' => 'error', 'message' => 'Image URL and Title are required.'], 422);
+    }
+
+    $stmt = $pdo->prepare("INSERT INTO gallery (img_url, title, cat, label) VALUES (?, ?, ?, ?)");
+    $stmt->execute([$imgUrl, $title, $cat, $label]);
+    $newId = (int)$pdo->lastInsertId();
+
+    respond(['status' => 'success', 'item' => [
+        'id' => $newId,
+        'img_url' => $imgUrl,
+        'title' => $title,
+        'cat' => $cat,
+        'label' => $label
+    ]]);
+}
+
+if ($action === 'delete_gallery_item' && $requestMethod === 'POST') {
+    $id = (int)($input['id'] ?? 0);
+    $img = trim($input['img'] ?? ($input['img_url'] ?? ''));
+    $deleted = 0;
+    if ($id > 0) {
+        $st = $pdo->prepare("DELETE FROM gallery WHERE id = ?");
+        $st->execute([$id]);
+        $deleted = $st->rowCount();
+    }
+    if ($deleted === 0 && $img !== '') {
+        $st = $pdo->prepare("DELETE FROM gallery WHERE img_url = ?");
+        $st->execute([$img]);
+        $deleted = $st->rowCount();
+    }
+    respond(['status' => 'success', 'deleted' => $deleted]);
+}
+
+// ================= PAYMENT GATEWAYS INTEGRATION (PAYSTACK & IOTECH IN USD) =================
+
+function isDemoGatewayCredential(string $value): bool {
+    $v = strtolower(trim($value));
+    if ($v === '') return true;
+    foreach (['norwell', 'sample', 'placeholder', 'your_', 'test_demo'] as $marker) {
+        if (str_contains($v, $marker)) return true;
+    }
+    return false;
+}
+
+function getIotecAccessToken(): array {
+    $clientId = defined('IOTECH_CLIENT_ID') ? IOTECH_CLIENT_ID : '';
+    $clientSecret = defined('IOTECH_CLIENT_SECRET') ? IOTECH_CLIENT_SECRET : '';
+    $authUrl = defined('IOTECH_AUTH_URL') ? IOTECH_AUTH_URL : 'https://id.iotec.io/connect/token';
+
+    $ch = curl_init($authUrl);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query([
+        'client_id' => $clientId,
+        'client_secret' => $clientSecret,
+        'grant_type' => 'client_credentials',
+    ]));
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Content-Type: application/x-www-form-urlencoded',
+        'Accept: application/json',
+    ]);
+    $res = curl_exec($ch);
+    $curlErr = curl_error($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($curlErr || $res === false) {
+        return ['ok' => false, 'error' => 'ioTec auth connection failed: ' . $curlErr];
+    }
+    $parsed = json_decode($res, true);
+    if ($httpCode >= 400 || empty($parsed['access_token'])) {
+        $msg = $parsed['error_description'] ?? $parsed['error'] ?? ('HTTP ' . $httpCode);
+        return ['ok' => false, 'error' => 'ioTec auth failed: ' . $msg];
+    }
+    return ['ok' => true, 'access_token' => $parsed['access_token']];
+}
+
+if ($action === 'events' && $requestMethod === 'GET') {
+    $events = $pdo->query("SELECT * FROM events WHERE is_active = 1 ORDER BY id DESC")->fetchAll();
+    respond(['status' => 'success', 'events' => $events]);
+}
+
+if ($action === 'save_event' && $requestMethod === 'POST') {
+    $id = (int)($input['id'] ?? 0);
+    $code = strtoupper(trim($input['code'] ?? ('EVT-' . strtoupper(bin2hex(random_bytes(3))))));
+    $title = trim($input['title'] ?? '');
+    $eventDate = trim($input['event_date'] ?? '');
+    $venue = trim($input['venue'] ?? '');
+    $description = trim($input['description'] ?? '');
+    $generalPrice = max(0, (float)($input['general_price_usd'] ?? 25.00));
+    $vipPrice = max(0, (float)($input['vip_price_usd'] ?? 75.00));
+    $imageUrl = trim($input['image_url'] ?? './pruckasss.jpg') ?: './pruckasss.jpg';
+
+    if ($title === '' || $eventDate === '' || $venue === '') {
+        respond(['status' => 'error', 'message' => 'Event title, date, and venue are required.'], 422);
+    }
+
+    if ($id > 0) {
+        $stmt = $pdo->prepare("UPDATE events SET code = ?, title = ?, event_date = ?, venue = ?, description = ?, general_price_usd = ?, vip_price_usd = ?, image_url = ? WHERE id = ?");
+        $stmt->execute([$code, $title, $eventDate, $venue, $description, $generalPrice, $vipPrice, $imageUrl, $id]);
+    } else {
+        $stmt = $pdo->prepare("INSERT INTO events (code, title, event_date, venue, description, general_price_usd, vip_price_usd, image_url, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)");
+        $stmt->execute([$code, $title, $eventDate, $venue, $description, $generalPrice, $vipPrice, $imageUrl]);
+        $id = (int)$pdo->lastInsertId();
+    }
+    respond(['status' => 'success', 'id' => $id, 'code' => $code]);
+}
+
+if ($action === 'delete_event' && $requestMethod === 'POST') {
+    $id = (int)($input['id'] ?? 0);
+    if ($id <= 0) {
+        respond(['status' => 'error', 'message' => 'Event ID is required.'], 422);
+    }
+    $pdo->prepare("UPDATE events SET is_active = 0 WHERE id = ?")->execute([$id]);
+    respond(['status' => 'success']);
+}
+
+if ($action === 'upload_product_image' && $requestMethod === 'POST') {
+    $uploadDir = __DIR__ . '/uploads/products';
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0775, true);
+    }
+
+    if (!empty($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+        $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION) ?: 'png');
+        if (!in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'gif'], true)) {
+            respond(['status' => 'error', 'message' => 'Unsupported image format.'], 422);
+        }
+        $fileName = 'prod_' . date('Ymd_His') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+        $target = $uploadDir . '/' . $fileName;
+        if (!move_uploaded_file($_FILES['image']['tmp_name'], $target)) {
+            respond(['status' => 'error', 'message' => 'Failed to save uploaded product image.'], 500);
+        }
+        respond(['status' => 'success', 'url' => '../uploads/products/' . $fileName, 'public_url' => './uploads/products/' . $fileName]);
+    }
+
+    $b64 = trim($input['image_data'] ?? '');
+    if ($b64 !== '' && preg_match('/^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/i', $b64, $m)) {
+        $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
+        $bin = base64_decode($m[2]);
+        if ($bin === false) {
+            respond(['status' => 'error', 'message' => 'Invalid base64 image payload.'], 422);
+        }
+        $fileName = 'prod_' . date('Ymd_His') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+        file_put_contents($uploadDir . '/' . $fileName, $bin);
+        respond(['status' => 'success', 'url' => '../uploads/products/' . $fileName, 'public_url' => './uploads/products/' . $fileName]);
+    }
+
+    respond(['status' => 'error', 'message' => 'No image file provided.'], 422);
+}
+
+if ($action === 'upload_blog_image' && $requestMethod === 'POST') {
+    $uploadDir = __DIR__ . '/uploads/blog';
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0775, true);
+    }
+    if (!empty($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
+        $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION) ?: 'jpg');
+        if (!in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'gif'], true)) {
+            respond(['status' => 'error', 'message' => 'Unsupported image format.'], 422);
+        }
+        $fileName = 'blog_' . date('Ymd_His') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+        $target = $uploadDir . '/' . $fileName;
+        if (!move_uploaded_file($_FILES['image']['tmp_name'], $target)) {
+            respond(['status' => 'error', 'message' => 'Failed to save blog header image.'], 500);
+        }
+        respond(['status' => 'success', 'url' => '../uploads/blog/' . $fileName]);
+    }
+    respond(['status' => 'error', 'message' => 'No image file provided.'], 422);
+}
+
+if ($action === 'manual_stock_movement' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $actorName = $user ? $user['name'] : 'Warehouse Operator';
+    $productId = (int)($input['product_id'] ?? 0);
+    $txType = strtoupper(trim($input['transaction_type'] ?? 'STOCK_IN'));
+    if (!in_array($txType, ['STOCK_IN', 'STOCK_OUT'], true)) {
+        $txType = 'STOCK_IN';
+    }
+    $qty = max(1, (int)($input['quantity'] ?? 0));
+    $docRef = trim($input['document_ref'] ?? '') ?: ('RCPT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3))));
+    $note = trim($input['note'] ?? 'Physical warehouse count verified');
+    $docImageData = trim($input['document_image'] ?? '');
+    $savedDocPath = null;
+
+    if ($docImageData !== '' && preg_match('/^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/i', $docImageData, $m)) {
+        $docDir = __DIR__ . '/uploads/documents';
+        if (!is_dir($docDir)) @mkdir($docDir, 0775, true);
+        $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
+        $docFile = 'doc_' . date('Ymd_His') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+        $bin = base64_decode($m[2]);
+        if ($bin !== false) {
+            file_put_contents($docDir . '/' . $docFile, $bin);
+            $savedDocPath = '../uploads/documents/' . $docFile;
+        }
+    }
+
+    $pStmt = $pdo->prepare("SELECT * FROM products WHERE id = ? LIMIT 1");
+    $pStmt->execute([$productId]);
+    $prod = $pStmt->fetch();
+    if (!$prod) {
+        respond(['status' => 'error', 'message' => 'Product not found.'], 404);
+    }
+
+    $curStock = (int)$prod['stock_quantity'];
+    if ($txType === 'STOCK_OUT' && $curStock < $qty) {
+        respond(['status' => 'error', 'message' => "Cannot stock out {$qty} units; only {$curStock} in store."], 422);
+    }
+
+    $newStock = ($txType === 'STOCK_IN') ? ($curStock + $qty) : max(0, $curStock - $qty);
+    $newAdded = ($txType === 'STOCK_IN') ? ((int)($prod['stock_added'] ?? 0) + $qty) : (int)($prod['stock_added'] ?? 0);
+    $newSold = ($txType === 'STOCK_OUT') ? ((int)$prod['units_sold'] + $qty) : (int)$prod['units_sold'];
+    $reorder = (int)$prod['reorder_threshold'];
+    $newStatus = $newStock <= 0 ? 'Out of Stock' : ($newStock <= $reorder ? 'Low Stock' : 'In Stock');
+
+    $pdo->prepare("UPDATE products SET stock_quantity = ?, stock_added = ?, units_sold = ?, status = ? WHERE id = ?")
+        ->execute([$newStock, $newAdded, $newSold, $newStatus, $prod['id']]);
+
+    $details = [
+        'notes' => $note,
+        'mode' => 'PHYSICAL_MANUAL',
+        'previous_stock' => $curStock,
+        'new_stock' => $newStock,
+        'has_supporting_doc' => $savedDocPath !== null,
+        'timestamp' => date('Y-m-d H:i:s')
+    ];
+
+    $ins = $pdo->prepare("
+        INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, document_image, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPLIED_TO_LEDGER', ?, ?)
+    ");
+    $ins->execute([$txType, $prod['id'], $prod['code'], $prod['name'], $qty, $docRef, $savedDocPath, $qty, $qty, $actorName, json_encode($details)]);
+    $txId = (int)$pdo->lastInsertId();
+
+    logTelemetry($pdo, 'BV_TRANSACTION', $actorName, $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$txType}: {$qty}x {$prod['name']} ({$curStock} -> {$newStock}) Ref: {$docRef}", 'SUCCESS', $details);
+
+    respond([
+        'status' => 'success',
+        'receipt' => [
+            'id' => $txId,
+            'document_ref' => $docRef,
+            'document_image' => $savedDocPath,
+            'transaction_type' => $txType,
+            'product_code' => $prod['code'],
+            'product_name' => $prod['name'],
+            'quantity' => $qty,
+            'previous_stock' => $curStock,
+            'new_stock' => $newStock,
+            'verified_by' => $actorName,
+            'note' => $note,
+            'created_at' => date('Y-m-d H:i:s')
+        ]
+    ]);
+}
+
+if ($action === 'batch_stock_in' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || (!hasStaffPermission($user, 'inventory') && !hasStaffPermission($user, 'orders'))) {
+        respond(['status' => 'error', 'message' => 'Inventory or Manager access required for Stock In.'], 403);
+    }
+    $dateBrought = trim($input['date_brought'] ?? date('Y-m-d'));
+    $invoiceNo = trim($input['invoice_number'] ?? $dateBrought) ?: $dateBrought;
+    $supplier = trim($input['supplier_name'] ?? 'External Supplier / Norland');
+    $notes = trim($input['notes'] ?? '');
+    $items = is_array($input['items'] ?? null) ? $input['items'] : [];
+
+    if (empty($items)) {
+        respond(['status' => 'error', 'message' => 'Add at least one incoming product.'], 422);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $processed = [];
+        $totalUnits = 0;
+        foreach ($items as $it) {
+            $prodId = (int)($it['product_id'] ?? 0);
+            $qty = max(1, (int)($it['quantity'] ?? 0));
+            if ($prodId <= 0 || $qty <= 0) continue;
+
+            $pStmt = $pdo->prepare("SELECT * FROM products WHERE id = ? LIMIT 1");
+            $pStmt->execute([$prodId]);
+            $prod = $pStmt->fetch();
+            if (!$prod) throw new Exception("Product #{$prodId} not found.");
+
+            $curStock = (int)$prod['stock_quantity'];
+            $newStock = $curStock + $qty;
+            $newAdded = (int)($prod['stock_added'] ?? 0) + $qty;
+            $reorder = (int)$prod['reorder_threshold'];
+            $newStatus = $newStock <= 0 ? 'Out of Stock' : ($newStock <= $reorder ? 'Low Stock' : 'In Stock');
+
+            $pdo->prepare("UPDATE products SET stock_quantity = ?, stock_added = ?, status = ? WHERE id = ?")
+                ->execute([$newStock, $newAdded, $newStatus, $prod['id']]);
+
+            $details = [
+                'notes' => "Stock In from {$supplier} (Date Brought: {$dateBrought}, Invoice: {$invoiceNo}). {$notes}",
+                'date_brought' => $dateBrought,
+                'invoice_number' => $invoiceNo,
+                'supplier' => $supplier,
+                'previous_stock' => $curStock,
+                'new_stock' => $newStock
+            ];
+            $pdo->prepare("
+                INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json)
+                VALUES ('STOCK_IN', ?, ?, ?, ?, ?, ?, ?, 'APPLIED_TO_LEDGER', ?, ?)
+            ")->execute([
+                $prod['id'],
+                $prod['code'],
+                $prod['name'],
+                $qty,
+                $invoiceNo,
+                $qty,
+                $qty,
+                $user['name'],
+                json_encode($details)
+            ]);
+
+            $totalUnits += $qty;
+            $processed[] = [
+                'id' => $prod['id'],
+                'code' => $prod['code'],
+                'name' => $prod['name'],
+                'previous_stock' => $curStock,
+                'quantity' => $qty,
+                'new_stock' => $newStock
+            ];
+        }
+        if (empty($processed)) throw new Exception('No valid products to stock in.');
+        $pdo->commit();
+
+        logTelemetry($pdo, 'STOCK_IN_BATCH', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Stock In Invoice {$invoiceNo} ({$totalUnits} units from {$supplier})", 'SUCCESS', ['invoice_number' => $invoiceNo, 'date_brought' => $dateBrought, 'total_units' => $totalUnits]);
+        respond([
+            'status' => 'success',
+            'invoice_number' => $invoiceNo,
+            'date_brought' => $dateBrought,
+            'supplier_name' => $supplier,
+            'received_by' => $user['name'],
+            'total_units' => $totalUnits,
+            'items' => $processed
+        ]);
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        respond(['status' => 'error', 'message' => $e->getMessage()], 422);
+    }
+}
+
+if ($action === 'daily_briefing' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || !isStaffRole($user['role'] ?? '')) {
+        respond(['status' => 'error', 'message' => 'Staff authentication required.'], 403);
+    }
+
+    $today = date('Y-m-d');
+    $yesterday = date('Y-m-d', strtotime('-1 day'));
+
+    // Yesterday's metrics
+    $ySignups = (int)$pdo->query("SELECT COUNT(*) FROM distributors WHERE DATE(created_at) = '{$yesterday}'")->fetchColumn();
+    $tSignups = (int)$pdo->query("SELECT COUNT(*) FROM distributors WHERE DATE(created_at) = '{$today}'")->fetchColumn();
+    $ySalesUsd = (float)$pdo->query("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE status = 'COMPLETED' AND DATE(created_at) = '{$yesterday}'")->fetchColumn();
+    $yOrdersCount = (int)$pdo->query("SELECT COUNT(*) FROM payments WHERE status = 'COMPLETED' AND DATE(created_at) = '{$yesterday}'")->fetchColumn();
+    $yConsults = (int)$pdo->query("SELECT COUNT(*) FROM medical_consultations WHERE DATE(created_at) = '{$yesterday}'")->fetchColumn();
+
+    $yStockIn = (int)$pdo->query("SELECT COALESCE(SUM(quantity), 0) FROM inventory_transactions WHERE transaction_type = 'STOCK_IN' AND DATE(created_at) = '{$yesterday}'")->fetchColumn();
+    $yStockOut = (int)$pdo->query("SELECT COALESCE(SUM(quantity), 0) FROM inventory_transactions WHERE transaction_type = 'STOCK_OUT' AND DATE(created_at) = '{$yesterday}'")->fetchColumn();
+
+    $totalUnitsNow = (int)$pdo->query("SELECT COALESCE(SUM(stock_quantity), 0) FROM products")->fetchColumn();
+    $lowStockCount = (int)$pdo->query("SELECT COUNT(*) FROM products WHERE stock_quantity <= reorder_threshold")->fetchColumn();
+    $pendingRxCount = (int)$pdo->query("SELECT COUNT(*) FROM medical_prescriptions WHERE status = 'PENDING_DISPENSE'")->fetchColumn();
+    $todayAptsCount = (int)$pdo->query("SELECT COUNT(*) FROM medical_appointments WHERE scheduled_at LIKE '{$today}%' OR status IN ('SCHEDULED','CHECKED_IN')")->fetchColumn();
+
+    // Check if Morning or Evening stock verification already completed today
+    $mornRef = "VERIFY-AM-{$today}";
+    $eveRef = "VERIFY-PM-{$today}";
+    $mStmt = $pdo->prepare("SELECT verified_by, created_at FROM inventory_transactions WHERE document_ref = ? ORDER BY id DESC LIMIT 1");
+    $mStmt->execute([$mornRef]);
+    $morningVer = $mStmt->fetch() ?: null;
+
+    $eStmt = $pdo->prepare("SELECT verified_by, created_at FROM inventory_transactions WHERE document_ref = ? ORDER BY id DESC LIMIT 1");
+    $eStmt->execute([$eveRef]);
+    $eveningVer = $eStmt->fetch() ?: null;
+
+    respond([
+        'status' => 'success',
+        'today' => $today,
+        'yesterday' => $yesterday,
+        'staff_name' => $user['name'],
+        'role' => strtolower($user['role'] ?? 'staff'),
+        'insights' => [
+            'yesterday_signups' => $ySignups,
+            'today_signups' => $tSignups,
+            'yesterday_sales_usd' => round($ySalesUsd, 2),
+            'yesterday_orders_count' => $yOrdersCount,
+            'yesterday_consultations' => $yConsults,
+            'yesterday_stock_in' => $yStockIn,
+            'yesterday_stock_out' => $yStockOut,
+            'current_total_units' => $totalUnitsNow,
+            'low_stock_count' => $lowStockCount,
+            'pending_rx_count' => $pendingRxCount,
+            'active_appointments' => $todayAptsCount
+        ],
+        'verifications' => [
+            'morning' => $morningVer,
+            'evening' => $eveningVer
+        ]
+    ]);
+}
+
+if ($action === 'verify_stock_session' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || (!hasStaffPermission($user, 'inventory') && !hasStaffPermission($user, 'orders'))) {
+        respond(['status' => 'error', 'message' => 'Manager or Inventory access required to verify stock.'], 403);
+    }
+    $sessionType = strtoupper(trim($input['session_type'] ?? 'MORNING'));
+    if (!in_array($sessionType, ['MORNING', 'EVENING'], true)) $sessionType = 'MORNING';
+    $notes = trim($input['notes'] ?? 'Physical stock count verified and matched.');
+    $today = date('Y-m-d');
+    $ref = ($sessionType === 'MORNING' ? 'VERIFY-AM-' : 'VERIFY-PM-') . $today;
+
+    $totalUnits = (int)$pdo->query("SELECT COALESCE(SUM(stock_quantity), 0) FROM products")->fetchColumn();
+    $firstProd = $pdo->query("SELECT id, code, name FROM products ORDER BY id ASC LIMIT 1")->fetch();
+    $pid = $firstProd ? (int)$firstProd['id'] : 1;
+
+    $pdo->prepare("
+        INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json)
+        VALUES ('STOCK_IN', ?, 'AUDIT', ?, 0, ?, ?, ?, 'VERIFIED_MATCH', ?, ?)
+    ")->execute([
+        $pid,
+        $sessionType === 'MORNING' ? 'Morning Opening Stock Confirmation' : 'Evening Closing Stock Confirmation',
+        $ref,
+        $totalUnits,
+        $totalUnits,
+        $user['name'],
+        json_encode(['session_type' => $sessionType, 'total_units' => $totalUnits, 'notes' => $notes, 'verified_at' => date('Y-m-d H:i:s')])
+    ]);
+
+    logTelemetry($pdo, 'STOCK_VERIFICATION', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$sessionType} stock verification confirmed by {$user['name']} ({$totalUnits} total units)", 'SUCCESS', ['session_type' => $sessionType, 'total_units' => $totalUnits, 'notes' => $notes]);
+    respond(['status' => 'success', 'session_type' => $sessionType, 'reference' => $ref, 'total_units' => $totalUnits, 'verified_by' => $user['name']]);
+}
+
+if ($action === 'set_opening_stock' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $actorName = $user ? $user['name'] : 'Super Admin';
+    $productId = (int)($input['product_id'] ?? 0);
+    $openingQty = max(0, (int)($input['opening_stock'] ?? 0));
+    $docRef = trim($input['document_ref'] ?? '') ?: ('OPEN-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2))));
+
+    $pStmt = $pdo->prepare("SELECT * FROM products WHERE id = ? LIMIT 1");
+    $pStmt->execute([$productId]);
+    $prod = $pStmt->fetch();
+    if (!$prod) {
+        respond(['status' => 'error', 'message' => 'Product not found.'], 404);
+    }
+
+    $reorder = (int)$prod['reorder_threshold'];
+    $newStatus = $openingQty <= 0 ? 'Out of Stock' : ($openingQty <= $reorder ? 'Low Stock' : 'In Stock');
+
+    $pdo->prepare("UPDATE products SET opening_stock = ?, stock_added = 0, units_sold = 0, stock_quantity = ?, status = ? WHERE id = ?")
+        ->execute([$openingQty, $openingQty, $newStatus, $prod['id']]);
+
+    $pdo->prepare("INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json) VALUES ('OPENING_STOCK', ?, ?, ?, ?, ?, ?, ?, 'APPLIED_TO_LEDGER', ?, ?)")
+        ->execute([$prod['id'], $prod['code'], $prod['name'], $openingQty, $docRef, $openingQty, $openingQty, $actorName, json_encode(['notes' => "Opening stock reset to {$openingQty} units"])]);
+
+    respond(['status' => 'success', 'opening_stock' => $openingQty, 'stock_quantity' => $openingQty]);
+}
+
+function buildNorwellTicketHtml(array $payment, string $ticketCode): string {
+    $name = htmlspecialchars($payment['customer_name'] ?? 'Valued Guest', ENT_QUOTES, 'UTF-8');
+    $email = htmlspecialchars($payment['customer_email'] ?? '', ENT_QUOTES, 'UTF-8');
+    $phone = htmlspecialchars($payment['customer_phone'] ?? '', ENT_QUOTES, 'UTF-8');
+    $eventTitle = htmlspecialchars($payment['product_name'] ?? 'Norwell Leadership Summit', ENT_QUOTES, 'UTF-8');
+    $isVip = str_contains(strtoupper($payment['product_code'] ?? ''), 'VIP');
+    $tierLabel = $isVip ? 'VIP EXECUTIVE PASS' : 'GENERAL PASS';
+    $tierBg = $isVip ? '#f59e0b' : '#0ea5e9';
+    $qty = (int)($payment['quantity'] ?? 1);
+    $amt = number_format((float)($payment['amount_usd'] ?? 0), 2);
+    $ref = htmlspecialchars($payment['reference'] ?? '', ENT_QUOTES, 'UTF-8');
+    $tkt = htmlspecialchars($ticketCode, ENT_QUOTES, 'UTF-8');
+
+    return "
+    <div style='font-family:Arial,Helvetica,sans-serif;background:#f1f5f9;padding:24px;'>
+      <div style='max-width:560px;margin:0 auto;background:#040914;border-radius:20px;overflow:hidden;border:2px solid #fbbf24;color:#ffffff;'>
+        <div style='background:linear-gradient(135deg,#040914 0%,#0b1930 100%);padding:24px 28px;border-bottom:1px dashed rgba(251,191,36,0.4);'>
+          <table width='100%' cellpadding='0' cellspacing='0'><tr>
+            <td><span style='font-size:11px;font-weight:800;letter-spacing:2px;color:#fbbf24;text-transform:uppercase;'>NORWELL GLOBAL • OFFICIAL EVENT PASS</span><h1 style='margin:6px 0 0;font-size:22px;font-weight:900;color:#ffffff;'>{$eventTitle}</h1></td>
+            <td align='right'><span style='display:inline-block;padding:6px 12px;border-radius:999px;background:{$tierBg};color:#040914;font-size:11px;font-weight:900;letter-spacing:1px;'>{$tierLabel}</span></td>
+          </tr></table>
+        </div>
+        <div style='padding:24px 28px;background:#071120;'>
+          <div style='background:#0b1930;border:1px solid rgba(56,189,248,0.25);border-radius:14px;padding:16px;text-align:center;margin-bottom:20px;'>
+            <div style='font-size:10px;text-transform:uppercase;letter-spacing:2px;color:#94a3b8;font-weight:700;'>ADMIT {$qty} • VERIFIED TICKET CODE</div>
+            <div style='font-size:26px;font-weight:900;letter-spacing:3px;color:#fbbf24;font-family:monospace;margin-top:4px;'>{$tkt}</div>
+          </div>
+          <table width='100%' cellpadding='6' cellspacing='0' style='font-size:13px;color:#e2e8f0;'>
+            <tr><td style='color:#94a3b8;'>Attendee Name:</td><td align='right' style='font-weight:700;'>{$name}</td></tr>
+            <tr><td style='color:#94a3b8;'>Email:</td><td align='right'>{$email}</td></tr>
+            <tr><td style='color:#94a3b8;'>Phone / WhatsApp:</td><td align='right'>{$phone}</td></tr>
+            <tr><td style='color:#94a3b8;'>Payment Ref:</td><td align='right' style='font-family:monospace;'>{$ref}</td></tr>
+            <tr><td style='color:#94a3b8;'>Amount Paid:</td><td align='right' style='font-weight:900;color:#34d399;'>\${$amt} USD</td></tr>
+          </table>
+        </div>
+        <div style='padding:14px 28px;background:#040914;font-size:11px;color:#94a3b8;text-align:center;border-top:1px solid rgba(255,255,255,0.08);'>
+          Present this Norwell Pass at the registration desk for instant QR/ID check-in.
+        </div>
+      </div>
+    </div>";
+}
+
+function sendResendEmail(string $to, string $subject, string $html): array {
+    $apiKey = defined('RESEND_API_KEY') ? trim(RESEND_API_KEY) : '';
+    $from = defined('RESEND_FROM_EMAIL') ? trim(RESEND_FROM_EMAIL) : 'Norwell Global <tickets@norwell.com>';
+    if ($apiKey === '' || isDemoGatewayCredential($apiKey)) {
+        return ['sent' => false, 'reason' => 'Resend API key not configured yet'];
+    }
+    $ch = curl_init('https://api.resend.com/emails');
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+        'from' => $from,
+        'to' => [$to],
+        'subject' => $subject,
+        'html' => $html
+    ]));
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Authorization: Bearer ' . $apiKey,
+        'Content-Type: application/json'
+    ]);
+    $res = curl_exec($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $parsed = json_decode($res ?: '{}', true);
+    if ($httpCode >= 200 && $httpCode < 300 && !empty($parsed['id'])) {
+        return ['sent' => true, 'id' => $parsed['id']];
+    }
+    return ['sent' => false, 'reason' => $parsed['message'] ?? ('HTTP ' . $httpCode)];
+}
+
+function getLatestUsdUgxRate(bool $forceRefresh = false): array {
+    $fallback = defined('UGX_TO_USD_RATE') && UGX_TO_USD_RATE >= 4300 ? (float)UGX_TO_USD_RATE : 4350.0;
+    $cacheFile = __DIR__ . '/uploads/fx_usd_ugx.json';
+    $today = date('Y-m-d');
+
+    if (!$forceRefresh && file_exists($cacheFile)) {
+        $cached = json_decode(@file_get_contents($cacheFile) ?: '{}', true);
+        if (is_array($cached) && ($cached['date'] ?? '') === $today && !empty($cached['rate']) && (float)$cached['rate'] >= 4300) {
+            return $cached;
+        }
+    }
+
+    $endpoints = [
+        'https://open.er-api.com/v6/latest/USD',
+        'https://api.exchangerate-api.com/v4/latest/USD'
+    ];
+    foreach ($endpoints as $url) {
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 6);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        $res = @curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($res && $code >= 200 && $code < 300) {
+            $parsed = json_decode($res, true);
+            $ugx = (float)($parsed['rates']['UGX'] ?? 0);
+            if ($ugx > 100) {
+                $effectiveRate = max(round($ugx, 2), $fallback);
+                $payload = [
+                    'base' => 'USD',
+                    'target' => 'UGX',
+                    'rate' => $effectiveRate,
+                    'date' => $today,
+                    'fetched_at' => date('Y-m-d H:i:s'),
+                    'source' => parse_url($url, PHP_URL_HOST) ?: 'live_fx'
+                ];
+                if (!is_dir(__DIR__ . '/uploads')) @mkdir(__DIR__ . '/uploads', 0777, true);
+                @file_put_contents($cacheFile, json_encode($payload));
+                return $payload;
+            }
+        }
+    }
+
+    if (file_exists($cacheFile)) {
+        $cached = json_decode(@file_get_contents($cacheFile) ?: '{}', true);
+        if (is_array($cached) && !empty($cached['rate']) && (float)$cached['rate'] >= 4300) return $cached;
+    }
+
+    return [
+        'base' => 'USD',
+        'target' => 'UGX',
+        'rate' => $fallback,
+        'date' => $today,
+        'fetched_at' => date('Y-m-d H:i:s'),
+        'source' => 'config_fallback'
+    ];
+}
+
+if ($action === 'fx_rate' && $requestMethod === 'GET') {
+    $fx = getLatestUsdUgxRate(false);
+    respond(array_merge(['status' => 'success'], $fx));
+}
+
+if ($action === 'refresh_fx_rate' && $requestMethod === 'POST') {
+    $fx = getLatestUsdUgxRate(true);
+    respond(array_merge(['status' => 'success'], $fx));
+}
+
+if ($action === 'payment_config' && $requestMethod === 'GET') {
+    $fx = getLatestUsdUgxRate(false);
+    $psPub = defined('PAYSTACK_PUBLIC_KEY') ? PAYSTACK_PUBLIC_KEY : 'pk_test_norwell_paystack_usd';
+    $psSec = defined('PAYSTACK_SECRET_KEY') ? PAYSTACK_SECRET_KEY : '';
+    $ioCid = defined('IOTECH_CLIENT_ID') ? IOTECH_CLIENT_ID : '';
+    $ioSec = defined('IOTECH_CLIENT_SECRET') ? IOTECH_CLIENT_SECRET : '';
+
+    respond([
+        'status' => 'success',
+        'config' => [
+            'paystack_public_key' => $psPub,
+            'paystack_currency' => defined('PAYSTACK_CURRENCY') ? PAYSTACK_CURRENCY : 'USD',
+            'paystack_mode' => (isDemoGatewayCredential($psPub) || isDemoGatewayCredential($psSec)) ? 'demo' : 'live',
+            'iotech_currency' => defined('IOTECH_CURRENCY') ? IOTECH_CURRENCY : 'USD',
+            'iotech_mode' => (isDemoGatewayCredential($ioCid) || isDemoGatewayCredential($ioSec)) ? 'demo' : 'live',
+            'google_client_id' => defined('GOOGLE_CLIENT_ID') ? GOOGLE_CLIENT_ID : '',
+            'ug_delivery_fee_ugx' => defined('UG_DELIVERY_FEE_UGX') ? UG_DELIVERY_FEE_UGX : 10000,
+            'ugx_to_usd_rate' => $fx['rate'] ?? (defined('UGX_TO_USD_RATE') ? UGX_TO_USD_RATE : 3700),
+            'fx_date' => $fx['date'] ?? date('Y-m-d'),
+            'fx_source' => $fx['source'] ?? 'config',
+            'whatsapp_order_number' => defined('WHATSAPP_ORDER_NUMBER') ? WHATSAPP_ORDER_NUMBER : '254700100100'
+        ]
+    ]);
+}
+
+function formatUgandanPhoneNumber(string $phone): string {
+    $digits = preg_replace('/[^\d]/', '', $phone);
+    if ($digits === '') return '256700000000';
+    if (str_starts_with($digits, '256')) return $digits;
+    if (str_starts_with($digits, '0')) return '256' . substr($digits, 1);
+    return '256' . $digits;
+}
+
+if ($action === 'payment_status' && $requestMethod === 'GET') {
+    $ref = trim($_GET['reference'] ?? '');
+    if ($ref === '') respond(['status' => 'error', 'message' => 'Reference required.'], 422);
+    $st = $pdo->prepare("SELECT id, reference, gateway, payment_method, item_type, amount_usd, currency, customer_name, customer_email, customer_phone, product_code, product_name, quantity, status, ticket_code, raw_response, created_at FROM payments WHERE reference = ? LIMIT 1");
+    $st->execute([$ref]);
+    $row = $st->fetch();
+    if (!$row) respond(['status' => 'error', 'message' => 'Payment not found.'], 404);
+    $fx = getLatestUsdUgxRate(false);
+    $row['amount_ugx'] = (int)round(((float)$row['amount_usd']) * (float)$fx['rate']);
+    $row['fx_rate'] = (float)$fx['rate'];
+    respond(['status' => 'success', 'payment' => $row]);
+}
+
+if ($action === 'sandbox_confirm_payment' && $requestMethod === 'POST') {
+    $ref = trim($input['reference'] ?? '');
+    $decision = strtolower(trim($input['decision'] ?? 'approve'));
+    if ($ref === '') respond(['status' => 'error', 'message' => 'Reference required.'], 422);
+    $st = $pdo->prepare("SELECT * FROM payments WHERE reference = ? LIMIT 1");
+    $st->execute([$ref]);
+    $pay = $st->fetch();
+    if (!$pay) respond(['status' => 'error', 'message' => 'Payment not found.'], 404);
+
+    $meta = json_decode($pay['raw_response'] ?? '{}', true) ?: [];
+    if ($decision === 'decline' || $decision === 'cancel') {
+        $meta['sandbox_declined'] = true;
+        $pdo->prepare("UPDATE payments SET status = 'FAILED', raw_response = ? WHERE reference = ?")->execute([json_encode($meta), $ref]);
+        respond(['status' => 'error', 'declined' => true, 'message' => 'Payment was declined by customer.'], 400);
+    }
+
+    $meta['sandbox_approved'] = true;
+    $meta['sandbox_approved_at'] = date('Y-m-d H:i:s');
+    $pdo->prepare("UPDATE payments SET raw_response = ? WHERE reference = ?")->execute([json_encode($meta), $ref]);
+    respond(['status' => 'success', 'approved' => true, 'reference' => $ref]);
+}
+
+if ($action === 'initiate_payment' && $requestMethod === 'POST') {
+    $gateway = strtolower(trim($input['gateway'] ?? 'paystack'));
+    $method = strtolower(trim($input['payment_method'] ?? ($gateway === 'iotech' ? 'mobile_money' : 'card')));
+    $amount = (float)($input['amount_usd'] ?? $input['amount'] ?? 0);
+    $currency = 'USD'; // All payments strictly in USD
+    $customerName = trim($input['customer_name'] ?? 'Valued Customer');
+    $customerEmail = trim($input['customer_email'] ?? 'customer@example.com');
+    $customerPhone = trim($input['customer_phone'] ?? '');
+    $productCode = trim($input['product_code'] ?? 'NL-PROD');
+    $productName = trim($input['product_name'] ?? 'Norland Product');
+    $quantity = max(1, (int)($input['quantity'] ?? 1));
+    $cartItems = is_array($input['cart_items'] ?? null) ? $input['cart_items'] : [];
+    $itemType = strtolower(trim($input['item_type'] ?? 'product'));
+    if (!in_array($itemType, ['product', 'masterclass', 'event_ticket', 'consultation'], true)) {
+        $itemType = 'product';
+    }
+    $momoNetwork = strtoupper(trim($input['momo_network'] ?? 'MTN'));
+
+    if (!in_array($gateway, ['paystack', 'iotech'], true)) {
+        respond(['status' => 'error', 'message' => 'Unsupported payment gateway specified.'], 400);
+    }
+    if ($amount <= 0) {
+        respond(['status' => 'error', 'message' => 'Payment amount must be greater than $0.00 USD.'], 422);
+    }
+    if (!filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
+        respond(['status' => 'error', 'message' => 'A valid customer email address is required for USD checkout receipt.'], 422);
+    }
+    if ($gateway === 'iotech' && $method === 'mobile_money' && $customerPhone === '') {
+        respond(['status' => 'error', 'message' => 'A valid mobile phone number is required for ioTec Mobile Money.'], 422);
+    }
+
+    // Store Stock Check for online product purchases (single product or multi-item cart)
+    if ($itemType === 'product') {
+        $itemsToCheck = !empty($cartItems) ? $cartItems : [['code' => $productCode, 'quantity' => $quantity]];
+        foreach ($itemsToCheck as $ci) {
+            $ciCode = trim($ci['code'] ?? '');
+            $ciQty = max(1, (int)($ci['quantity'] ?? 1));
+            if ($ciCode === '') continue;
+            $pChk = $pdo->prepare("SELECT id, name, stock_quantity FROM products WHERE code = ? LIMIT 1");
+            $pChk->execute([$ciCode]);
+            $storeProd = $pChk->fetch();
+            if ($storeProd) {
+                $availStock = (int)$storeProd['stock_quantity'];
+                if ($availStock <= 0) {
+                    respond(['status' => 'error', 'message' => "Sorry, {$storeProd['name']} is currently out of stock."], 422);
+                }
+                if ($availStock < $ciQty) {
+                    respond(['status' => 'error', 'message' => "Only {$availStock} unit(s) of {$storeProd['name']} available in store stock."], 422);
+                }
+            }
+        }
+    }
+
+    $refPrefix = ($gateway === 'paystack') ? 'PAY-PS-' : ($method === 'mobile_money' ? 'PAY-IOTEC-MOMO-' : 'PAY-IOTEC-CARD-');
+    $reference = $refPrefix . strtoupper(bin2hex(random_bytes(6)));
+
+    $initMeta = [];
+    if (!empty($cartItems)) $initMeta['cart_items'] = $cartItems;
+    if ($itemType === 'consultation') {
+        $initMeta['scheduled_at'] = trim($input['scheduled_at'] ?? '');
+        $initMeta['reason'] = trim($input['reason'] ?? 'Medical Consultation');
+    }
+    $initRaw = !empty($initMeta) ? json_encode($initMeta) : null;
+
+    // Record initial pending payment
+    $stmt = $pdo->prepare("INSERT INTO payments (reference, gateway, payment_method, item_type, amount_usd, currency, customer_name, customer_email, customer_phone, product_code, product_name, quantity, status, raw_response) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)");
+    $stmt->execute([$reference, $gateway, $method, $itemType, $amount, $currency, $customerName, $customerEmail, $customerPhone, $productCode, $productName, $quantity, $initRaw]);
+
+    logTelemetry($pdo, 'PAYMENT_INIT', $customerName, null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Initiated USD {$itemType} payment of \${$amount} via " . strtoupper($gateway) . " ({$method})", 'INFO', [
+        'reference' => $reference,
+        'gateway' => $gateway,
+        'method' => $method,
+        'item_type' => $itemType,
+        'amount_usd' => $amount,
+        'product' => $productName
+    ]);
+
+    // Paystack Gateway Handling (USD)
+    if ($gateway === 'paystack') {
+        $paystackPublic = defined('PAYSTACK_PUBLIC_KEY') ? PAYSTACK_PUBLIC_KEY : 'pk_test_norwell_paystack_usd';
+        $paystackSecret = defined('PAYSTACK_SECRET_KEY') ? PAYSTACK_SECRET_KEY : '';
+        $paystackCurrency = defined('PAYSTACK_CURRENCY') ? PAYSTACK_CURRENCY : 'USD';
+        $isDemo = isDemoGatewayCredential($paystackSecret) || isDemoGatewayCredential($paystackPublic);
+        $authorizationUrl = '';
+        $accessCode = '';
+
+        if ($isDemo) {
+            $authorizationUrl = './paywall.html?reference=' . rawurlencode($reference);
+        }
+
+        if (!$isDemo) {
+            $ch = curl_init('https://api.paystack.co/transaction/initialize');
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+                'email' => $customerEmail,
+                'amount' => (int)round($amount * 100), // in cents
+                'currency' => $paystackCurrency,
+                'reference' => $reference,
+                'metadata' => [
+                    'customer_name' => $customerName,
+                    'customer_phone' => $customerPhone,
+                    'product_code' => $productCode,
+                    'product_name' => $productName,
+                    'quantity' => $quantity
+                ]
+            ]));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Authorization: Bearer ' . $paystackSecret,
+                'Content-Type: application/json'
+            ]);
+            $res = curl_exec($ch);
+            $curlErr = curl_error($ch);
+            curl_close($ch);
+
+            $parsed = json_decode($res ?: '{}', true);
+            // Fallback to KES if merchant account rejects USD currency (Gita pattern)
+            if (($curlErr === '' && $res !== false) && empty($parsed['status']) && $paystackCurrency === 'USD' && str_contains(strtolower($parsed['message'] ?? ''), 'currency')) {
+                $kesAmount = (int)round($amount * 129.5 * 100);
+                $ch2 = curl_init('https://api.paystack.co/transaction/initialize');
+                curl_setopt($ch2, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch2, CURLOPT_POST, true);
+                curl_setopt($ch2, CURLOPT_TIMEOUT, 15);
+                curl_setopt($ch2, CURLOPT_SSL_VERIFYPEER, false);
+                curl_setopt($ch2, CURLOPT_POSTFIELDS, json_encode([
+                    'email' => $customerEmail,
+                    'amount' => $kesAmount,
+                    'currency' => 'KES',
+                    'reference' => $reference,
+                    'metadata' => ['customer_name' => $customerName, 'original_usd' => $amount]
+                ]));
+                curl_setopt($ch2, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $paystackSecret, 'Content-Type: application/json']);
+                $res = curl_exec($ch2);
+                $curlErr = curl_error($ch2);
+                curl_close($ch2);
+                $parsed = json_decode($res ?: '{}', true);
+            }
+
+            if ($curlErr || $res === false) {
+                respond(['status' => 'error', 'message' => 'Unable to reach Paystack gateway: ' . $curlErr], 502);
+            }
+            if (empty($parsed['status']) || empty($parsed['data']['authorization_url'])) {
+                respond(['status' => 'error', 'message' => 'Paystack initialization failed: ' . ($parsed['message'] ?? 'Unknown error')], 400);
+            }
+            $authorizationUrl = $parsed['data']['authorization_url'];
+            $accessCode = $parsed['data']['access_code'] ?? '';
+        }
+
+        respond([
+            'status' => 'success',
+            'gateway' => 'paystack',
+            'payment_method' => $method,
+            'reference' => $reference,
+            'amount' => $amount,
+            'amount_usd' => $amount,
+            'currency' => $paystackCurrency,
+            'is_demo' => $isDemo,
+            'public_key' => $paystackPublic,
+            'paystack_public_key' => $paystackPublic,
+            'authorization_url' => $authorizationUrl,
+            'access_code' => $accessCode,
+            'customer_email' => $customerEmail,
+            'customer_name' => $customerName
+        ]);
+    }
+
+    // ioTec Pay Gateway Handling (Mobile Money & Card in USD)
+    if ($gateway === 'iotech') {
+        $ioCid = defined('IOTECH_CLIENT_ID') ? IOTECH_CLIENT_ID : '';
+        $ioSec = defined('IOTECH_CLIENT_SECRET') ? IOTECH_CLIENT_SECRET : '';
+        $ioBase = rtrim(defined('IOTECH_API_BASE') ? IOTECH_API_BASE : 'https://pay.iotec.io/api', '/');
+        $ioWallet = defined('IOTECH_WALLET_ID') ? IOTECH_WALLET_ID : '';
+        $ioCurrency = defined('IOTECH_CURRENCY') ? IOTECH_CURRENCY : 'USD';
+        $isDemo = isDemoGatewayCredential($ioCid) || isDemoGatewayCredential($ioSec);
+
+        $iotecRequestId = null;
+        $authorizationUrl = './paywall.html?reference=' . rawurlencode($reference) . ($isDemo ? '' : '&mode=waiting');
+        $waitingStk = false;
+
+        if (!$isDemo) {
+            $tokenRes = getIotecAccessToken();
+            if (!$tokenRes['ok']) {
+                respond(['status' => 'error', 'message' => $tokenRes['error']], 502);
+            }
+
+            $fx = getLatestUsdUgxRate(false);
+            $ugxAmount = (int)round($amount * (float)$fx['rate']);
+            $sendCurrency = ($method === 'mobile_money') ? 'UGX' : $ioCurrency;
+            $sendAmount = ($sendCurrency === 'UGX') ? $ugxAmount : $amount;
+
+            if ($method === 'card') {
+                $endpoint = $ioBase . '/collections/collect/card';
+                $payload = [
+                    'category' => 'Card',
+                    'currency' => $sendCurrency,
+                    'walletId' => $ioWallet,
+                    'externalId' => $reference,
+                    'payer' => $customerEmail,
+                    'payerName' => $customerName,
+                    'amount' => $sendAmount,
+                ];
+            } else {
+                $endpoint = $ioBase . '/collections/collect';
+                $payload = [
+                    'category' => 'MobileMoney',
+                    'currency' => 'UGX',
+                    'walletId' => $ioWallet,
+                    'externalId' => $reference,
+                    'payer' => formatUgandanPhoneNumber($customerPhone),
+                    'payerName' => $customerName,
+                    'payerNote' => "Norwell {$productName} (x{$quantity})",
+                    'amount' => $ugxAmount,
+                    'payeeNote' => 'Norwell Global Official',
+                    'transactionChargesCategory' => 'ChargeWallet',
+                ];
+            }
+
+            $ch = curl_init($endpoint);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Authorization: Bearer ' . $tokenRes['access_token'],
+                'Content-Type: application/json',
+                'Accept: application/json',
+            ]);
+            $res = curl_exec($ch);
+            $curlErr = curl_error($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($curlErr || $res === false) {
+                respond(['status' => 'error', 'message' => 'Unable to reach ioTec Pay gateway: ' . $curlErr], 502);
+            }
+            $parsed = json_decode($res ?: '{}', true);
+            if ($httpCode >= 400) {
+                $errMsg = $parsed['message'] ?? $parsed['title'] ?? ('HTTP ' . $httpCode);
+                respond(['status' => 'error', 'message' => 'ioTec collection failed: ' . $errMsg], 400);
+            }
+            $iotecRequestId = $parsed['id'] ?? $parsed['requestId'] ?? null;
+            $cardUrl = $parsed['cardRedirectUrl'] ?? ($parsed['redirectUrl'] ?? ($parsed['paymentUrl'] ?? ($parsed['url'] ?? null)));
+            if ($cardUrl) {
+                $authorizationUrl = $cardUrl;
+            } else {
+                $waitingStk = true;
+            }
+            $prevMeta = json_decode($initRaw ?? '{}', true) ?: [];
+            $prevMeta['iotec_response'] = $parsed;
+            $pdo->prepare("UPDATE payments SET raw_response = ? WHERE reference = ?")
+                ->execute([json_encode($prevMeta), $reference]);
+        }
+
+        $instruction = ($method === 'mobile_money')
+            ? "A {$momoNetwork} mobile money prompt for \${$amount} USD has been dispatched to {$customerPhone}. Please check your handset to enter your PIN."
+            : "Card payment of \${$amount} USD initialized via ioTec Secure 3D-Card Processing.";
+
+        respond([
+            'status' => 'success',
+            'gateway' => 'iotech',
+            'payment_method' => $method,
+            'reference' => $reference,
+            'iotec_request_id' => $iotecRequestId,
+            'authorization_url' => $authorizationUrl,
+            'waiting_stk' => $waitingStk,
+            'amount' => $amount,
+            'amount_usd' => $amount,
+            'currency' => $ioCurrency,
+            'is_demo' => $isDemo,
+            'instruction' => $instruction,
+            'customer_phone' => $customerPhone,
+            'customer_email' => $customerEmail,
+            'customer_name' => $customerName
+        ]);
+    }
+}
+
+if ($action === 'verify_payment' && $requestMethod === 'POST') {
+    $reference = trim($input['reference'] ?? ($_GET['reference'] ?? ''));
+    if (!$reference) {
+        respond(['status' => 'error', 'message' => 'Transaction reference is required.'], 422);
+    }
+
+    $stmt = $pdo->prepare("SELECT * FROM payments WHERE reference = ? LIMIT 1");
+    $stmt->execute([$reference]);
+    $payment = $stmt->fetch();
+    if (!$payment) {
+        respond(['status' => 'error', 'message' => 'Payment record not found for reference: ' . $reference], 404);
+    }
+
+    // Idempotent: already verified
+    if ($payment['status'] === 'COMPLETED') {
+        respond([
+            'status' => 'success',
+            'verified' => true,
+            'payment' => $payment,
+            'message' => "Payment of \${$payment['amount_usd']} USD already confirmed via " . strtoupper($payment['gateway']) . "!"
+        ]);
+    }
+
+    $verified = false;
+    $failed = false;
+    $rawRes = null;
+
+    if ($payment['gateway'] === 'paystack') {
+        $secret = defined('PAYSTACK_SECRET_KEY') ? PAYSTACK_SECRET_KEY : '';
+        if (!isDemoGatewayCredential($secret)) {
+            $ch = curl_init("https://api.paystack.co/transaction/verify/" . rawurlencode($reference));
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Authorization: Bearer ' . $secret,
+                'Content-Type: application/json'
+            ]);
+            $res = curl_exec($ch);
+            curl_close($ch);
+            $parsed = json_decode($res ?: '{}', true);
+            $rawRes = $parsed;
+            $txStatus = strtolower($parsed['data']['status'] ?? '');
+            if (!empty($parsed['status']) && $txStatus === 'success') {
+                $verified = true;
+            } elseif (in_array($txStatus, ['failed', 'abandoned'], true)) {
+                $failed = true;
+            }
+        } else {
+            $meta = json_decode($payment['raw_response'] ?? '{}', true) ?: [];
+            if (!empty($meta['sandbox_approved'])) {
+                $verified = true;
+                $rawRes = array_merge($meta, ['simulated' => true, 'gateway' => 'paystack', 'verified_at' => date('Y-m-d H:i:s')]);
+            } elseif (!empty($meta['sandbox_declined'])) {
+                $failed = true;
+                $rawRes = $meta;
+            }
+        }
+    } elseif ($payment['gateway'] === 'iotech') {
+        $ioCid = defined('IOTECH_CLIENT_ID') ? IOTECH_CLIENT_ID : '';
+        $ioSec = defined('IOTECH_CLIENT_SECRET') ? IOTECH_CLIENT_SECRET : '';
+        $ioBase = rtrim(defined('IOTECH_API_BASE') ? IOTECH_API_BASE : 'https://pay.iotec.io/api', '/');
+
+        if (!isDemoGatewayCredential($ioCid) && !isDemoGatewayCredential($ioSec)) {
+            $tokenRes = getIotecAccessToken();
+            if (!$tokenRes['ok']) {
+                respond(['status' => 'error', 'verified' => false, 'message' => $tokenRes['error']], 502);
+            }
+            $prevRaw = json_decode($payment['raw_response'] ?? '{}', true) ?: [];
+            $ioResp = $prevRaw['iotec_response'] ?? $prevRaw;
+            $reqId = $ioResp['id'] ?? $ioResp['requestId'] ?? null;
+            $statusUrl = $reqId
+                ? ($ioBase . '/collections/status/' . rawurlencode($reqId))
+                : ($ioBase . '/collections/external-id/' . rawurlencode($reference));
+
+            $ch = curl_init($statusUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Authorization: Bearer ' . $tokenRes['access_token'],
+                'Accept: application/json',
+            ]);
+            $res = curl_exec($ch);
+            curl_close($ch);
+            $parsed = json_decode($res ?: '{}', true);
+            $rawRes = $parsed;
+            $ioStatus = strtolower($parsed['status'] ?? '');
+            if (in_array($ioStatus, ['success', 'succeeded', 'completed', 'successful'], true)) {
+                $verified = true;
+            } elseif (in_array($ioStatus, ['failed', 'rejected', 'cancelled'], true)) {
+                $failed = true;
+            }
+        } else {
+            $meta = json_decode($payment['raw_response'] ?? '{}', true) ?: [];
+            if (!empty($meta['sandbox_approved'])) {
+                $verified = true;
+                $rawRes = array_merge($meta, ['simulated' => true, 'gateway' => 'iotech', 'method' => $payment['payment_method'], 'verified_at' => date('Y-m-d H:i:s')]);
+            } elseif (!empty($meta['sandbox_declined'])) {
+                $failed = true;
+                $rawRes = $meta;
+            }
+        }
+    }
+
+    if ($verified) {
+        $ticketCode = $payment['ticket_code'] ?? null;
+        if (($payment['item_type'] ?? 'product') === 'event_ticket' && empty($ticketCode)) {
+            $ticketCode = 'TKT-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        }
+        $uStmt = $pdo->prepare("UPDATE payments SET status = 'COMPLETED', ticket_code = ?, raw_response = ? WHERE reference = ?");
+        $uStmt->execute([$ticketCode, json_encode($rawRes), $reference]);
+
+        $prevPaymentMeta = json_decode($payment['raw_response'] ?? '{}', true) ?: [];
+        if (($payment['item_type'] ?? 'product') === 'consultation') {
+            $chkApt = $pdo->prepare("SELECT id FROM medical_appointments WHERE payment_reference = ? LIMIT 1");
+            $chkApt->execute([$reference]);
+            if (!$chkApt->fetch()) {
+                $aptCode = 'APT-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
+                $schedAt = trim($prevPaymentMeta['scheduled_at'] ?? '') ?: date('Y-m-d 10:00', strtotime('+1 day'));
+                $reason = trim($prevPaymentMeta['reason'] ?? '') ?: 'Online Paid Medical Consultation';
+                $pdo->prepare("
+                    INSERT INTO medical_appointments (appointment_code, patient_name, patient_phone, patient_email, scheduled_at, reason, consultation_fee_usd, payment_reference, payment_status, status, scheduled_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PAID', 'SCHEDULED', 'Online Checkout')
+                ")->execute([
+                    $aptCode,
+                    $payment['customer_name'],
+                    $payment['customer_phone'],
+                    $payment['customer_email'],
+                    $schedAt,
+                    $reason,
+                    $payment['amount_usd'],
+                    $reference
+                ]);
+            }
+        }
+        $cartItemsToDeduct = !empty($prevPaymentMeta['cart_items']) && is_array($prevPaymentMeta['cart_items'])
+            ? $prevPaymentMeta['cart_items']
+            : (!empty($payment['product_code']) ? [['code' => $payment['product_code'], 'quantity' => max(1, (int)$payment['quantity'])]] : []);
+
+        // Auto-deduct store stock & log STOCK_OUT for verified online product purchases (single or cart)
+        $newStock = null;
+        if (($payment['item_type'] ?? 'product') === 'product' && !empty($cartItemsToDeduct)) {
+            foreach ($cartItemsToDeduct as $ci) {
+                $ciCode = trim($ci['code'] ?? '');
+                if ($ciCode === '') continue;
+                $pStmt = $pdo->prepare("SELECT id, code, name, stock_quantity, reorder_threshold, units_sold FROM products WHERE code = ? LIMIT 1");
+                $pStmt->execute([$ciCode]);
+                $prod = $pStmt->fetch();
+                if ($prod) {
+                    $qtyPurchased = max(1, (int)($ci['quantity'] ?? 1));
+                    $curStock = (int)$prod['stock_quantity'];
+                    $newStock = max(0, $curStock - $qtyPurchased);
+                    $newSold = (int)$prod['units_sold'] + $qtyPurchased;
+                    $reorder = (int)$prod['reorder_threshold'];
+                    $newStatus = $newStock <= 0 ? 'Out of Stock' : ($newStock <= $reorder ? 'Low Stock' : 'In Stock');
+
+                    $pdo->prepare("UPDATE products SET stock_quantity = ?, units_sold = ?, status = ? WHERE id = ?")
+                        ->execute([$newStock, $newSold, $newStatus, $prod['id']]);
+
+                    $txStmt = $pdo->prepare("
+                        INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json)
+                        VALUES ('STOCK_OUT', ?, ?, ?, ?, ?, ?, ?, 'APPLIED_TO_LEDGER', ?, ?)
+                    ");
+                    $txStmt->execute([
+                        $prod['id'],
+                        $prod['code'],
+                        $prod['name'],
+                        $qtyPurchased,
+                        $reference,
+                        $qtyPurchased,
+                        $qtyPurchased,
+                        'Online Checkout (' . strtoupper($payment['gateway']) . ')',
+                        json_encode([
+                            'notes' => "Auto-deducted from store stock via online USD checkout ({$payment['customer_name']}).",
+                            'reference' => $reference,
+                            'previous_stock' => $curStock,
+                            'new_stock' => $newStock
+                        ])
+                    ]);
+                }
+            }
+        }
+
+        logTelemetry($pdo, 'PAYMENT_SETTLED', $payment['customer_name'], null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Payment verified \${$payment['amount_usd']} USD via " . strtoupper($payment['gateway']) . " ({$payment['payment_method']})", 'SUCCESS', [
+            'reference' => $reference,
+            'gateway' => $payment['gateway'],
+            'item_type' => $payment['item_type'] ?? 'product',
+            'ticket_code' => $ticketCode,
+            'amount_usd' => $payment['amount_usd'],
+            'product' => $payment['product_name'],
+            'new_stock' => $newStock
+        ]);
+
+        $payment['status'] = 'COMPLETED';
+        $payment['ticket_code'] = $ticketCode;
+
+        $emailStatus = null;
+        if (($payment['item_type'] ?? 'product') === 'event_ticket' && !empty($payment['customer_email']) && $ticketCode) {
+            $ticketHtml = buildNorwellTicketHtml($payment, $ticketCode);
+            $emailStatus = sendResendEmail(
+                $payment['customer_email'],
+                "Your Norwell Event Pass ({$ticketCode}) — {$payment['product_name']}",
+                $ticketHtml
+            );
+        }
+
+        respond([
+            'status' => 'success',
+            'verified' => true,
+            'ticket_code' => $ticketCode,
+            'email_status' => $emailStatus,
+            'new_stock' => $newStock,
+            'payment' => $payment,
+            'message' => "Payment of \${$payment['amount_usd']} USD successfully confirmed via " . strtoupper($payment['gateway']) . "!"
+        ]);
+    } elseif ($failed) {
+        $uStmt = $pdo->prepare("UPDATE payments SET status = 'FAILED', raw_response = ? WHERE reference = ?");
+        $uStmt->execute([json_encode($rawRes), $reference]);
+        respond(['status' => 'error', 'verified' => false, 'message' => 'Payment was declined or failed at the gateway.'], 400);
+    } else {
+        respond(['status' => 'pending', 'verified' => false, 'pending' => true, 'message' => 'Payment is still awaiting confirmation from the gateway.'], 202);
+    }
+}
+
+if ($action === 'payments' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if ($user && isStaffRole($user['role'] ?? '')) {
+        $payments = $pdo->query("SELECT * FROM payments ORDER BY id DESC LIMIT 100")->fetchAll();
+    } elseif ($user && !empty($user['email'])) {
+        $stmt = $pdo->prepare("SELECT * FROM payments WHERE customer_email = ? ORDER BY id DESC LIMIT 50");
+        $stmt->execute([$user['email']]);
+        $payments = $stmt->fetchAll();
+    } else {
+        $payments = $pdo->query("SELECT * FROM payments ORDER BY id DESC LIMIT 20")->fetchAll();
+    }
+    respond(['status' => 'success', 'payments' => $payments]);
+}
+
+if ($action === 'schedule_order' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!hasStaffPermission($user, 'orders')) {
+        respond(['status' => 'error', 'message' => 'Order Scheduler or Super Admin permission required.'], 403);
+    }
+    $ref = trim($input['reference'] ?? '');
+    $deliveryStatus = strtoupper(trim($input['delivery_status'] ?? 'SCHEDULED'));
+    $scheduledDate = trim($input['scheduled_delivery_date'] ?? '');
+    if ($ref === '') {
+        respond(['status' => 'error', 'message' => 'Order reference is required.'], 422);
+    }
+    $pdo->prepare("UPDATE payments SET delivery_status = ?, scheduled_delivery_date = ? WHERE reference = ?")
+        ->execute([$deliveryStatus, $scheduledDate, $ref]);
+    logTelemetry($pdo, 'ORDER_SCHEDULED', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Scheduled order {$ref} as {$deliveryStatus} ({$scheduledDate})", 'INFO', ['reference' => $ref, 'delivery_status' => $deliveryStatus, 'scheduled_delivery_date' => $scheduledDate]);
+    respond(['status' => 'success', 'reference' => $ref, 'delivery_status' => $deliveryStatus, 'scheduled_delivery_date' => $scheduledDate]);
+}
+
+if ($action === 'staff_users' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || $user['role'] !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin access required.'], 403);
+    }
+    $staff = $pdo->query("SELECT id, norland_id, username, role, name, email, phone, permissions_json, status, created_at FROM distributors WHERE role IN ('superadmin', 'admin', 'manager', 'inventory_manager', 'event_manager', 'order_scheduler', 'doctor') ORDER BY id DESC")->fetchAll();
+    respond(['status' => 'success', 'staff' => $staff]);
+}
+
+if ($action === 'save_staff_user' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || $user['role'] !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin access required.'], 403);
+    }
+    $id = (int)($input['id'] ?? 0);
+    $name = trim($input['name'] ?? '');
+    $email = trim($input['email'] ?? '');
+    $phone = trim($input['phone'] ?? '');
+    $username = trim($input['username'] ?? '');
+    $password = (string)($input['password'] ?? '');
+    $role = strtolower(trim($input['role'] ?? 'inventory_manager'));
+    if (!isStaffRole($role)) $role = 'inventory_manager';
+    $perms = is_array($input['permissions'] ?? null) ? $input['permissions'] : [];
+    $permsJson = json_encode(array_values(array_unique($perms)));
+
+    if ($name === '' || $email === '') {
+        respond(['status' => 'error', 'message' => 'Staff Name and Email are required.'], 422);
+    }
+    if ($username === '') {
+        $username = strtolower(preg_replace('/[^a-zA-Z0-9]/', '.', explode('@', $email)[0]));
+    }
+
+    if ($id > 0) {
+        if ($password !== '') {
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $pdo->prepare("UPDATE distributors SET name = ?, email = ?, phone = ?, username = ?, role = ?, permissions_json = ?, password_hash = ? WHERE id = ?")
+                ->execute([$name, $email, $phone, $username, $role, $permsJson, $hash, $id]);
+        } else {
+            $pdo->prepare("UPDATE distributors SET name = ?, email = ?, phone = ?, username = ?, role = ?, permissions_json = ? WHERE id = ?")
+                ->execute([$name, $email, $phone, $username, $role, $permsJson, $id]);
+        }
+    } else {
+        if ($password === '') {
+            respond(['status' => 'error', 'message' => 'Initial password is required for new staff users.'], 422);
+        }
+        $chk = $pdo->prepare("SELECT id FROM distributors WHERE email = ? LIMIT 1");
+        $chk->execute([$email]);
+        if ($chk->fetch()) {
+            respond(['status' => 'error', 'message' => 'A user with this email already exists.'], 409);
+        }
+        $nlId = 'NL-STF-' . strtoupper(bin2hex(random_bytes(2)));
+        $hash = password_hash($password, PASSWORD_DEFAULT);
+        $pdo->prepare("INSERT INTO distributors (norland_id, username, role, name, email, phone, country, password_hash, rank_title, permissions_json, status) VALUES (?, ?, ?, ?, ?, ?, 'UG', ?, 'Staff Operator', ?, 'Active')")
+            ->execute([$nlId, $username, $role, $name, $email, $phone, $hash, $permsJson]);
+        $id = (int)$pdo->lastInsertId();
+    }
+
+    // Send Staff Invite Email via Resend when newly created or password set
+    $inviteEmail = null;
+    if ($password !== '' && $email !== '') {
+        $modsHtml = !empty($perms) ? implode(', ', array_map('strtoupper', $perms)) : strtoupper($role);
+        $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+        $safeRole = htmlspecialchars(strtoupper($role), ENT_QUOTES, 'UTF-8');
+        $safeEmail = htmlspecialchars($email, ENT_QUOTES, 'UTF-8');
+        $safeUser = htmlspecialchars($username, ENT_QUOTES, 'UTF-8');
+        $safePass = htmlspecialchars($password, ENT_QUOTES, 'UTF-8');
+        $inviteHtml = "
+        <div style='font-family:Arial,sans-serif;background:#f8fafc;padding:24px;'>
+          <div style='max-width:540px;margin:0 auto;background:#040914;color:#ffffff;border-radius:18px;overflow:hidden;border:2px solid #fbbf24;'>
+            <div style='padding:24px;border-bottom:1px solid rgba(255,255,255,0.1);'>
+              <span style='font-size:10px;font-weight:800;letter-spacing:2px;color:#fbbf24;text-transform:uppercase;'>NORWELL GLOBAL • ADMIN INVITATION</span>
+              <h1 style='margin:6px 0 0;font-size:20px;font-weight:900;'>Welcome to the Norwell Operations Team, {$safeName}!</h1>
+            </div>
+            <div style='padding:24px;background:#071120;font-size:13px;line-height:1.6;color:#e2e8f0;'>
+              <p>You have been invited by the Super Admin to manage: <strong style='color:#38bdf8;'>{$modsHtml}</strong> (Role: <strong>{$safeRole}</strong>).</p>
+              <div style='background:#0b1930;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:16px;margin:16px 0;'>
+                <div><strong>Email / Login:</strong> {$safeEmail} (or <code>{$safeUser}</code>)</div>
+                <div><strong>Temporary Password:</strong> <code style='color:#fbbf24;font-weight:900;'>{$safePass}</code></div>
+              </div>
+              <p>You can sign in using your email and password above, or with your Google account ({$safeEmail}) once registered.</p>
+            </div>
+          </div>
+        </div>";
+        $inviteEmail = sendResendEmail($email, "You're Invited: Norwell Operations Portal ({$safeRole})", $inviteHtml);
+    }
+
+    logTelemetry($pdo, 'STAFF_ADMIN', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Saved staff user {$name} ({$role})", 'SUCCESS', ['staff_id' => $id, 'role' => $role, 'permissions' => $perms, 'invite_email' => $inviteEmail]);
+    respond(['status' => 'success', 'id' => $id, 'invite_email' => $inviteEmail]);
+}
+
+if ($action === 'change_password' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || !isStaffRole($user['role'] ?? '')) {
+        respond(['status' => 'error', 'message' => 'Staff or Admin authentication required.'], 403);
+    }
+    $newPass = (string)($input['new_password'] ?? '');
+    if (strlen($newPass) < 6) {
+        respond(['status' => 'error', 'message' => 'New password must be at least 6 characters.'], 422);
+    }
+    $hash = password_hash($newPass, PASSWORD_DEFAULT);
+    $pdo->prepare("UPDATE distributors SET password_hash = ? WHERE id = ?")->execute([$hash, $user['id']]);
+    logTelemetry($pdo, 'AUTH_PASSWORD', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Updated portal password for {$user['name']}", 'SUCCESS', []);
+    respond(['status' => 'success', 'message' => 'Password updated successfully!']);
+}
+
+if (($action === 'delete_staff_user' || $action === 'delete_user') && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || $user['role'] !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin access required.'], 403);
+    }
+    $id = (int)($input['id'] ?? 0);
+    $tStmt = $pdo->prepare("SELECT norland_id, name FROM distributors WHERE id = ? LIMIT 1");
+    $tStmt->execute([$id]);
+    $target = $tStmt->fetch();
+    if ($target && $target['norland_id'] !== 'NL-778201') {
+        $pdo->prepare("DELETE FROM user_sessions WHERE norland_id = ?")->execute([$target['norland_id']]);
+        $pdo->prepare("DELETE FROM distributors WHERE id = ?")->execute([$id]);
+        logTelemetry($pdo, 'STAFF_ADMIN', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Deleted user {$target['name']} ({$target['norland_id']})", 'WARNING', ['deleted_id' => $id]);
+    }
+    respond(['status' => 'success']);
+}
+
+if ($action === 'toggle_user_status' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || $user['role'] !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin access required.'], 403);
+    }
+    $id = (int)($input['id'] ?? 0);
+    $tStmt = $pdo->prepare("SELECT id, norland_id, name, status FROM distributors WHERE id = ? LIMIT 1");
+    $tStmt->execute([$id]);
+    $target = $tStmt->fetch();
+    if (!$target) {
+        respond(['status' => 'error', 'message' => 'User not found.'], 404);
+    }
+    if ($target['norland_id'] === 'NL-778201') {
+        respond(['status' => 'error', 'message' => 'Primary Super Admin cannot be suspended.'], 422);
+    }
+    $newStatus = trim($input['status'] ?? '');
+    if (!in_array($newStatus, ['Active', 'Suspended'], true)) {
+        $newStatus = (strtolower($target['status'] ?? 'Active') === 'suspended') ? 'Active' : 'Suspended';
+    }
+    $pdo->prepare("UPDATE distributors SET status = ? WHERE id = ?")->execute([$newStatus, $id]);
+    if ($newStatus === 'Suspended') {
+        $pdo->prepare("DELETE FROM user_sessions WHERE norland_id = ?")->execute([$target['norland_id']]);
+    }
+    logTelemetry($pdo, 'STAFF_ADMIN', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Set user {$target['name']} status to {$newStatus}", 'INFO', ['user_id' => $id, 'status' => $newStatus]);
+    respond(['status' => 'success', 'id' => $id, 'new_status' => $newStatus]);
+}
+
+if ($action === 'change_user_role' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || $user['role'] !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin access required to change user roles.'], 403);
+    }
+    $id = (int)($input['id'] ?? 0);
+    $newRole = strtolower(trim($input['role'] ?? ''));
+    $allowedRoles = ['superadmin', 'manager', 'doctor', 'inventory_manager', 'event_manager', 'order_scheduler', 'distributor'];
+    if (!in_array($newRole, $allowedRoles, true)) {
+        respond(['status' => 'error', 'message' => 'Invalid role. Allowed: ' . implode(', ', $allowedRoles)], 422);
+    }
+    $tStmt = $pdo->prepare("SELECT id, norland_id, name, role FROM distributors WHERE id = ? LIMIT 1");
+    $tStmt->execute([$id]);
+    $target = $tStmt->fetch();
+    if (!$target) {
+        respond(['status' => 'error', 'message' => 'User not found.'], 404);
+    }
+    if ($target['norland_id'] === 'NL-778201' && $newRole !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Primary Super Admin role cannot be changed.'], 422);
+    }
+
+    $perms = is_array($input['permissions'] ?? null) ? $input['permissions'] : null;
+    if ($perms === null) {
+        if ($newRole === 'superadmin') $perms = ['inventory', 'events', 'orders', 'medical'];
+        elseif ($newRole === 'manager') $perms = ['inventory', 'events', 'orders', 'medical'];
+        elseif ($newRole === 'doctor') $perms = ['medical'];
+        elseif ($newRole === 'inventory_manager') $perms = ['inventory'];
+        elseif ($newRole === 'event_manager') $perms = ['events'];
+        elseif ($newRole === 'order_scheduler') $perms = ['orders'];
+        else $perms = [];
+    }
+    $permsJson = json_encode(array_values(array_unique($perms)));
+
+    $pdo->prepare("UPDATE distributors SET role = ?, permissions_json = ? WHERE id = ?")
+        ->execute([$newRole, $permsJson, $id]);
+
+    logTelemetry($pdo, 'STAFF_ADMIN', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Changed {$target['name']} role from {$target['role']} to {$newRole}", 'SUCCESS', ['user_id' => $id, 'old_role' => $target['role'], 'new_role' => $newRole]);
+    respond(['status' => 'success', 'id' => $id, 'role' => $newRole, 'permissions' => $perms]);
+}
+
+if ($action === 'event_bookings' && $requestMethod === 'GET') {
+    $bookings = $pdo->query("SELECT * FROM payments WHERE item_type = 'event_ticket' ORDER BY id DESC LIMIT 200")->fetchAll();
+    respond(['status' => 'success', 'bookings' => $bookings]);
+}
+
+// ================= HOSPITAL / CLINIC MODULE (CONSULTATIONS, APPOINTMENTS, DIAGNOSIS & DISPENSING) =================
+
+if ($action === 'clinic_overview' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || !isStaffRole($user['role'] ?? '')) {
+        respond(['status' => 'error', 'message' => 'Staff authentication required.'], 403);
+    }
+
+    $consultationRev = (float)$pdo->query("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE item_type = 'consultation' AND status = 'COMPLETED'")->fetchColumn();
+    $pendingConsultRev = (float)$pdo->query("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE item_type = 'consultation' AND status = 'PENDING'")->fetchColumn();
+    $paidConsultCount = (int)$pdo->query("SELECT COUNT(*) FROM payments WHERE item_type = 'consultation' AND status = 'COMPLETED'")->fetchColumn();
+
+    $appointments = $pdo->query("SELECT * FROM medical_appointments ORDER BY id DESC LIMIT 150")->fetchAll();
+    $consultations = $pdo->query("SELECT * FROM medical_consultations ORDER BY id DESC LIMIT 150")->fetchAll();
+    $prescriptions = $pdo->query("
+        SELECT p.*, COALESCE(pr.stock_quantity, 0) AS current_stock, COALESCE(pr.price, 0) AS unit_price
+        FROM medical_prescriptions p
+        LEFT JOIN products pr ON pr.id = p.product_id
+        ORDER BY CASE WHEN p.status = 'PENDING_DISPENSE' THEN 0 ELSE 1 END, p.id DESC
+        LIMIT 200
+    ")->fetchAll();
+    $doctors = $pdo->query("SELECT id, norland_id, name, email, phone, role FROM distributors WHERE role IN ('doctor', 'superadmin', 'manager') AND status = 'Active' ORDER BY CASE WHEN role = 'doctor' THEN 0 ELSE 1 END, name ASC")->fetchAll();
+    $consultPayments = $pdo->query("SELECT * FROM payments WHERE item_type = 'consultation' ORDER BY id DESC LIMIT 100")->fetchAll();
+
+    $dispensedUnits = 0;
+    $dispensedValue = 0.0;
+    $pendingRxCount = 0;
+    $dispensedRxCount = 0;
+    foreach ($prescriptions as $rx) {
+        if ($rx['status'] === 'DISPENSED') {
+            $dispensedRxCount++;
+            $qty = (int)$rx['quantity'];
+            $dispensedUnits += $qty;
+            $dispensedValue += $qty * (float)($rx['unit_price'] ?? 0);
+        } elseif ($rx['status'] === 'PENDING_DISPENSE') {
+            $pendingRxCount++;
+        }
+    }
+
+    respond([
+        'status' => 'success',
+        'revenue' => [
+            'consultation_revenue_usd' => round($consultationRev, 2),
+            'pending_consultation_usd' => round($pendingConsultRev, 2),
+            'paid_consultations_count' => $paidConsultCount,
+            'appointments_total' => count($appointments),
+            'pending_prescriptions_count' => $pendingRxCount,
+            'dispensed_prescriptions_count' => $dispensedRxCount,
+            'dispensed_units_total' => $dispensedUnits,
+            'dispensed_value_usd' => round($dispensedValue, 2)
+        ],
+        'doctors' => $doctors,
+        'appointments' => $appointments,
+        'consultations' => $consultations,
+        'prescriptions' => $prescriptions,
+        'consultation_payments' => $consultPayments
+    ]);
+}
+
+if ($action === 'schedule_appointment' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $role = strtolower($user['role'] ?? '');
+    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Manager or Super Admin access required to schedule medical appointments.'], 403);
+    }
+
+    $patientName = trim($input['patient_name'] ?? '');
+    $patientPhone = trim($input['patient_phone'] ?? '');
+    $patientEmail = trim($input['patient_email'] ?? '');
+    $doctorId = (int)($input['doctor_id'] ?? 0);
+    $scheduledAt = trim($input['scheduled_at'] ?? '');
+    $reason = trim($input['reason'] ?? 'General Medical Consultation');
+    $feeUsd = max(0, (float)($input['consultation_fee_usd'] ?? 20));
+    $paymentStatus = strtoupper(trim($input['payment_status'] ?? 'PENDING'));
+    if (!in_array($paymentStatus, ['PAID', 'PENDING', 'WAIVED'], true)) {
+        $paymentStatus = 'PENDING';
+    }
+    $notes = trim($input['notes'] ?? '');
+
+    if ($patientName === '' || $scheduledAt === '') {
+        respond(['status' => 'error', 'message' => 'Patient name and appointment date/time are required.'], 422);
+    }
+
+    $doctorName = trim($input['doctor_name'] ?? '');
+    if ($doctorId > 0) {
+        $dStmt = $pdo->prepare("SELECT id, name FROM distributors WHERE id = ? LIMIT 1");
+        $dStmt->execute([$doctorId]);
+        $doc = $dStmt->fetch();
+        if ($doc) $doctorName = $doc['name'];
+    }
+
+    $aptCode = 'APT-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
+    $payRef = null;
+    if ($paymentStatus === 'PAID' && $feeUsd > 0) {
+        $payRef = 'CON-DESK-' . strtoupper(bin2hex(random_bytes(5)));
+        $pdo->prepare("
+            INSERT INTO payments (reference, gateway, payment_method, item_type, amount_usd, currency, customer_name, customer_email, customer_phone, product_code, product_name, quantity, status, raw_response)
+            VALUES (?, 'clinic_desk', 'desk', 'consultation', ?, 'USD', ?, ?, ?, 'CONSULT-01', ?, 1, 'COMPLETED', ?)
+        ")->execute([
+            $payRef,
+            $feeUsd,
+            $patientName,
+            $patientEmail ?: 'clinic-patient@norwell.com',
+            $patientPhone,
+            "Medical Consultation ({$aptCode})",
+            json_encode(['recorded_by' => $user['name'], 'scheduled_at' => $scheduledAt])
+        ]);
+    }
+
+    $pdo->prepare("
+        INSERT INTO medical_appointments (appointment_code, patient_name, patient_phone, patient_email, doctor_id, doctor_name, scheduled_at, reason, consultation_fee_usd, payment_reference, payment_status, status, scheduled_by, notes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SCHEDULED', ?, ?)
+    ")->execute([
+        $aptCode,
+        $patientName,
+        $patientPhone,
+        $patientEmail,
+        $doctorId > 0 ? $doctorId : null,
+        $doctorName ?: 'On-Duty Doctor',
+        $scheduledAt,
+        $reason,
+        $feeUsd,
+        $payRef,
+        $paymentStatus,
+        $user['name'],
+        $notes
+    ]);
+    $aptId = (int)$pdo->lastInsertId();
+
+    logTelemetry($pdo, 'CLINIC_APPOINTMENT', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Scheduled medical appointment {$aptCode} for {$patientName} with {$doctorName}", 'INFO', ['appointment_id' => $aptId, 'fee_usd' => $feeUsd, 'payment_status' => $paymentStatus]);
+    respond(['status' => 'success', 'id' => $aptId, 'appointment_code' => $aptCode]);
+}
+
+if ($action === 'update_appointment_status' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || !isStaffRole($user['role'] ?? '')) {
+        respond(['status' => 'error', 'message' => 'Staff authentication required.'], 403);
+    }
+    $id = (int)($input['id'] ?? 0);
+    $status = strtoupper(trim($input['status'] ?? ''));
+    if (!in_array($status, ['SCHEDULED', 'CHECKED_IN', 'IN_CONSULTATION', 'COMPLETED', 'CANCELLED'], true)) {
+        respond(['status' => 'error', 'message' => 'Invalid appointment status.'], 422);
+    }
+    $pdo->prepare("UPDATE medical_appointments SET status = ? WHERE id = ?")->execute([$status, $id]);
+    respond(['status' => 'success', 'id' => $id, 'new_status' => $status]);
+}
+
+if ($action === 'submit_consultation' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $role = strtolower($user['role'] ?? '');
+    if (!$user || !in_array($role, ['doctor', 'superadmin', 'admin', 'manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Doctor or Admin access required to record diagnosis.'], 403);
+    }
+
+    $appointmentId = (int)($input['appointment_id'] ?? 0);
+    $symptoms = trim($input['symptoms'] ?? '');
+    $diagnosis = trim($input['diagnosis'] ?? '');
+    $clinicalNotes = trim($input['clinical_notes'] ?? '');
+    $medications = is_array($input['medications'] ?? null) ? $input['medications'] : [];
+
+    if ($appointmentId <= 0 || $diagnosis === '') {
+        respond(['status' => 'error', 'message' => 'Appointment selection and clinical diagnosis are required.'], 422);
+    }
+
+    $aStmt = $pdo->prepare("SELECT * FROM medical_appointments WHERE id = ? LIMIT 1");
+    $aStmt->execute([$appointmentId]);
+    $apt = $aStmt->fetch();
+    if (!$apt) {
+        respond(['status' => 'error', 'message' => 'Appointment not found.'], 404);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare("
+            INSERT INTO medical_consultations (appointment_id, patient_name, patient_phone, doctor_id, doctor_name, symptoms, diagnosis, clinical_notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ")->execute([
+            $appointmentId,
+            $apt['patient_name'],
+            $apt['patient_phone'],
+            $user['id'],
+            $user['name'],
+            $symptoms,
+            $diagnosis,
+            $clinicalNotes
+        ]);
+        $consultId = (int)$pdo->lastInsertId();
+
+        $rxCount = 0;
+        foreach ($medications as $med) {
+            $prodId = (int)($med['product_id'] ?? 0);
+            $qty = max(1, (int)($med['quantity'] ?? 1));
+            $dosage = trim($med['dosage_instructions'] ?? 'As directed');
+            if ($prodId <= 0) continue;
+
+            $pStmt = $pdo->prepare("SELECT id, code, name FROM products WHERE id = ? LIMIT 1");
+            $pStmt->execute([$prodId]);
+            $prod = $pStmt->fetch();
+            if (!$prod) {
+                throw new Exception("Selected medication product #{$prodId} not found in catalog.");
+            }
+
+            $pdo->prepare("
+                INSERT INTO medical_prescriptions (consultation_id, appointment_id, patient_name, doctor_name, product_id, product_code, product_name, quantity, dosage_instructions, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_DISPENSE')
+            ")->execute([
+                $consultId,
+                $appointmentId,
+                $apt['patient_name'],
+                $user['name'],
+                $prod['id'],
+                $prod['code'],
+                $prod['name'],
+                $qty,
+                $dosage
+            ]);
+            $rxCount++;
+        }
+
+        $pdo->prepare("UPDATE medical_appointments SET status = 'COMPLETED' WHERE id = ?")->execute([$appointmentId]);
+        $pdo->commit();
+
+        logTelemetry($pdo, 'CLINIC_DIAGNOSIS', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Doctor recorded diagnosis for {$apt['patient_name']} ({$apt['appointment_code']}) with {$rxCount} medication request(s)", 'SUCCESS', ['consultation_id' => $consultId, 'appointment_id' => $appointmentId, 'rx_count' => $rxCount]);
+        respond(['status' => 'success', 'consultation_id' => $consultId, 'prescriptions_created' => $rxCount]);
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        respond(['status' => 'error', 'message' => $e->getMessage()], 422);
+    }
+}
+
+if ($action === 'dispense_prescription' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $role = strtolower($user['role'] ?? '');
+    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Only Store Manager or Super Admin can dispense and cross out medications from stock.'], 403);
+    }
+
+    $rxId = (int)($input['prescription_id'] ?? 0);
+    $explanation = trim($input['dispense_explanation'] ?? '');
+    if ($rxId <= 0) {
+        respond(['status' => 'error', 'message' => 'Prescription ID is required.'], 422);
+    }
+    if (strlen($explanation) < 5) {
+        respond(['status' => 'error', 'message' => 'Please enter a clear check-in explanation of the client receiving this medication.'], 422);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $rxStmt = $pdo->prepare("SELECT * FROM medical_prescriptions WHERE id = ? LIMIT 1");
+        $rxStmt->execute([$rxId]);
+        $rx = $rxStmt->fetch();
+        if (!$rx) {
+            throw new Exception('Prescription request not found.');
+        }
+        if ($rx['status'] !== 'PENDING_DISPENSE') {
+            throw new Exception('This medication request has already been processed (' . $rx['status'] . ').');
+        }
+
+        $pStmt = $pdo->prepare("SELECT id, code, name, stock_quantity, reorder_threshold, units_sold FROM products WHERE id = ? LIMIT 1");
+        $pStmt->execute([$rx['product_id']]);
+        $prod = $pStmt->fetch();
+        if (!$prod) {
+            throw new Exception('Product not found in inventory.');
+        }
+
+        $qty = max(1, (int)$rx['quantity']);
+        $curStock = (int)$prod['stock_quantity'];
+        if ($curStock < $qty) {
+            throw new Exception("Insufficient stock for {$prod['name']}: Doctor requested {$qty} unit(s), but only {$curStock} unit(s) remain in stock.");
+        }
+
+        $newStock = $curStock - $qty;
+        $newSold = (int)$prod['units_sold'] + $qty;
+        $reorder = (int)$prod['reorder_threshold'];
+        $newProdStatus = $newStock <= 0 ? 'Out of Stock' : ($newStock <= $reorder ? 'Low Stock' : 'In Stock');
+
+        $pdo->prepare("UPDATE products SET stock_quantity = ?, units_sold = ?, status = ? WHERE id = ?")
+            ->execute([$newStock, $newSold, $newProdStatus, $prod['id']]);
+
+        $docRef = "RX-{$rxId} / APT-{$rx['appointment_id']}";
+        $pdo->prepare("
+            INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json)
+            VALUES ('STOCK_OUT', ?, ?, ?, ?, ?, ?, ?, 'APPLIED_TO_LEDGER', ?, ?)
+        ")->execute([
+            $prod['id'],
+            $prod['code'],
+            $prod['name'],
+            $qty,
+            $docRef,
+            $qty,
+            $qty,
+            $user['name'] . ' (Clinic Dispense)',
+            json_encode([
+                'notes' => "Clinic Dispense for {$rx['patient_name']} (Requested by Dr. {$rx['doctor_name']}): {$explanation}",
+                'patient_name' => $rx['patient_name'],
+                'doctor_name' => $rx['doctor_name'],
+                'previous_stock' => $curStock,
+                'new_stock' => $newStock
+            ])
+        ]);
+
+        $dispensedAt = date('Y-m-d H:i:s');
+        $pdo->prepare("
+            UPDATE medical_prescriptions
+            SET status = 'DISPENSED', dispensed_by = ?, dispense_explanation = ?, dispensed_at = ?
+            WHERE id = ?
+        ")->execute([$user['name'], $explanation, $dispensedAt, $rxId]);
+
+        $pdo->commit();
+
+        logTelemetry($pdo, 'CLINIC_DISPENSE', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Dispensed {$qty}x {$prod['name']} to {$rx['patient_name']} (Rx #{$rxId})", 'SUCCESS', ['prescription_id' => $rxId, 'product_code' => $prod['code'], 'qty' => $qty, 'new_stock' => $newStock, 'explanation' => $explanation]);
+        respond(['status' => 'success', 'prescription_id' => $rxId, 'new_stock' => $newStock]);
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        respond(['status' => 'error', 'message' => $e->getMessage()], 422);
+    }
+}
+
+// ================= POS COUNTER SALES & NORLAND E-WALLET VARIANCE =================
+
+if ($action === 'pos_summary' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || (!hasStaffPermission($user, 'inventory') && !hasStaffPermission($user, 'orders'))) {
+        respond(['status' => 'error', 'message' => 'Manager or Inventory access required for POS.'], 403);
+    }
+
+    $cashSalesUsd = (float)$pdo->query("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE item_type = 'pos_cash' AND status = 'COMPLETED'")->fetchColumn();
+    $ewalletRows = $pdo->query("SELECT * FROM payments WHERE item_type IN ('pos_cash', 'pos_ewallet_variance') ORDER BY id DESC LIMIT 80")->fetchAll();
+
+    $ewalletVarianceUsd = 0.0;
+    $ewalletUnits = 0;
+    $cashCount = 0;
+    $ewalletCount = 0;
+    foreach ($ewalletRows as &$row) {
+        $meta = json_decode($row['raw_response'] ?? '{}', true) ?: [];
+        $row['ewallet_stock_value_usd'] = (float)($meta['ewallet_stock_value_usd'] ?? 0);
+        $row['customer_norland_id'] = $meta['customer_norland_id'] ?? '';
+        $row['notes'] = $meta['notes'] ?? '';
+        if ($row['item_type'] === 'pos_ewallet_variance') {
+            $ewalletCount++;
+            $ewalletVarianceUsd += $row['ewallet_stock_value_usd'];
+            $ewalletUnits += (int)$row['quantity'];
+        } else {
+            $cashCount++;
+        }
+    }
+    unset($row);
+
+    respond([
+        'status' => 'success',
+        'summary' => [
+            'cash_sales_usd' => round($cashSalesUsd, 2),
+            'cash_sales_count' => $cashCount,
+            'ewallet_variance_usd' => round($ewalletVarianceUsd, 2),
+            'ewallet_pickups_count' => $ewalletCount,
+            'ewallet_units_picked_up' => $ewalletUnits
+        ],
+        'recent_pos_sales' => $ewalletRows
+    ]);
+}
+
+if ($action === 'pos_checkout' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || (!hasStaffPermission($user, 'inventory') && !hasStaffPermission($user, 'orders'))) {
+        respond(['status' => 'error', 'message' => 'Manager or Inventory access required to clear POS sales.'], 403);
+    }
+
+    $clientType = strtoupper(trim($input['client_type'] ?? 'CASH'));
+    if (!in_array($clientType, ['CASH', 'NORLAND_EWALLET'], true)) {
+        respond(['status' => 'error', 'message' => 'Client type must be CASH or NORLAND_EWALLET.'], 422);
+    }
+
+    $customerName = trim($input['customer_name'] ?? 'Walk-in Client');
+    $customerPhone = trim($input['customer_phone'] ?? '');
+    $customerNorlandId = trim($input['customer_norland_id'] ?? '');
+    $notes = trim($input['notes'] ?? '');
+    $items = is_array($input['items'] ?? null) ? $input['items'] : [];
+
+    if ($customerName === '') $customerName = 'Walk-in Client';
+    if ($clientType === 'NORLAND_EWALLET' && $customerNorlandId === '') {
+        respond(['status' => 'error', 'message' => 'Norland Member ID is required for Norland E-Wallet stock pickup (to track product variance).'], 422);
+    }
+    if (empty($items)) {
+        respond(['status' => 'error', 'message' => 'Add at least one product to the POS cart.'], 422);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $totalValueUsd = 0.0;
+        $totalUnits = 0;
+        $summaryNames = [];
+        $firstCode = '';
+        $ref = ($clientType === 'NORLAND_EWALLET' ? 'POS-EWALLET-' : 'POS-CASH-') . strtoupper(bin2hex(random_bytes(4)));
+
+        foreach ($items as $it) {
+            $prodId = (int)($it['product_id'] ?? 0);
+            $qty = max(1, (int)($it['quantity'] ?? 1));
+            if ($prodId <= 0) continue;
+
+            $pStmt = $pdo->prepare("SELECT id, code, name, price, stock_quantity, reorder_threshold, units_sold FROM products WHERE id = ? LIMIT 1");
+            $pStmt->execute([$prodId]);
+            $prod = $pStmt->fetch();
+            if (!$prod) {
+                throw new Exception("Product #{$prodId} not found.");
+            }
+            $curStock = (int)$prod['stock_quantity'];
+            if ($curStock < $qty) {
+                throw new Exception("Insufficient stock for {$prod['name']}: requested {$qty}, available {$curStock}.");
+            }
+
+            $newStock = $curStock - $qty;
+            $newSold = (int)$prod['units_sold'] + $qty;
+            $reorder = (int)$prod['reorder_threshold'];
+            $newStatus = $newStock <= 0 ? 'Out of Stock' : ($newStock <= $reorder ? 'Low Stock' : 'In Stock');
+
+            $pdo->prepare("UPDATE products SET stock_quantity = ?, units_sold = ?, status = ? WHERE id = ?")
+                ->execute([$newStock, $newSold, $newStatus, $prod['id']]);
+
+            $lineVal = (float)$prod['price'] * $qty;
+            $totalValueUsd += $lineVal;
+            $totalUnits += $qty;
+            $summaryNames[] = "{$qty}x {$prod['name']}";
+            if ($firstCode === '') $firstCode = $prod['code'];
+
+            $verifStatus = ($clientType === 'NORLAND_EWALLET') ? 'EWALLET_VARIANCE' : 'APPLIED_TO_LEDGER';
+            $ledgerNote = ($clientType === 'NORLAND_EWALLET')
+                ? "Norland E-Wallet Pickup Variance (\${$lineVal} USD NOT paid to shop) — Member {$customerName} ({$customerNorlandId}). {$notes}"
+                : "POS Cash Sale (\${$lineVal} USD paid to shop) — {$customerName}. {$notes}";
+
+            $pdo->prepare("
+                INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json)
+                VALUES ('STOCK_OUT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ")->execute([
+                $prod['id'],
+                $prod['code'],
+                $prod['name'],
+                $qty,
+                $ref,
+                $qty,
+                $qty,
+                $user['name'] . ' (POS)',
+                $verifStatus,
+                json_encode([
+                    'notes' => trim($ledgerNote),
+                    'client_type' => $clientType,
+                    'customer_norland_id' => $customerNorlandId,
+                    'stock_value_usd' => round($lineVal, 2),
+                    'previous_stock' => $curStock,
+                    'new_stock' => $newStock
+                ])
+            ]);
+        }
+
+        if ($totalUnits <= 0) {
+            throw new Exception('No valid products selected.');
+        }
+
+        $isEwallet = ($clientType === 'NORLAND_EWALLET');
+        $cashCollected = $isEwallet ? 0.00 : round($totalValueUsd, 2);
+        $gateway = $isEwallet ? 'norland_ewallet' : 'pos_cash';
+        $method = $isEwallet ? 'ewallet_pickup' : 'cash';
+        $itemType = $isEwallet ? 'pos_ewallet_variance' : 'pos_cash';
+
+        $pdo->prepare("
+            INSERT INTO payments (reference, gateway, payment_method, item_type, amount_usd, currency, customer_name, customer_email, customer_phone, product_code, product_name, quantity, status, delivery_status, raw_response)
+            VALUES (?, ?, ?, ?, ?, 'USD', ?, 'pos-counter@norwell.com', ?, ?, ?, ?, 'COMPLETED', 'DELIVERED', ?)
+        ")->execute([
+            $ref,
+            $gateway,
+            $method,
+            $itemType,
+            $cashCollected,
+            $customerName,
+            $customerPhone,
+            $firstCode,
+            implode(', ', $summaryNames),
+            $totalUnits,
+            json_encode([
+                'client_type' => $clientType,
+                'customer_norland_id' => $customerNorlandId,
+                'ewallet_stock_value_usd' => $isEwallet ? round($totalValueUsd, 2) : 0.0,
+                'cash_collected_usd' => $cashCollected,
+                'cleared_by' => $user['name'],
+                'notes' => $notes
+            ])
+        ]);
+
+        $pdo->commit();
+
+        logTelemetry($pdo, $isEwallet ? 'POS_EWALLET_VARIANCE' : 'POS_CASH_SALE', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+            $isEwallet
+                ? "POS E-Wallet Variance {$ref}: {$totalUnits} units (\${$totalValueUsd} stock value) picked up by {$customerName} ({$customerNorlandId}) — \$0 cash paid to shop"
+                : "POS Cash Sale {$ref}: {$totalUnits} units (\${$cashCollected} USD paid to shop) to {$customerName}",
+            $isEwallet ? 'WARNING' : 'SUCCESS',
+            ['reference' => $ref, 'client_type' => $clientType, 'stock_value_usd' => round($totalValueUsd, 2), 'cash_collected_usd' => $cashCollected]
+        );
+
+        respond([
+            'status' => 'success',
+            'reference' => $ref,
+            'client_type' => $clientType,
+            'total_units' => $totalUnits,
+            'total_stock_value_usd' => round($totalValueUsd, 2),
+            'cash_collected_usd' => $cashCollected,
+            'ewallet_variance_usd' => $isEwallet ? round($totalValueUsd, 2) : 0.0
+        ]);
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        respond(['status' => 'error', 'message' => $e->getMessage()], 422);
+    }
+}
+
+if ($action === 'logout') {
+    $token = getBearerToken();
+    if ($token) {
+        $stmt = $pdo->prepare("DELETE FROM user_sessions WHERE token = ?");
+        $stmt->execute([$token]);
+    }
+    respond(['status' => 'success']);
+}
+
+respond(['status' => 'error', 'message' => 'Unknown API action.'], 404);

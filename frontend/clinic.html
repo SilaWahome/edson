@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Norland Hospital &amp; Wellness Clinic • Book Consultation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://js.paystack.co/v1/inline.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <header class="bg-slate-950 text-white border-b border-white/10 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="./index.html" class="flex items-center gap-2.5">
+        <img src="./logo-white.png" alt="Edson Prucka" class="h-9 w-auto object-contain" />
+        <span class="font-black tracking-wider text-sm uppercase">Norland Clinic</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-6 text-xs font-bold text-slate-300">
+        <a href="./index.html" class="hover:text-white transition">Home</a>
+        <a href="./masterclasses.html" class="hover:text-white transition">Masterclasses</a>
+        <a href="./blog.html" class="hover:text-white transition">Blog</a>
+        <a href="./gallery.html" class="hover:text-white transition">Gallery</a>
+        <a href="./shop.html" class="hover:text-white transition">Shop</a>
+        <a href="./clinic.html" class="text-white underline underline-offset-4">Clinic</a>
+      </nav>
+      <div class="flex items-center gap-2.5">
+        <div class="inline-flex rounded-full bg-white/10 p-0.5 border border-white/15 text-[11px] font-extrabold" role="group" aria-label="Currency selector">
+          <button type="button" id="cl-cur-usd" onclick="setClinicCurrency('USD')" class="px-3 py-1.5 rounded-full text-slate-300 hover:text-white transition">USD</button>
+          <button type="button" id="cl-cur-ugx" onclick="setClinicCurrency('UGX')" class="px-3 py-1.5 rounded-full bg-amber-400 text-slate-950 transition">UGX</button>
+        </div>
+        <a href="./login.html" class="min-h-[40px] px-4 py-2 rounded-full bg-[#E11B22] hover:bg-red-700 text-white text-xs font-extrabold inline-flex items-center">Portal</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div class="bg-white rounded-3xl border border-emerald-200 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+      <div class="lg:col-span-7 p-6 sm:p-10 space-y-6">
+        <div>
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-black uppercase tracking-widest">
+            <i class="fas fa-stethoscope" aria-hidden="true"></i> Norland Hospital &amp; Wellness Clinic
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-black text-slate-900 mt-3 tracking-tight">Book &amp; Pay for a Doctor Consultation</h1>
+          <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+            Schedule your clinical checkup with our licensed Norland doctors and receive verified prescriptions dispensed straight from our pharmacy stock.
+          </p>
+        </div>
+
+        <form id="clinic-booking-form" onsubmit="submitClinicBooking(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="min-h-[60px] p-3.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 hover:border-emerald-500 cursor-pointer flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <input type="radio" name="cl_tier" value="GENERAL" data-usd="20" checked onchange="syncClinicPrices()" class="w-4 h-4 text-emerald-600" />
+                <div>
+                  <span class="text-xs font-black text-slate-900 block">General Doctor Consultation</span>
+                  <span class="text-[10px] text-slate-500">Clinical exam &amp; diagnosis</span>
+                </div>
+              </div>
+              <span id="cl-price-general" class="text-sm font-black text-emerald-700">$20.00</span>
+            </label>
+            <label class="min-h-[60px] p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-emerald-500 cursor-pointer flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <input type="radio" name="cl_tier" value="SPECIALIST" data-usd="45" onchange="syncClinicPrices()" class="w-4 h-4 text-emerald-600" />
+                <div>
+                  <span class="text-xs font-black text-slate-900 block">Specialist + Bio-Scan</span>
+                  <span class="text-[10px] text-slate-500">Full non-linear checkup</span>
+                </div>
+              </div>
+              <span id="cl-price-specialist" class="text-sm font-black text-slate-900">$45.00</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Full Name <span class="text-red-500">*</span></label>
+              <input id="cl-name" type="text" required placeholder="e.g. Mary Nabirye" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-emerald-600" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Email Address <span class="text-red-500">*</span></label>
+              <input id="cl-email" type="email" required placeholder="patient@example.com" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-emerald-600" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Phone / Mobile Money <span class="text-red-500">*</span></label>
+              <input id="cl-phone" type="tel" required placeholder="+256 770 000 000" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-emerald-600" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Preferred Date &amp; Time <span class="text-red-500">*</span></label>
+              <input id="cl-datetime" type="datetime-local" required class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-emerald-600" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Reason / Symptoms</label>
+            <input id="cl-reason" type="text" placeholder="e.g. Digestive checkup, fatigue, follow-up..." class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-emerald-600" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <label class="p-3 rounded-xl border border-slate-200 flex items-center gap-2 text-xs font-bold cursor-pointer">
+              <input type="radio" name="cl_gw" value="iotech_momo" checked class="w-4 h-4 text-emerald-600" />
+              <span>ioTec Mobile Money</span>
+            </label>
+            <label class="p-3 rounded-xl border border-slate-200 flex items-center gap-2 text-xs font-bold cursor-pointer">
+              <input type="radio" name="cl_gw" value="paystack_card" class="w-4 h-4 text-indigo-600" />
+              <span>Paystack Card/Bank</span>
+            </label>
+            <label class="p-3 rounded-xl border border-slate-200 flex items-center gap-2 text-xs font-bold cursor-pointer">
+              <input type="radio" name="cl_gw" value="iotech_card" class="w-4 h-4 text-indigo-600" />
+              <span>ioTec Card</span>
+            </label>
+          </div>
+
+          <div id="cl-alert" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold"></div>
+
+          <button id="cl-submit-btn" type="submit" class="w-full min-h-[48px] py-3.5 px-6 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg transition">
+            Pay &amp; Book Consultation
+          </button>
+        </form>
+      </div>
+
+      <div class="lg:col-span-5 bg-slate-900 text-white p-8 sm:p-10 flex flex-col justify-between">
+        <div class="space-y-5">
+          <h2 class="text-sm font-black uppercase tracking-widest text-emerald-400">How Our Clinic Flow Works</h2>
+          <ol class="space-y-4 text-xs text-slate-300">
+            <li class="flex items-start gap-3">
+              <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 font-black flex items-center justify-center flex-shrink-0">1</span>
+              <span><strong class="text-white">Book &amp; Pay Consultation:</strong> Confirm your slot via Mobile Money or Card. Your appointment enters our clinic schedule automatically.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 font-black flex items-center justify-center flex-shrink-0">2</span>
+              <span><strong class="text-white">Doctor Examination &amp; Diagnosis:</strong> Our licensed doctor reviews your symptoms and records your diagnosis &amp; required Norland medications.</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 font-black flex items-center justify-center flex-shrink-0">3</span>
+              <span><strong class="text-white">Verified Pharmacy Dispensing:</strong> Our store manager verifies your check-in and dispenses your prescribed products directly from stock.</span>
+            </li>
+          </ol>
+        </div>
+        <div class="mt-6 pt-5 border-t border-white/10 text-[11px] text-slate-400">
+          Norland Hospital &amp; Wellness Desk • Zero-error clinical &amp; pharmacy audit.
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./api-client.js"></script>
+  <script>
+    function syncClinicPrices() {
+      const cur = window.NorwellCurrency ? NorwellCurrency.get() : 'UGX';
+      const bUsd = document.getElementById('cl-cur-usd');
+      const bUgx = document.getElementById('cl-cur-ugx');
+      if (bUsd) bUsd.className = cur === 'USD' ? 'px-3 py-1.5 rounded-full bg-white text-slate-950 transition' : 'px-3 py-1.5 rounded-full text-slate-300 hover:text-white transition';
+      if (bUgx) bUgx.className = cur === 'UGX' ? 'px-3 py-1.5 rounded-full bg-amber-400 text-slate-950 transition' : 'px-3 py-1.5 rounded-full text-slate-300 hover:text-white transition';
+
+      const fmt = (u) => (window.NorwellCurrency ? NorwellCurrency.format(u) : `$${u.toFixed(2)}`);
+      document.getElementById('cl-price-general').textContent = fmt(20);
+      document.getElementById('cl-price-specialist').textContent = fmt(45);
+      const sel = document.querySelector('input[name="cl_tier"]:checked');
+      const usd = Number(sel?.dataset?.usd || 20);
+      document.getElementById('cl-submit-btn').textContent = `Pay ${fmt(usd)} & Book Consultation`;
+    }
+
+    function setClinicCurrency(cur) {
+      if (window.NorwellCurrency) NorwellCurrency.set(cur);
+      syncClinicPrices();
+    }
+
+    async function submitClinicBooking(e) {
+      e.preventDefault();
+      const alertEl = document.getElementById('cl-alert');
+      alertEl.classList.add('hidden');
+      const btn = document.getElementById('cl-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Contacting Payment Gateway...';
+
+      try {
+        const sel = document.querySelector('input[name="cl_tier"]:checked');
+        const tier = sel?.value || 'GENERAL';
+        const usd = Number(sel?.dataset?.usd || 20);
+        const gwVal = document.querySelector('input[name="cl_gw"]:checked')?.value || 'iotech_momo';
+        const gateway = gwVal.startsWith('iotech') ? 'iotech' : 'paystack';
+        const method = gwVal === 'iotech_momo' ? 'mobile_money' : 'card';
+
+        const res = await NorwellApi.call('initiate_payment', {
+          method: 'POST',
+          body: {
+            gateway,
+            payment_method: method,
+            item_type: 'consultation',
+            amount_usd: usd,
+            customer_name: document.getElementById('cl-name').value.trim(),
+            customer_email: document.getElementById('cl-email').value.trim(),
+            customer_phone: document.getElementById('cl-phone').value.trim(),
+            product_code: `CONSULT-${tier}`,
+            product_name: tier === 'SPECIALIST' ? 'Specialist + Bio-Scan Consultation' : 'General Doctor Consultation',
+            quantity: 1,
+            scheduled_at: document.getElementById('cl-datetime').value.replace('T', ' '),
+            reason: document.getElementById('cl-reason').value.trim() || 'Medical Consultation'
+          }
+        });
+        if (!res.ok || res.data?.status !== 'success') {
+          throw new Error(res.data?.message || 'Unable to initiate consultation payment.');
+        }
+        const d = res.data;
+        if (gateway === 'paystack' && !d.is_demo && window.PaystackPop?.setup && d.paystack_public_key) {
+          PaystackPop.setup({
+            key: d.paystack_public_key,
+            email: d.customer_email,
+            amount: Math.round(usd * 100),
+            currency: d.currency || 'USD',
+            ref: d.reference,
+            callback: () => { window.location.href = `./paywall.html?reference=${encodeURIComponent(d.reference)}&mode=waiting`; },
+            onClose: () => { btn.disabled = false; syncClinicPrices(); }
+          }).openIframe();
+        } else if (d.authorization_url) {
+          window.location.href = d.authorization_url;
+        }
+      } catch (err) {
+        alertEl.textContent = err.message || 'Could not start booking.';
+        alertEl.classList.remove('hidden');
+        btn.disabled = false;
+        syncClinicPrices();
+      }
+    }
+
+    syncClinicPrices();
+    if (window.NorwellCurrency) NorwellCurrency.sync(false).then(syncClinicPrices);
+  </script>
+</body>
+</html>

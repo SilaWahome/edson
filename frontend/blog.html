@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editorial &amp; Leadership Journal • Edson Prucka</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <header class="bg-slate-950 text-white border-b border-white/10 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="./index.html" class="flex items-center gap-2.5">
+        <img src="./logo-white.png" alt="Edson Prucka" class="h-9 w-auto object-contain" />
+        <span class="font-black tracking-wider text-sm uppercase">Edson Prucka</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-6 text-xs font-bold text-slate-300">
+        <a href="./index.html" class="hover:text-white transition">Home</a>
+        <a href="./masterclasses.html" class="hover:text-white transition">Masterclasses</a>
+        <a href="./blog.html" class="text-white underline underline-offset-4">Blog</a>
+        <a href="./gallery.html" class="hover:text-white transition">Gallery</a>
+        <a href="./shop.html" class="hover:text-white transition">Shop</a>
+        <a href="./clinic.html" class="hover:text-white transition">Clinic</a>
+      </nav>
+      <a href="./login.html" class="min-h-[40px] px-4 py-2 rounded-full bg-[#E11B22] hover:bg-red-700 text-white text-xs font-extrabold inline-flex items-center">Portal</a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+    <div>
+      <span class="text-xs font-black uppercase tracking-widest text-indigo-600">Edson Prucka Editorial</span>
+      <h1 class="text-3xl sm:text-4xl font-black text-slate-900 mt-1">Leadership &amp; Wellness Journal</h1>
+      <p class="text-sm text-slate-600 mt-2 max-w-2xl">Insights on team duplication, cellular health education, and regional entrepreneurship across Africa.</p>
+    </div>
+    <div id="blog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+  </main>
+
+  <div id="blog-modal" class="fixed inset-0 z-50 bg-black/75 hidden flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+    <article class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 space-y-4" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <span id="bm-cat" class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase"></span>
+        <button type="button" onclick="document.getElementById('blog-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-900"><i class="fas fa-times" aria-hidden="true"></i></button>
+      </div>
+      <h2 id="bm-title" class="text-2xl font-black text-slate-900"></h2>
+      <p id="bm-meta" class="text-xs text-slate-500"></p>
+      <img id="bm-img" src="" alt="" class="w-full h-56 object-cover rounded-2xl" />
+      <div id="bm-body" class="text-sm text-slate-700 leading-relaxed space-y-3"></div>
+    </article>
+  </div>
+
+  <script src="./api-client.js"></script>
+  <script>
+    let posts = [];
+    function openPost(i) {
+      const p = posts[i];
+      if (!p) return;
+      document.getElementById('bm-cat').textContent = p.category || 'Journal';
+      document.getElementById('bm-title').textContent = p.title;
+      document.getElementById('bm-meta').textContent = `${p.author || 'Edson Prucka'} • ${p.date_str || ''} • ${p.read_time || '4 min read'}`;
+      document.getElementById('bm-img').src = p.img_url || './new-3.jpg';
+      document.getElementById('bm-body').innerHTML = p.body_html || `<p>${p.excerpt || ''}</p>`;
+      document.getElementById('blog-modal').classList.remove('hidden');
+    }
+    async function initBlog() {
+      const res = await NorwellApi.call('blog_posts');
+      posts = (res.ok && Array.isArray(res.data?.posts)) ? res.data.posts : [];
+      document.getElementById('blog-grid').innerHTML = posts.map((p, i) => `
+        <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between">
+          <div>
+            <img src="${p.img_url || './new-3.jpg'}" alt="${p.title}" class="w-full h-48 object-cover object-top" />
+            <div class="p-5 space-y-2">
+              <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600">${p.category || 'Journal'}</span>
+              <h2 class="text-base font-extrabold text-slate-900 leading-snug">${p.title}</h2>
+              <p class="text-xs text-slate-600 line-clamp-3">${p.excerpt || ''}</p>
+            </div>
+          </div>
+          <div class="px-5 pb-5">
+            <button type="button" onclick="openPost(${i})" class="text-xs font-extrabold text-[#E11B22] hover:underline">Read Full Article →</button>
+          </div>
+        </article>
+      `).join('');
+    }
+    initBlog();
+  </script>
+</body>
+</html>

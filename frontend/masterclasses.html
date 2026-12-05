@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edson Prucka Masterclasses • Norwell Leadership Academy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col">
+  <header class="bg-slate-950/90 border-b border-white/10 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="./index.html" class="flex items-center gap-2.5">
+        <img src="./logo-white.png" alt="Edson Prucka" class="h-9 w-auto object-contain" />
+        <span class="font-black tracking-wider text-sm uppercase">Edson Prucka</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-6 text-xs font-bold text-slate-300">
+        <a href="./index.html" class="hover:text-white transition">Home</a>
+        <a href="./masterclasses.html" class="text-white underline underline-offset-4">Masterclasses</a>
+        <a href="./blog.html" class="hover:text-white transition">Blog</a>
+        <a href="./gallery.html" class="hover:text-white transition">Gallery</a>
+        <a href="./shop.html" class="hover:text-white transition">Shop</a>
+        <a href="./clinic.html" class="hover:text-white transition">Clinic</a>
+      </nav>
+      <a href="./login.html" class="min-h-[40px] px-4 py-2 rounded-full bg-[#E11B22] hover:bg-red-700 text-white text-xs font-extrabold inline-flex items-center">Portal</a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
+    <div>
+      <span class="text-xs font-black uppercase tracking-widest text-amber-400">Edson Prucka • Blue Diamond Mentorship</span>
+      <h1 class="text-3xl sm:text-4xl font-black mt-1">Masterclass Video Vault</h1>
+      <p class="text-sm text-slate-400 mt-2 max-w-2xl">Tuesday Masterclasses, Binary Duplication workshops, and keynote training sessions by Edson Prucka.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-slate-900/80 border border-white/10 rounded-3xl p-5 sm:p-6">
+      <div class="lg:col-span-8">
+        <div class="aspect-video rounded-2xl overflow-hidden bg-black border border-white/10">
+          <iframe id="mc-iframe" src="" class="w-full h-full border-0 hidden" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+          <video id="mc-video" controls playsinline class="w-full h-full object-contain hidden"></video>
+        </div>
+        <h2 id="mc-active-title" class="text-lg font-extrabold mt-4">Select a Masterclass</h2>
+        <p id="mc-active-cat" class="text-xs text-sky-400 font-bold mt-0.5"></p>
+      </div>
+      <div class="lg:col-span-4 space-y-2.5 max-h-[440px] overflow-y-auto" id="mc-playlist"></div>
+    </div>
+  </main>
+
+  <script src="./api-client.js"></script>
+  <script>
+    let videos = [];
+    function resolveUrl(url) {
+      if (!url) return '';
+      const raw = String(url).trim();
+      if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('blob:')) return raw;
+      const prefix = window.location.pathname.includes('/frontend/') ? '../' : './';
+      const clean = raw.replace(/^\/+/, '');
+      if (clean.startsWith('videos/')) return prefix + 'uploads/videos/final/' + clean.replace(/^videos\//, '');
+      if (clean.startsWith('uploads/')) return prefix + clean;
+      return raw;
+    }
+    function isDirect(v) {
+      const u = String(v.embed_url || v.youtube_id || '').toLowerCase();
+      return Boolean(v.is_direct) || v.video_source === 'VPS_DIRECT' || u.startsWith('idb://') || u.startsWith('blob:') || /\.(mp4|webm|mov|m4v|ogg|mkv)(\?.*)?$/i.test(u) || u.startsWith('/videos/') || u.includes('/uploads/');
+    }
+    async function playIdx(i) {
+      const v = videos[i];
+      if (!v) return;
+      document.getElementById('mc-active-title').textContent = v.title;
+      document.getElementById('mc-active-cat').textContent = `${v.category || 'Masterclass'} • ${v.duration || '45:00'}`;
+      const iframe = document.getElementById('mc-iframe');
+      const vid = document.getElementById('mc-video');
+      if (isDirect(v)) {
+        iframe.src = ''; iframe.classList.add('hidden');
+        let src = resolveUrl(v.embed_url || v.youtube_id);
+        if (src.startsWith('idb://') && window.NorwellVideoStore) {
+          src = await window.NorwellVideoStore.resolve(src);
+        }
+        vid.src = src;
+        vid.classList.remove('hidden');
+        vid.play().catch(() => {});
+      } else {
+        vid.pause(); vid.src = ''; vid.classList.add('hidden');
+        const idOrUrl = v.embed_url || v.youtube_id || '';
+        iframe.src = idOrUrl.startsWith('http') ? idOrUrl : `https://www.youtube.com/embed/${idOrUrl}`;
+        iframe.classList.remove('hidden');
+      }
+    }
+    async function initMc() {
+      const res = await NorwellApi.call('videos');
+      videos = (res.ok && Array.isArray(res.data?.videos)) ? res.data.videos : [];
+      const pl = document.getElementById('mc-playlist');
+      pl.innerHTML = videos.length === 0
+        ? '<p class="text-xs text-slate-400 p-4">No masterclasses published yet.</p>'
+        : videos.map((v, i) => `
+          <button type="button" onclick="playIdx(${i})" class="w-full text-left p-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center gap-3">
+            <span class="w-9 h-9 rounded-full bg-sky-500 text-white flex items-center justify-center flex-shrink-0"><i class="fas fa-play text-xs" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-white truncate">${v.title}</p>
+              <p class="text-[10px] text-slate-400">${v.category || 'Masterclass'} • ${v.duration || '45:00'}</p>
+            </div>
+          </button>
+        `).join('');
+      if (videos.length > 0) playIdx(0);
+    }
+    initMc();
+  </script>
+</body>
+</html>

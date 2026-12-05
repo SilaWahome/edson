@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DataLogs & Downline CRM | Prucka Edson • Laravel-AdminLTE</title>
+
+  <!-- Google Font: Source Sans Pro -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Theme style (AdminLTE 3.2 via CDN) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
+
+  <style>
+    /* AdminLTE 3 Fallback & Enhancements */
+    body {
+      font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .brand-link {
+      display: flex;
+      align-items: center;
+      padding: 0.8125rem 0.8rem;
+      border-bottom: 1px solid #4b545c;
+    }
+    .brand-image-custom {
+      height: 38px;
+      width: auto;
+      max-height: 38px;
+      margin-right: 0.75rem;
+    }
+    .small-box {
+      border-radius: 0.5rem;
+      position: relative;
+      display: block;
+      margin-bottom: 20px;
+      box-shadow: 0 0 1px rgba(0,0,0,.125), 0 1px 3px rgba(0,0,0,.2);
+      color: #fff;
+    }
+    .small-box > .inner {
+      padding: 15px;
+    }
+    .small-box h3 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      margin: 0 0 10px 0;
+      white-space: nowrap;
+      padding: 0;
+    }
+    .small-box p {
+      font-size: 1rem;
+      margin-bottom: 0;
+    }
+    .small-box .icon {
+      color: rgba(0,0,0,.15);
+      z-index: 0;
+      position: absolute;
+      right: 15px;
+      top: 15px;
+      transition: all .3s linear;
+      font-size: 70px;
+    }
+    .small-box:hover .icon {
+      font-size: 75px;
+    }
+    .small-box-footer {
+      background-color: rgba(0,0,0,.1);
+      color: rgba(255,255,255,.8);
+      display: block;
+      padding: 3px 0;
+      position: relative;
+      text-align: center;
+      text-decoration: none;
+      z-index: 10;
+      font-size: 0.875rem;
+    }
+    .small-box-footer:hover {
+      color: #fff;
+      background-color: rgba(0,0,0,.15);
+    }
+    /* Datalog Table Styling */
+    .log-row {
+      transition: background-color 0.2s;
+      cursor: pointer;
+    }
+    .log-row:hover {
+      background-color: #f4f6f9;
+    }
+    .badge-log-success { background-color: #28a745; color: #fff; }
+    .badge-log-warning { background-color: #ffc107; color: #1f2d3d; }
+    .badge-log-danger  { background-color: #dc3545; color: #fff; }
+    .badge-log-info    { background-color: #17a2b8; color: #fff; }
+    .badge-log-primary { background-color: #007bff; color: #fff; }
+
+    /* Pulse animation for live stream */
+    @keyframes pulse-live {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .pulse-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: #28a745;
+      animation: pulse-live 1.5s infinite ease-in-out;
+    }
+
+    /* Binary Tree Styling */
+    .genealogy-tree ul {
+      padding-top: 20px;
+      position: relative;
+      transition: all 0.5s;
+      display: flex;
+      justify-content: center;
+      padding-left: 0;
+    }
+    .genealogy-tree li {
+      float: left;
+      text-align: center;
+      list-style-type: none;
+      position: relative;
+      padding: 20px 8px 0 8px;
+      transition: all 0.5s;
+    }
+    .genealogy-tree li::before, .genealogy-tree li::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 50%;
+      border-top: 2px solid #ced4da;
+      width: 50%;
+      height: 20px;
+    }
+    .genealogy-tree li::after {
+      right: auto;
+      left: 50%;
+      border-left: 2px solid #ced4da;
+    }
+    .genealogy-tree li:only-child::after, .genealogy-tree li:only-child::before {
+      display: none;
+    }
+    .genealogy-tree li:only-child {
+      padding-top: 0;
+    }
+    .genealogy-tree li:first-child::before, .genealogy-tree li:last-child::after {
+      border: 0 none;
+    }
+    .genealogy-tree li:last-child::before {
+      border-right: 2px solid #ced4da;
+      border-radius: 0 8px 0 0;
+    }
+    .genealogy-tree li:first-child::after {
+      border-radius: 8px 0 0 0;
+    }
+    .genealogy-tree ul ul::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 50%;
+      border-left: 2px solid #ced4da;
+      width: 0;
+      height: 20px;
+    }
+    .tree-card {
+      border: 1px solid #ced4da;
+      padding: 8px 12px;
+      text-decoration: none;
+      color: #343a40;
+      display: inline-block;
+      border-radius: 6px;
+      transition: all 0.3s;
+      background: #ffffff;
+      min-width: 140px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      cursor: pointer;
+    }
+    .tree-card:hover {
+      border-color: #007bff;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,123,255,0.2);
+    }
+  </style>
+</head>
+<body class="hold-transition sidebar-mini layout-fixed layout-navbar-fixed">
+<div class="wrapper">
+
+  <!-- ================= NAVBAR (LARAVEL-ADMINLTE) ================= -->
+  <nav class="main-header navbar navbar-expand navbar-white navbar-light border-bottom shadow-sm">
+    <!-- Left navbar links -->
+    <ul class="navbar-nav">
+      <li class="nav-item">
+        <a class="nav-link" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
+      </li>
+      <li class="nav-item d-none d-sm-inline-block">
+        <a href="javascript:void(0);" onclick="switchView('dashboard')" class="nav-link font-weight-bold">Dashboard</a>
+      </li>
+      <li class="nav-item d-none d-sm-inline-block">
+        <a href="javascript:void(0);" onclick="switchView('datalogs')" class="nav-link font-weight-bold text-primary">
+          <i class="fas fa-database mr-1"></i> DataLogs Explorer
+        </a>
+      </li>
+      <li class="nav-item d-none d-sm-inline-block">
+        <a href="javascript:void(0);" onclick="switchView('vault')" class="nav-link">
+          <i class="fab fa-youtube text-danger mr-1"></i> Tuesday Vault
+        </a>
+      </li>
+      <li class="nav-item d-none d-md-inline-block">
+        <a href="./index.html" target="_blank" class="nav-link text-muted">
+          <i class="fas fa-external-link-alt mr-1"></i> Public Website
+        </a>
+      </li>
+    </ul>
+
+    <!-- Right navbar links -->
+    <ul class="navbar-nav ml-auto align-items-center">
+      
+      <!-- Norland Live Gateway Pill -->
+      <li class="nav-item mr-3 d-none d-lg-block">
+        <span class="badge badge-success px-3 py-2" style="font-size: 11px;">
+          <span class="pulse-dot mr-1"></span> Norland Gateway: Synchronized
+        </span>
+      </li>
+
+      <!-- Perspective Switcher (Credential Isolation) -->
+      <li class="nav-item dropdown mr-2">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle font-weight-bold" type="button" id="perspectiveDropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+          <i class="fas fa-user-shield mr-1"></i>
+          <span id="nav-user-label">Prucka Edson (Top Leader)</span>
+        </button>
+        <div class="dropdown-menu dropdown-menu-right shadow-lg border-0" aria-labelledby="perspectiveDropdown" style="font-size: 12px; min-width: 250px;">
+          <h6 class="dropdown-header text-uppercase font-weight-bold">Test Credential Isolation:</h6>
+          <a class="dropdown-item py-2" href="javascript:void(0);" onclick="switchAccount('NL-PE8800101')">
+            <strong>Prucka Edson (Root Leader)</strong><br>
+            <small class="text-muted">Full Network: 342 downlines, 7 tiers</small>
+          </a>
+          <div class="dropdown-divider"></div>
+          <a class="dropdown-item py-2" href="javascript:void(0);" onclick="switchAccount('NL-UG8829412')">
+            <strong>Sarah Ochieng (Gold Member)</strong><br>
+            <small class="text-muted">Isolated: 84 downlines under her ID</small>
+          </a>
+          <div class="dropdown-divider"></div>
+          <a class="dropdown-item py-2" href="javascript:void(0);" onclick="switchAccount('NL-UG8829505')">
+            <strong>Bob Lee Kibirige (Silver Member)</strong><br>
+            <small class="text-muted">Isolated: 24 downlines under his ID</small>
+          </a>
+        </div>
+      </li>
+
+      <!-- Admin Profile Dropdown -->
+      <li class="nav-item dropdown user-menu">
+        <a href="#" class="nav-link dropdown-toggle d-flex align-items-center" data-toggle="dropdown">
+          <img src="./edsonPrucka.jpg" class="user-image img-circle elevation-1" alt="User Image" style="width: 32px; height: 32px; object-fit: cover;">
+          <span class="d-none d-md-inline font-weight-bold ml-1 text-dark" id="nav-user-name">Prucka Edson</span>
+        </a>
+        <ul class="dropdown-menu dropdown-menu-lg dropdown-menu-right shadow border-0">
+          <li class="user-header bg-navy">
+            <img src="./edsonPrucka.jpg" class="img-circle elevation-2" alt="User Image" style="width: 70px; height: 70px; object-fit: cover;">
+            <p class="mt-2 text-white">
+              <strong id="menu-user-name">Prucka Edson</strong>
+              <small class="d-block text-warning" id="menu-user-rank">Diamond 5★ Leader • Norwell</small>
+            </p>
+          </li>
+          <li class="user-footer d-flex justify-content-between">
+            <a href="./index.html" class="btn btn-default btn-flat btn-sm">Public Site</a>
+            <a href="./index.html" class="btn btn-default btn-flat btn-sm text-danger font-weight-bold">Logout</a>
+          </li>
+        </ul>
+      </li>
+
+    </ul>
+  </nav>
+
+  <!-- ================= MAIN SIDEBAR (LARAVEL-ADMINLTE) ================= -->
+  <aside class="main-sidebar sidebar-dark-primary elevation-4" style="background-color: #1e293b;">
+    
+    <!-- Brand Logo (Clean Transparent Logo) -->
+    <a href="./index.html" class="brand-link" style="background-color: #0f172a;">
+      <img src="./logo-white.png" alt="Prucka Edson Logo" class="brand-image-custom">
+      <span class="brand-text font-weight-bold text-white" style="font-size: 15px; letter-spacing: 0.5px;">PRUCKA EDSON</span>
+    </a>
+
+    <!-- Sidebar Menu -->
+    <div class="sidebar">
+      
+      <!-- User Panel -->
+      <div class="user-panel mt-3 pb-3 mb-3 d-flex align-items-center border-secondary">
+        <div class="image">
+          <img src="./edsonPrucka.jpg" class="img-circle elevation-2" alt="User Image" style="width: 36px; height: 36px; object-fit: cover;">
+        </div>
+        <div class="info">
+          <a href="#" class="d-block font-weight-bold text-white" id="sidebar-user-name">Prucka Edson</a>
+          <span class="badge badge-warning text-dark text-uppercase font-weight-bold" style="font-size: 9px;" id="sidebar-user-rank">Diamond 5★</span>
+        </div>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="mt-2">
+        <ul class="nav nav-pills nav-sidebar flex-column nav-child-indent" data-widget="treeview" role="menu">
+          
+          <li class="nav-header text-uppercase font-weight-bold text-muted" style="font-size: 11px;">Core Management</li>
+          
+          <li class="nav-item">
+            <a href="javascript:void(0);" onclick="switchView('dashboard')" class="nav-link" id="nav-item-dashboard">
+              <i class="nav-icon fas fa-tachometer-alt"></i>
+              <p>Growth Overview</p>
+            </a>
+          </li>
+
+          <!-- THE PRIMARY DATALOGS LINK -->
+          <li class="nav-item">
+            <a href="javascript:void(0);" onclick="switchView('datalogs')" class="nav-link active" id="nav-item-datalogs" style="background-color: #007bff;">
+              <i class="nav-icon fas fa-database"></i>
+              <p>
+                DataLogs Explorer
+                <span class="badge badge-success right" id="badge-log-count">1,428</span>
+              </p>
+            </a>
+          </li>
+
+          <li class="nav-header text-uppercase font-weight-bold text-muted" style="font-size: 11px;">Downline Network</li>
+
+          <li class="nav-item">
+            <a href="javascript:void(0);" onclick="switchView('tree')" class="nav-link" id="nav-item-tree">
+              <i class="nav-icon fas fa-sitemap"></i>
+              <p>Binary Placement Tree</p>
+            </a>
+          </li>
+
+          <li class="nav-item">
+            <a href="javascript:void(0);" onclick="switchView('directory')" class="nav-link" id="nav-item-directory">
+              <i class="nav-icon fas fa-users"></i>
+              <p>Distributors Directory</p>
+            </a>
+          </li>
+
+          <li class="nav-header text-uppercase font-weight-bold text-muted" style="font-size: 11px;">Media & Trainings</li>
+
+          <li class="nav-item">
+            <a href="javascript:void(0);" onclick="switchView('vault')" class="nav-link" id="nav-item-vault">
+              <i class="nav-icon fab fa-youtube text-danger"></i>
+              <p>
+                Tuesday Masterclasses
+                <span class="badge badge-warning right">48 HD</span>
+              </p>
+            </a>
+          </li>
+
+          <li class="nav-item">
+            <a href="javascript:void(0);" onclick="openUploadModal()" class="nav-link">
+              <i class="nav-icon fas fa-cloud-upload-alt text-info"></i>
+              <p>Upload / Embed Video</p>
+            </a>
+          </li>
+
+          <li class="nav-header text-uppercase font-weight-bold text-muted" style="font-size: 11px;">Products & System</li>
+
+          <li class="nav-item">
+            <a href="javascript:void(0);" onclick="openCatalogModal()" class="nav-link">
+              <i class="nav-icon fas fa-capsules"></i>
+              <p>Norland Products PV</p>
+            </a>
+          </li>
+
+          <li class="nav-item">
+            <a href="./index.html" class="nav-link">
+              <i class="nav-icon fas fa-globe"></i>
+              <p>Public Website View</p>
+            </a>
+          </li>
+
+        </ul>
+      </nav>
+
+    </div>
+  </aside>
+
+  <!-- ================= CONTENT WRAPPER ================= -->
+  <div class="content-wrapper bg-light">
+    
+    <!-- Content Header (Page header) -->
+    <div class="content-header pb-2">
+      <div class="container-fluid">
+        <div class="row mb-2 align-items-center">
+          <div class="col-sm-6">
+            <h1 class="m-0 font-weight-bold text-dark" id="page-heading">
+              <i class="fas fa-database text-primary mr-2"></i>DataLogs Explorer & Network Telemetry
+            </h1>
+          </div>
+          <div class="col-sm-6">
+            <ol class="breadcrumb float-sm-right" style="font-size: 13px;">
+              <li class="breadcrumb-item"><a href="javascript:void(0);" onclick="switchView('dashboard')">Home</a></li>
+              <li class="breadcrumb-item active" id="breadcrumb-current">DataLogs</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main content -->
+    <section class="content">
+      <div class="container-fluid">
+
+        <!-- 4 Top KPI Small-Boxes (Classic AdminLTE Style) -->
+        <div class="row">
+          <div class="col-lg-3 col-6">
+            <div class="small-box bg-info">
+              <div class="inner">
+                <h3 id="box-gpv">184,500 <sup style="font-size: 18px">PV</sup></h3>
+                <p>Total Group Volume (GPV)</p>
+              </div>
+              <div class="icon"><i class="fas fa-chart-line"></i></div>
+              <a href="javascript:void(0);" onclick="switchView('dashboard')" class="small-box-footer">View Growth Analytics <i class="fas fa-arrow-circle-right"></i></a>
+            </div>
+          </div>
+          <div class="col-lg-3 col-6">
+            <div class="small-box bg-success">
+              <div class="inner">
+                <h3 id="box-team">342 <sup style="font-size: 18px">Members</sup></h3>
+                <p>Downline Team Size</p>
+              </div>
+              <div class="icon"><i class="fas fa-users"></i></div>
+              <a href="javascript:void(0);" onclick="switchView('tree')" class="small-box-footer">View Binary Placement <i class="fas fa-arrow-circle-right"></i></a>
+            </div>
+          </div>
+          <div class="col-lg-3 col-6">
+            <div class="small-box bg-warning">
+              <div class="inner">
+                <h3>48 <sup style="font-size: 18px">Sessions</sup></h3>
+                <p>Tuesday Masterclass Vault</p>
+              </div>
+              <div class="icon"><i class="fab fa-youtube"></i></div>
+              <a href="javascript:void(0);" onclick="switchView('vault')" class="small-box-footer">Watch Replays (0 MB Stored) <i class="fas fa-arrow-circle-right"></i></a>
+            </div>
+          </div>
+          <div class="col-lg-3 col-6">
+            <div class="small-box bg-danger">
+              <div class="inner">
+                <h3 id="box-earnings">$18,450</h3>
+                <p>Pairing & Sponsor Payouts</p>
+              </div>
+              <div class="icon"><i class="fas fa-wallet"></i></div>
+              <a href="javascript:void(0);" onclick="switchView('datalogs')" class="small-box-footer">Inspect Financial Logs <i class="fas fa-arrow-circle-right"></i></a>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW 1: THE DATALOGS EXPLORER (PRIMARY USER FOCUS) ================= -->
+        <div id="view-datalogs" class="admin-view-panel">
+          
+          <div class="card card-primary card-outline shadow-sm">
+            
+            <!-- Card Header with Real-Time Stream Indicator -->
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
+              <div class="d-flex align-items-center gap-2">
+                <h3 class="card-title font-weight-bold text-dark m-0">
+                  <i class="fas fa-stream text-primary mr-1"></i> Live Real-Time DataLogs Telemetry
+                </h3>
+                <span class="badge badge-success ml-2 py-1 px-2" id="live-stream-badge">
+                  <span class="pulse-dot mr-1"></span> LIVE STREAMING
+                </span>
+              </div>
+              
+              <div class="card-tools d-flex align-items-center gap-2 mt-2 mt-sm-0">
+                <button onclick="toggleLiveStream()" class="btn btn-sm btn-outline-secondary font-weight-bold mr-2" id="toggle-stream-btn">
+                  <i class="fas fa-pause mr-1"></i> Pause Stream
+                </button>
+                <button onclick="exportLogsCsv()" class="btn btn-sm btn-success font-weight-bold mr-2">
+                  <i class="fas fa-file-csv mr-1"></i> Export CSV
+                </button>
+                <button onclick="clearLogsTable()" class="btn btn-sm btn-outline-danger font-weight-bold">
+                  <i class="fas fa-trash-alt mr-1"></i> Clear
+                </button>
+              </div>
+            </div>
+
+            <!-- Filter Controls Bar -->
+            <div class="card-body border-bottom bg-light py-2">
+              <div class="row align-items-center">
+                
+                <!-- Category Filter Buttons -->
+                <div class="col-md-7 mb-2 mb-md-0">
+                  <div class="btn-group btn-group-sm flex-wrap" role="group">
+                    <button type="button" onclick="filterLogCategory('all', this)" class="btn btn-primary active font-weight-bold">All Logs (<span id="count-all">12</span>)</button>
+                    <button type="button" onclick="filterLogCategory('GATEWAY_SYNC', this)" class="btn btn-default font-weight-bold">Norland Gateway (<span id="count-gateway">4</span>)</button>
+                    <button type="button" onclick="filterLogCategory('PV_TRANSACTION', this)" class="btn btn-default font-weight-bold">PV & Sales (<span id="count-pv">3</span>)</button>
+                    <button type="button" onclick="filterLogCategory('DOWNLINE_EVENT', this)" class="btn btn-default font-weight-bold">Downlines (<span id="count-downline">3</span>)</button>
+                    <button type="button" onclick="filterLogCategory('VIDEO_ACCESS', this)" class="btn btn-default font-weight-bold">Masterclass (<span id="count-video">2</span>)</button>
+                  </div>
+                </div>
+
+                <!-- Search Input & Severity Filter -->
+                <div class="col-md-5 d-flex gap-2">
+                  <div class="input-group input-group-sm mr-2">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    </div>
+                    <input type="text" id="log-search-input" onkeyup="searchLogsTable()" class="form-control" placeholder="Search Member ID, IP, event, action...">
+                  </div>
+
+                  <select id="log-status-select" onchange="filterLogStatus()" class="form-control form-control-sm" style="max-width: 130px;">
+                    <option value="ALL">All Status</option>
+                    <option value="SUCCESS">Success</option>
+                    <option value="INFO">Info</option>
+                    <option value="WARNING">Warning</option>
+                    <option value="DANGER">Error</option>
+                  </select>
+                </div>
+
+              </div>
+            </div>
+
+            <!-- DataLogs High-Density Table -->
+            <div class="card-body p-0 table-responsive" style="max-height: 580px; overflow-y: auto;">
+              <table class="table table-striped table-valign-middle mb-0" id="datalogs-table" style="font-size: 13px;">
+                <thead class="bg-secondary text-white" style="position: sticky; top: 0; z-index: 5;">
+                  <tr>
+                    <th style="width: 140px;">Timestamp</th>
+                    <th style="width: 120px;">Category</th>
+                    <th style="width: 150px;">Member / ID</th>
+                    <th>Event & Details</th>
+                    <th style="width: 100px;">Metric</th>
+                    <th style="width: 110px;">IP / Source</th>
+                    <th style="width: 90px;">Status</th>
+                    <th style="width: 80px; text-align: center;">Payload</th>
+                  </tr>
+                </thead>
+                <tbody id="datalogs-tbody">
+                  <!-- Populated via JavaScript with real Norland network telemetry -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Card Footer with Stats -->
+            <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-2" style="font-size: 12px;">
+              <span class="text-muted">
+                Showing <strong id="visible-logs-count">12</strong> telemetry events • Telemetry buffer size: 500 events
+              </span>
+              <span class="text-success font-weight-bold">
+                <i class="fas fa-heartbeat mr-1"></i> Gateway Health: 99.98% • Latency: 38ms
+              </span>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- ================= VIEW 2: GROWTH OVERVIEW DASHBOARD ================= -->
+        <div id="view-dashboard" class="admin-view-panel d-none">
+          <div class="row">
+            
+            <!-- Congratulations Banner -->
+            <div class="col-md-8">
+              <div class="card card-primary card-outline">
+                <div class="card-body">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                      <span class="badge badge-warning text-dark text-uppercase font-weight-bold px-2 py-1 mb-2">Diamond 5★ Leader</span>
+                      <h4 class="font-weight-bold text-dark">Welcome back, Prucka Edson! 🎉</h4>
+                      <p class="text-muted" style="font-size: 14px;">
+                        Your team achieved <strong class="text-success">+28.4% volume growth</strong> this month. Dual-leg balance is currently operating at <strong>87.5% pairing efficiency</strong>.
+                      </p>
+                      <div class="d-flex align-items-center gap-4 mt-3">
+                        <div>
+                          <span class="text-muted d-block" style="font-size: 11px;">PERSONAL PV</span>
+                          <h5 class="font-weight-bold text-dark mb-0">4,500 PV</h5>
+                        </div>
+                        <div class="border-left pl-3">
+                          <span class="text-muted d-block" style="font-size: 11px;">LEFT LEG VOLUME</span>
+                          <h5 class="font-weight-bold text-primary mb-0">98,400 PV</h5>
+                        </div>
+                        <div class="border-left pl-3">
+                          <span class="text-muted d-block" style="font-size: 11px;">RIGHT LEG VOLUME</span>
+                          <h5 class="font-weight-bold text-success mb-0">86,100 PV</h5>
+                        </div>
+                      </div>
+                    </div>
+                    <img src="./edsonPrucka.jpg" alt="Prucka Edson" class="img-circle elevation-3 d-none d-sm-block" style="width: 120px; height: 120px; object-fit: cover;">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Rank Qualification Progress -->
+            <div class="col-md-4">
+              <div class="card card-success card-outline">
+                <div class="card-header">
+                  <h3 class="card-title font-weight-bold">Crown Leader Progress</h3>
+                </div>
+                <div class="card-body text-center">
+                  <h2 class="font-weight-bold text-success mb-1">78.4%</h2>
+                  <p class="text-muted" style="font-size: 13px;">Target: 200,000 Group PV by end of month</p>
+                  <div class="progress progress-sm mb-3">
+                    <div class="progress-bar bg-success progress-bar-striped" role="progressbar" style="width: 78.4%"></div>
+                  </div>
+                  <small class="text-muted">15,500 PV remaining for Crown bonus pool</small>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ================= VIEW 3: BINARY PLACEMENT TREE ================= -->
+        <div id="view-tree" class="admin-view-panel d-none">
+          <div class="card card-info card-outline">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h3 class="card-title font-weight-bold"><i class="fas fa-sitemap mr-1"></i> Visual Binary Downline Placement Tree</h3>
+              <div class="card-tools">
+                <span class="badge badge-primary mr-1">Diamond</span>
+                <span class="badge badge-warning text-dark mr-1">Gold</span>
+                <span class="badge badge-info mr-1">Silver</span>
+                <span class="badge badge-secondary">Member</span>
+              </div>
+            </div>
+            <div class="card-body overflow-auto py-4">
+              <div class="genealogy-tree">
+                <ul id="adminlte-binary-tree">
+                  <!-- Populated via JS -->
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW 4: DISTRIBUTORS DIRECTORY ================= -->
+        <div id="view-directory" class="admin-view-panel d-none">
+          <div class="card card-dark card-outline">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h3 class="card-title font-weight-bold"><i class="fas fa-users mr-1"></i> Distributors Under Your Norland ID</h3>
+              <span class="badge badge-primary" id="badge-dir-total">342 Members</span>
+            </div>
+            <div class="card-body p-0 table-responsive">
+              <table class="table table-hover table-striped mb-0" style="font-size: 13px;">
+                <thead class="bg-light">
+                  <tr>
+                    <th>Distributor Name</th>
+                    <th>Norland ID</th>
+                    <th>Rank</th>
+                    <th>Leg</th>
+                    <th>Personal PV</th>
+                    <th>Group PV</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="adminlte-dir-tbody">
+                  <!-- Populated via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW 5: TUESDAY MASTERCLASSES ================= -->
+        <div id="view-vault" class="admin-view-panel d-none">
+          <div class="card card-danger card-outline">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h3 class="card-title font-weight-bold text-danger">
+                <i class="fab fa-youtube mr-1"></i> Documented Tuesday Masterclasses (YouTube HD Embed)
+              </h3>
+              <button onclick="openUploadModal()" class="btn btn-sm btn-danger font-weight-bold">
+                <i class="fas fa-cloud-upload-alt mr-1"></i> Upload / Embed Masterclass
+              </button>
+            </div>
+            <div class="card-body">
+              <div class="alert alert-info py-2" style="font-size: 13px;">
+                <i class="fas fa-info-circle mr-1"></i> Pre-recorded sessions embedded from YouTube Unlisted. Zero MB of storage used on your web hosting server!
+              </div>
+
+              <!-- Active Player -->
+              <div class="row mb-4">
+                <div class="col-lg-8">
+                  <div class="embed-responsive embed-responsive-16by9 bg-black rounded shadow">
+                    <iframe 
+                      id="adminlte-youtube-frame"
+                      class="embed-responsive-item" 
+                      src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1" 
+                      allowfullscreen
+                    ></iframe>
+                  </div>
+                </div>
+                <div class="col-lg-4 mt-3 mt-lg-0">
+                  <div class="card bg-light h-100">
+                    <div class="card-body">
+                      <span class="badge badge-danger mb-2"><i class="fab fa-youtube mr-1"></i> 1080p HD Stream</span>
+                      <h5 class="font-weight-bold text-dark" id="adminlte-player-title">Session #48: The 7-Day Sponsoring Blueprint</h5>
+                      <p class="text-muted" style="font-size: 13px;">
+                        In this masterclass, Prucka Edson breaks down the WhatsApp prospecting framework and 3-way calling scripts.
+                      </p>
+                      <hr>
+                      <div class="d-grid gap-2">
+                        <button onclick="alert('Downloading Session #48 Slide Deck (PDF)...')" class="btn btn-outline-danger btn-block btn-sm font-weight-bold">
+                          <i class="fas fa-file-pdf mr-1"></i> Download Slide Deck (PDF)
+                        </button>
+                        <button onclick="alert('Downloading Session #48 Audio Podcast (MP3)...')" class="btn btn-outline-warning btn-block btn-sm font-weight-bold">
+                          <i class="fas fa-headphones mr-1"></i> Audio Podcast (MP3)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sessions List -->
+              <table class="table table-hover table-striped" style="font-size: 13px;">
+                <thead class="bg-light">
+                  <tr>
+                    <th>Session</th>
+                    <th>Topic</th>
+                    <th>Category</th>
+                    <th>Duration</th>
+                    <th>Date</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="adminlte-vault-tbody">
+                  <tr>
+                    <td><span class="badge badge-primary">#48</span></td>
+                    <td><strong>The 7-Day Sponsoring Blueprint for Norwell</strong></td>
+                    <td><span class="badge badge-info">Downline Duplication</span></td>
+                    <td>54 Mins</td>
+                    <td>Nov 10, 2026</td>
+                    <td>
+                      <button onclick="playAdminLteVideo('dQw4w9WgXcQ', 'Session #48: The 7-Day Sponsoring Blueprint')" class="btn btn-xs btn-danger font-weight-bold">
+                        <i class="fas fa-play mr-1"></i> Watch HD
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge badge-primary">#47</span></td>
+                    <td><strong>Norland Product Mastery: MEBO GI & Cellular Health</strong></td>
+                    <td><span class="badge badge-success">Product Science</span></td>
+                    <td>68 Mins</td>
+                    <td>Nov 03, 2026</td>
+                    <td>
+                      <button onclick="playAdminLteVideo('dQw4w9WgXcQ', 'Session #47: Norland Product Mastery: MEBO GI')" class="btn btn-xs btn-danger font-weight-bold">
+                        <i class="fas fa-play mr-1"></i> Watch HD
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge badge-primary">#46</span></td>
+                    <td><strong>Binary Tree Balancing: Maximizing Left & Right Leg PV</strong></td>
+                    <td><span class="badge badge-warning text-dark">Binary Tree</span></td>
+                    <td>61 Mins</td>
+                    <td>Oct 27, 2026</td>
+                    <td>
+                      <button onclick="playAdminLteVideo('dQw4w9WgXcQ', 'Session #46: Binary Tree Balancing')" class="btn btn-xs btn-danger font-weight-bold">
+                        <i class="fas fa-play mr-1"></i> Watch HD
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="main-footer text-muted" style="font-size: 13px;">
+    <div class="float-right d-none d-sm-inline">
+      Powered by <strong>Norland International Gateway</strong> & Laravel-AdminLTE
+    </div>
+    <strong>© 2026 <a href="./index.html">Prucka Edson • Norwell</a>.</strong> All rights reserved.
+  </footer>
+
+</div>
+
+<!-- ================= RAW JSON LOG PAYLOAD MODAL ================= -->
+<div class="modal fade" id="logPayloadModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-content shadow-lg border-0">
+      <div class="modal-header bg-dark text-white">
+        <h5 class="modal-title font-weight-bold" style="font-size: 15px;">
+          <i class="fas fa-code text-info mr-2"></i>Raw Telemetry Log Payload Inspector
+        </h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body p-3 bg-light">
+        <div class="d-flex justify-content-between align-items-center mb-2" style="font-size: 12px;">
+          <span>Event ID: <strong class="font-monospace text-primary" id="modal-log-id">LOG-982104</strong></span>
+          <span>Timestamp: <strong id="modal-log-time">2026-11-13 18:04:12</strong></span>
+        </div>
+        <pre class="bg-dark text-success p-3 rounded font-monospace" style="max-height: 400px; overflow-y: auto; font-size: 12px;" id="modal-log-json">
+          // JSON payload will be displayed here
+        </pre>
+      </div>
+      <div class="modal-footer bg-white py-2">
+        <button type="button" class="btn btn-sm btn-secondary font-weight-bold" data-dismiss="modal">Close</button>
+        <button type="button" onclick="copyLogJson()" class="btn btn-sm btn-primary font-weight-bold">
+          <i class="fas fa-copy mr-1"></i> Copy Payload
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= UPLOAD YOUTUBE MASTERCLASS MODAL ================= -->
+<div class="modal fade" id="uploadModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content shadow-lg border-0">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title font-weight-bold" style="font-size: 15px;">
+          <i class="fab fa-youtube mr-2"></i>Upload / Embed Tuesday Masterclass
+        </h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form id="adminlte-upload-form" onsubmit="handleUploadSubmit(event)">
+        <div class="modal-body p-3">
+          <div class="alert alert-success py-2" style="font-size: 12px;">
+            <i class="fas fa-check-circle mr-1"></i> Upload your video to YouTube as <strong>Unlisted</strong>. Paste link below. <strong>0 MB storage used on your server!</strong>
+          </div>
+          <div class="form-row">
+            <div class="form-group col-4">
+              <label style="font-size: 12px;" class="font-weight-bold">SESSION #</label>
+              <input type="number" id="upload-num" class="form-control form-control-sm" value="49" required>
+            </div>
+            <div class="form-group col-8">
+              <label style="font-size: 12px;" class="font-weight-bold">TITLE</label>
+              <input type="text" id="upload-title" class="form-control form-control-sm" placeholder="e.g. WhatsApp Sponsoring Blueprint" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label style="font-size: 12px;" class="font-weight-bold text-danger">YOUTUBE VIDEO LINK OR ID</label>
+            <input type="text" id="upload-url" class="form-control form-control-sm font-monospace" placeholder="https://www.youtube.com/watch?v=..." required>
+          </div>
+          <div class="form-row">
+            <div class="form-group col-6">
+              <label style="font-size: 12px;" class="font-weight-bold">CATEGORY</label>
+              <select id="upload-cat" class="form-control form-control-sm">
+                <option value="Downline Duplication">Downline Duplication</option>
+                <option value="Product Science">Product Science</option>
+                <option value="Binary Tree">Binary Tree</option>
+                <option value="Sales & Mindset">Sales & Mindset</option>
+              </select>
+            </div>
+            <div class="form-group col-6">
+              <label style="font-size: 12px;" class="font-weight-bold">DURATION (MINS)</label>
+              <input type="number" id="upload-duration" class="form-control form-control-sm" value="56">
+            </div>
+          </div>
+          <div class="form-group mb-0">
+            <label style="font-size: 12px;" class="font-weight-bold">SLIDE DECK (PDF URL)</label>
+            <input type="text" id="upload-pdf" class="form-control form-control-sm" placeholder="https://assets.../slides.pdf">
+          </div>
+        </div>
+        <div class="modal-footer bg-light py-2 justify-content-between">
+          <small class="text-success font-weight-bold"><i class="fas fa-server mr-1"></i> Local Server Disk: 0 MB</small>
+          <div>
+            <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-danger font-weight-bold">Publish to Vault</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ================= PRODUCT PV CATALOG MODAL ================= -->
+<div class="modal fade" id="catalogModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content shadow border-0">
+      <div class="modal-header bg-navy text-white">
+        <h5 class="modal-title font-weight-bold" style="font-size: 15px;"><i class="fas fa-capsules mr-2"></i>Norland Products & Point Value (PV)</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body p-0">
+        <table class="table table-striped table-sm mb-0" style="font-size: 13px;">
+          <thead class="bg-light">
+            <tr>
+              <th>Product</th>
+              <th>Point Value</th>
+              <th>Distributor Price</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Norland MEBO GI Vital Softgel</strong><br><small class="text-muted">GI Mucosa Regeneration</small></td>
+              <td><span class="badge badge-primary">45 PV</span></td>
+              <td>UGX 160,000</td>
+            </tr>
+            <tr>
+              <td><strong>Health Way Propolis Lecithin</strong><br><small class="text-muted">Cardiovascular & Immune</small></td>
+              <td><span class="badge badge-primary">40 PV</span></td>
+              <td>UGX 145,000</td>
+            </tr>
+            <tr>
+              <td><strong>Norland Oligopeptide Powder</strong><br><small class="text-muted">Cellular Energy</small></td>
+              <td><span class="badge badge-primary">60 PV</span></td>
+              <td>UGX 210,000</td>
+            </tr>
+            <tr>
+              <td><strong>Anion Sanitary Napkins</strong><br><small class="text-muted">Daily Herbal Hygiene</small></td>
+              <td><span class="badge badge-primary">18 PV</span></td>
+              <td>UGX 65,000</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- jQuery and Bootstrap 4 Bundle (Required for AdminLTE 3) -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+
+<script>
+  // Complete Network Marketing Downline Data Hierarchy
+  const networkData = {
+    id: "NL-PE8800101",
+    name: "Prucka Edson",
+    rank: "Diamond 5★ Leader",
+    ppv: 4500,
+    gpv: 184500,
+    leftPv: 98400,
+    rightPv: 86100,
+    earnings: "$18,450.00",
+    directCount: 38,
+    teamCount: 342,
+    children: [
+      {
+        id: "NL-UG8829412",
+        name: "Sarah Ochieng",
+        rank: "Gold 3★",
+        leg: "Left Leg",
+        ppv: 2450,
+        gpv: 48900,
+        leftPv: 26400,
+        rightPv: 22500,
+        earnings: "$3,840.50",
+        directCount: 14,
+        teamCount: 84,
+        children: [
+          {
+            id: "NL-UG8829505",
+            name: "Bob Lee Kibirige",
+            rank: "Silver",
+            leg: "Left Leg",
+            ppv: 1200,
+            gpv: 18400,
+            leftPv: 9800,
+            rightPv: 8600,
+            earnings: "$1,210.00",
+            directCount: 6,
+            teamCount: 24,
+            children: [
+              { id: "NL-UG8829711", name: "Grace Auma", rank: "Member", leg: "Left Leg", ppv: 600, gpv: 4200, earnings: "$240.00", children: [] },
+              { id: "NL-UG8829712", name: "Paul Kato", rank: "Member", leg: "Right Leg", ppv: 600, gpv: 3800, earnings: "$190.00", children: [] }
+            ]
+          },
+          {
+            id: "NL-UG8829519",
+            name: "Carol Wong",
+            rank: "Silver",
+            leg: "Right Leg",
+            ppv: 1450,
+            gpv: 14200,
+            leftPv: 7400,
+            rightPv: 6800,
+            earnings: "$950.00",
+            directCount: 5,
+            teamCount: 18,
+            children: []
+          }
+        ]
+      },
+      {
+        id: "NL-UG8829801",
+        name: "David Mukasa",
+        rank: "Gold 2★",
+        leg: "Right Leg",
+        ppv: 2100,
+        gpv: 42600,
+        leftPv: 22400,
+        rightPv: 20200,
+        earnings: "$3,120.00",
+        directCount: 12,
+        teamCount: 72,
+        children: [
+          { id: "NL-UG8829844", name: "Fatuma Nsubuga", rank: "Silver", leg: "Left Leg", ppv: 1100, gpv: 16800, earnings: "$1,040.00", children: [] },
+          { id: "NL-UG8829890", name: "James Okello", rank: "Silver", leg: "Right Leg", ppv: 1300, gpv: 15400, earnings: "$980.00", children: [] }
+        ]
+      }
+    ]
+  };
+
+  // The Master DataLogs Telemetry Database
+  let telemetryLogs = [
+    {
+      id: "LOG-982112",
+      time: "2026-11-13 17:58:24",
+      category: "GATEWAY_SYNC",
+      member: "NL-PE8800101",
+      memberName: "Prucka Edson",
+      event: "Norland Gateway Tree Reconciliation",
+      details: "Full binary tree sync verified across 7 downline tiers (342 members verified)",
+      metric: "342 Records",
+      ip: "196.12.184.22",
+      status: "SUCCESS",
+      payload: { action: "TREE_RECONCILIATION", rootId: "NL-PE8800101", tiers: 7, totalMembers: 342, pairingPairs: 861, status: 200, latencyMs: 38 }
+    },
+    {
+      id: "LOG-982111",
+      time: "2026-11-13 17:54:10",
+      category: "PV_TRANSACTION",
+      member: "NL-UG8829412",
+      memberName: "Sarah Ochieng",
+      event: "Product PV Order: MEBO GI Softgel",
+      details: "Purchased 4x MEBO GI Vital Softgel (45 PV each) under Left Leg volume",
+      metric: "+180 PV",
+      ip: "102.134.42.18",
+      status: "SUCCESS",
+      payload: { action: "PV_PURCHASE", product: "MEBO GI", quantity: 4, unitPv: 45, totalPv: 180, leg: "Left Leg", bonusEligible: true }
+    },
+    {
+      id: "LOG-982110",
+      time: "2026-11-13 17:48:02",
+      category: "DOWNLINE_EVENT",
+      member: "NL-UG8829505",
+      memberName: "Bob Lee Kibirige",
+      event: "New Partner Registration",
+      details: "Directly sponsored Grace Auma (NL-UG8829711) into Left Leg binary position",
+      metric: "New Member",
+      ip: "154.72.199.88",
+      status: "SUCCESS",
+      payload: { action: "SPONSOR_REGISTER", sponsorId: "NL-UG8829505", newMemberId: "NL-UG8829711", leg: "Left Leg", entryKit: "Starter 600 PV" }
+    },
+    {
+      id: "LOG-982109",
+      time: "2026-11-13 17:42:19",
+      category: "VIDEO_ACCESS",
+      member: "NL-UG8829519",
+      memberName: "Carol Wong",
+      event: "Tuesday Masterclass Streamed",
+      details: "Watched Session #48 ('7-Day Sponsoring Blueprint') on YouTube HD embed",
+      metric: "54 Mins",
+      ip: "102.134.88.54",
+      status: "INFO",
+      payload: { action: "VIDEO_PLAY", session: 48, provider: "YOUTUBE", resolution: "1080p", completionPct: 98, pdfDownloaded: true }
+    },
+    {
+      id: "LOG-982108",
+      time: "2026-11-13 17:35:44",
+      category: "GATEWAY_SYNC",
+      member: "NL-PE8800101",
+      memberName: "Prucka Edson",
+      event: "Binary Leg Balancing & Bonus Calculation",
+      details: "Matched Left Leg (98,400 PV) against Right Leg (86,100 PV) for pairing bonus",
+      metric: "$8,610.00",
+      ip: "196.12.184.22",
+      status: "SUCCESS",
+      payload: { action: "PAIRING_CALC", leftPv: 98400, rightPv: 86100, matchedPv: 86100, pairingBonusUsd: 8610.00, carryoverLeftPv: 12300 }
+    },
+    {
+      id: "LOG-982107",
+      time: "2026-11-13 17:28:15",
+      category: "PV_TRANSACTION",
+      member: "NL-UG8829801",
+      memberName: "David Mukasa",
+      event: "Product PV Order: Health Way Propolis",
+      details: "Purchased 3x Propolis Lecithin (40 PV each) under Right Leg volume",
+      metric: "+120 PV",
+      ip: "197.239.4.12",
+      status: "SUCCESS",
+      payload: { action: "PV_PURCHASE", product: "Propolis Lecithin", quantity: 3, unitPv: 40, totalPv: 120, leg: "Right Leg" }
+    },
+    {
+      id: "LOG-982106",
+      time: "2026-11-13 17:15:32",
+      category: "DOWNLINE_EVENT",
+      member: "NL-UG8829412",
+      memberName: "Sarah Ochieng",
+      event: "Rank Upgrade Qualified",
+      details: "Achieved Gold Member (3★) rank advancement with 48,900 Group PV",
+      metric: "Rank Up",
+      ip: "102.134.42.18",
+      status: "SUCCESS",
+      payload: { action: "RANK_UPGRADE", previousRank: "Gold 2★", newRank: "Gold 3★", qualifyingGpv: 48900 }
+    },
+    {
+      id: "LOG-982105",
+      time: "2026-11-13 17:02:18",
+      category: "VIDEO_ACCESS",
+      member: "NL-UG8829844",
+      memberName: "Fatuma Nsubuga",
+      event: "Slide Deck Downloaded",
+      details: "Downloaded Session #47 PDF ('MEBO GI & Mucosal Regeneration')",
+      metric: "PDF (4.8MB)",
+      ip: "154.72.202.11",
+      status: "INFO",
+      payload: { action: "DOWNLOAD_SLIDES", session: 47, file: "MEBO_GI_Dosage_Chart.pdf" }
+    },
+    {
+      id: "LOG-982104",
+      time: "2026-11-13 16:50:09",
+      category: "GATEWAY_SYNC",
+      member: "NL-UG8829505",
+      memberName: "Bob Lee Kibirige",
+      event: "Credential Authentication",
+      details: "Logged in via official Norland Gateway API credentials token",
+      metric: "200 OK",
+      ip: "154.72.199.88",
+      status: "SUCCESS",
+      payload: { action: "AUTH_LOGIN", memberId: "NL-UG8829505", scope: "SELF_AND_DOWNLINES", tokenValidMinutes: 1440 }
+    },
+    {
+      id: "LOG-982103",
+      time: "2026-11-13 16:38:40",
+      category: "PV_TRANSACTION",
+      member: "NL-UG8829890",
+      memberName: "James Okello",
+      event: "Product PV Order: Oligopeptide",
+      details: "Purchased 2x Norland Oligopeptide Powder (60 PV each)",
+      metric: "+120 PV",
+      ip: "197.239.12.8",
+      status: "SUCCESS",
+      payload: { action: "PV_PURCHASE", product: "Oligopeptide", quantity: 2, totalPv: 120 }
+    },
+    {
+      id: "LOG-982102",
+      time: "2026-11-13 16:20:15",
+      category: "GATEWAY_SYNC",
+      member: "NL-PE8800101",
+      memberName: "Prucka Edson",
+      event: "Norland Hourly Health-Check Ping",
+      details: "Heartbeat response received from Norland International Gateway server",
+      metric: "32ms Ping",
+      ip: "196.12.184.22",
+      status: "SUCCESS",
+      payload: { action: "HEALTH_PING", gatewayEndpoint: "https://api.norland.com/v2/ping", status: "HEALTHY", latencyMs: 32 }
+    },
+    {
+      id: "LOG-982101",
+      time: "2026-11-13 16:05:00",
+      category: "DOWNLINE_EVENT",
+      member: "NL-UG8829712",
+      memberName: "Paul Kato",
+      event: "Starter Activation PV Completed",
+      details: "Activated account with 600 Personal PV required for binary pairing activation",
+      metric: "600 PPV",
+      ip: "102.134.90.14",
+      status: "SUCCESS",
+      payload: { action: "ACCOUNT_ACTIVATION", memberId: "NL-UG8829712", personalPv: 600, binaryActive: true }
+    }
+  ];
+
+  let currentActiveAccount = networkData;
+  let currentLogCategory = 'all';
+  let isLiveStreamActive = true;
+  let liveStreamTimer = null;
+
+  // Initialize on page load
+  $(document).ready(function() {
+    renderDataLogsTable();
+    renderAccountUI();
+    startLiveStreamTimer();
+  });
+
+  // Switch between views
+  function switchView(viewName) {
+    $('.admin-view-panel').addClass('d-none');
+    $('#view-' + viewName).removeClass('d-none');
+
+    // Update active nav-link
+    $('.nav-sidebar .nav-link').removeClass('active');
+    $('#nav-item-' + viewName).addClass('active');
+
+    // Update breadcrumb and page heading
+    const titles = {
+      'datalogs': '<i class="fas fa-database text-primary mr-2"></i>DataLogs Explorer & Network Telemetry',
+      'dashboard': '<i class="fas fa-tachometer-alt text-primary mr-2"></i>Growth Overview & Performance KPIs',
+      'tree': '<i class="fas fa-sitemap text-info mr-2"></i>Binary Downline Placement Tree',
+      'directory': '<i class="fas fa-users text-dark mr-2"></i>Downline Distributors Directory',
+      'vault': '<i class="fab fa-youtube text-danger mr-2"></i>Tuesday Masterclass Vault (YouTube HD)'
+    };
+    $('#page-heading').html(titles[viewName] || 'Admin Dashboard');
+    $('#breadcrumb-current').text(viewName.toUpperCase());
+  }
+
+  // Render DataLogs Table
+  function renderDataLogsTable() {
+    const tbody = $('#datalogs-tbody');
+    tbody.empty();
+
+    let filtered = telemetryLogs;
+
+    // Filter by Category
+    if (currentLogCategory !== 'all') {
+      filtered = filtered.filter(l => l.category === currentLogCategory);
+    }
+
+    // Filter by Status
+    const statusVal = $('#log-status-select').val();
+    if (statusVal && statusVal !== 'ALL') {
+      filtered = filtered.filter(l => l.status === statusVal);
+    }
+
+    // Search query filter
+    const q = ($('#log-search-input').val() || '').toLowerCase();
+    if (q) {
+      filtered = filtered.filter(l => 
+        l.member.toLowerCase().includes(q) ||
+        l.memberName.toLowerCase().includes(q) ||
+        l.event.toLowerCase().includes(q) ||
+        l.details.toLowerCase().includes(q) ||
+        l.ip.includes(q)
+      );
+    }
+
+    $('#visible-logs-count').text(filtered.length);
+
+    filtered.forEach(log => {
+      let badgeClass = 'badge-log-info';
+      if (log.status === 'SUCCESS') badgeClass = 'badge-log-success';
+      else if (log.status === 'WARNING') badgeClass = 'badge-log-warning';
+      else if (log.status === 'DANGER') badgeClass = 'badge-log-danger';
+
+      let catBadge = 'badge-secondary';
+      if (log.category === 'GATEWAY_SYNC') catBadge = 'badge-primary';
+      else if (log.category === 'PV_TRANSACTION') catBadge = 'badge-success';
+      else if (log.category === 'DOWNLINE_EVENT') catBadge = 'badge-warning text-dark';
+      else if (log.category === 'VIDEO_ACCESS') catBadge = 'badge-danger';
+
+      const tr = $(`
+        <tr class="log-row" onclick="viewLogPayload('${log.id}')">
+          <td class="text-nowrap font-monospace text-muted" style="font-size: 11px;">
+            <i class="far fa-clock mr-1"></i>${log.time.split(' ')[1]}
+            <small class="d-block text-secondary">${log.time.split(' ')[0]}</small>
+          </td>
+          <td><span class="badge ${catBadge}">${log.category.replace('_', ' ')}</span></td>
+          <td>
+            <strong class="d-block text-dark">${log.memberName}</strong>
+            <small class="text-muted font-monospace">${log.member}</small>
+          </td>
+          <td>
+            <strong class="d-block text-dark">${log.event}</strong>
+            <small class="text-muted">${log.details}</small>
+          </td>
+          <td class="font-weight-bold text-nowrap">${log.metric}</td>
+          <td class="text-nowrap font-monospace text-muted" style="font-size: 11px;">${log.ip}</td>
+          <td><span class="badge ${badgeClass}">${log.status}</span></td>
+          <td class="text-center">
+            <button class="btn btn-xs btn-outline-info" title="Inspect Raw JSON">
+              <i class="fas fa-code"></i>
+            </button>
+          </td>
+        </tr>
+      `);
+      tbody.append(tr);
+    });
+  }
+
+  // Filter Category Handler
+  function filterLogCategory(cat, btn) {
+    currentLogCategory = cat;
+    $('.btn-group-sm button').removeClass('btn-primary active').addClass('btn-default');
+    $(btn).removeClass('btn-default').addClass('btn-primary active');
+    renderDataLogsTable();
+  }
+
+  // Status Filter Handler
+  function filterLogStatus() {
+    renderDataLogsTable();
+  }
+
+  // Search filter
+  function searchLogsTable() {
+    renderDataLogsTable();
+  }
+
+  // View Raw JSON Payload Modal
+  let currentInspectedLog = null;
+  function viewLogPayload(logId) {
+    const log = telemetryLogs.find(l => l.id === logId);
+    if (!log) return;
+    currentInspectedLog = log;
+
+    $('#modal-log-id').text(log.id);
+    $('#modal-log-time').text(log.time);
+    $('#modal-log-json').text(JSON.stringify(log.payload, null, 2));
+    $('#logPayloadModal').modal('show');
+  }
+
+  // Copy JSON
+  function copyLogJson() {
+    if (!currentInspectedLog) return;
+    navigator.clipboard.writeText(JSON.stringify(currentInspectedLog.payload, null, 2));
+    alert('Log JSON payload copied to clipboard!');
+  }
+
+  // Toggle Live Log Stream Simulation
+  function toggleLiveStream() {
+    isLiveStreamActive = !isLiveStreamActive;
+    if (isLiveStreamActive) {
+      $('#toggle-stream-btn').html('<i class="fas fa-pause mr-1"></i> Pause Stream');
+      $('#live-stream-badge').removeClass('badge-secondary').addClass('badge-success').html('<span class="pulse-dot mr-1"></span> LIVE STREAMING');
+      startLiveStreamTimer();
+    } else {
+      $('#toggle-stream-btn').html('<i class="fas fa-play mr-1"></i> Resume Stream');
+      $('#live-stream-badge').removeClass('badge-success').addClass('badge-secondary').html('STREAM PAUSED');
+      clearInterval(liveStreamTimer);
+    }
+  }
+
+  // Live Stream Simulation: Generates realistic network telemetry logs
+  function startLiveStreamTimer() {
+    clearInterval(liveStreamTimer);
+    liveStreamTimer = setInterval(() => {
+      if (!isLiveStreamActive) return;
+
+      const randomEvents = [
+        { cat: 'PV_TRANSACTION', member: 'NL-UG8829412', name: 'Sarah Ochieng', ev: 'Product PV Order: MEBO GI', det: 'Purchased 2x MEBO GI Vital Softgel (+90 PV)', met: '+90 PV', stat: 'SUCCESS' },
+        { cat: 'GATEWAY_SYNC', member: 'NL-PE8800101', name: 'Prucka Edson', ev: 'Norland Gateway Node Sync', det: 'Synchronized downline pairing tree for Eastern Africa Region', met: '42ms', stat: 'SUCCESS' },
+        { cat: 'VIDEO_ACCESS', member: 'NL-UG8829505', name: 'Bob Lee Kibirige', ev: 'Tuesday Vault Streamed', det: 'Streamed Session #48 on YouTube HD embed', met: '54 Mins', stat: 'INFO' },
+        { cat: 'DOWNLINE_EVENT', member: 'NL-UG8829801', name: 'David Mukasa', ev: 'New Distributor Sponsored', det: 'Registered new distributor into Right Leg volume', met: '+600 PV', stat: 'SUCCESS' },
+        { cat: 'PV_TRANSACTION', member: 'NL-UG8829519', name: 'Carol Wong', ev: 'Product PV Order: Oligopeptide', det: 'Purchased 1x Oligopeptide Powder (+60 PV)', met: '+60 PV', stat: 'SUCCESS' }
+      ];
+
+      const chosen = randomEvents[Math.floor(Math.random() * randomEvents.length)];
+      const now = new Date();
+      const timeStr = now.toISOString().replace('T', ' ').substring(0, 19);
+
+      const newLog = {
+        id: "LOG-" + Math.floor(100000 + Math.random() * 900000),
+        time: timeStr,
+        category: chosen.cat,
+        member: chosen.member,
+        memberName: chosen.name,
+        event: chosen.ev,
+        details: chosen.det,
+        metric: chosen.met,
+        ip: "102." + Math.floor(Math.random() * 255) + "." + Math.floor(Math.random() * 255) + "." + Math.floor(Math.random() * 255),
+        status: chosen.stat,
+        payload: { action: chosen.ev, memberId: chosen.member, timestamp: timeStr, responseCode: 200 }
+      };
+
+      telemetryLogs.unshift(newLog);
+      if (telemetryLogs.length > 500) telemetryLogs.pop();
+
+      $('#badge-log-count').text(telemetryLogs.length);
+      renderDataLogsTable();
+    }, 6000);
+  }
+
+  // Clear Table
+  function clearLogsTable() {
+    if (confirm('Clear current log buffer view?')) {
+      telemetryLogs = [];
+      renderDataLogsTable();
+    }
+  }
+
+  // Export CSV
+  function exportLogsCsv() {
+    let csv = "ID,Timestamp,Category,MemberID,MemberName,Event,Details,Metric,IP,Status\n";
+    telemetryLogs.forEach(l => {
+      csv += `"${l.id}","${l.time}","${l.category}","${l.member}","${l.memberName}","${l.event}","${l.details}","${l.metric}","${l.ip}","${l.status}"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Norland_Telemetry_Logs_${new Date().toISOString().substring(0,10)}.csv`;
+    a.click();
+  }
+
+  // Switch Logged-in Account (Credential Isolation)
+  function switchAccount(memberId) {
+    function findNode(node, id) {
+      if (node.id === id) return node;
+      if (node.children) {
+        for (let c of node.children) {
+          let found = findNode(c, id);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    const found = findNode(networkData, memberId);
+    if (!found) return;
+    currentActiveAccount = found;
+    renderAccountUI();
+    alert(`Switched Credential Session to: ${currentActiveAccount.name} (${currentActiveAccount.rank})\nDownlines isolated strictly under ${currentActiveAccount.id}`);
+  }
+
+  // Update Account UI & Hierarchy
+  function renderAccountUI() {
+    $('#nav-user-label').text(currentActiveAccount.name + ' (' + currentActiveAccount.rank + ')');
+    $('#nav-user-name').text(currentActiveAccount.name);
+    $('#menu-user-name').text(currentActiveAccount.name);
+    $('#menu-user-rank').text(currentActiveAccount.rank);
+    $('#sidebar-user-name').text(currentActiveAccount.name);
+    $('#sidebar-user-rank').text(currentActiveAccount.rank.split(' ')[0]);
+
+    $('#box-gpv').html(currentActiveAccount.gpv.toLocaleString() + ' <sup style="font-size: 18px">PV</sup>');
+    $('#box-team').html((currentActiveAccount.teamCount || 1) + ' <sup style="font-size: 18px">Members</sup>');
+    $('#box-earnings').text(currentActiveAccount.earnings || "$0.00");
+    $('#badge-dir-total').text((currentActiveAccount.teamCount || 1) + ' Members');
+
+    renderAdminLteTree(currentActiveAccount);
+    renderAdminLteDirectory(currentActiveAccount);
+  }
+
+  // Render Binary Tree
+  function renderAdminLteTree(rootNode) {
+    const container = $('#adminlte-binary-tree');
+    
+    function buildNode(node) {
+      let badge = 'badge-primary';
+      if (node.rank.includes('Gold')) badge = 'badge-warning text-dark';
+      else if (node.rank.includes('Silver')) badge = 'badge-info';
+      else if (node.rank.includes('Member')) badge = 'badge-secondary';
+
+      let html = `
+        <li>
+          <div class="tree-card" onclick="alert('${node.name}\\nID: ${node.id}\\nPersonal PV: ${node.ppv}\\nGroup PV: ${node.gpv}\\nDownlines: ${node.teamCount || 1}')">
+            <span class="badge ${badge} mb-1">${node.rank}</span>
+            <strong class="d-block text-dark font-weight-bold" style="font-size: 11px;">${node.name}</strong>
+            <small class="text-muted d-block font-monospace" style="font-size: 9px;">${node.id}</small>
+            <span class="badge badge-light border mt-1" style="font-size: 9px;">${node.gpv.toLocaleString()} GPV</span>
+          </div>
+      `;
+
+      if (node.children && node.children.length > 0) {
+        html += `<ul>`;
+        for (let c of node.children) {
+          html += buildNode(c);
+        }
+        html += `</ul>`;
+      }
+      html += `</li>`;
+      return html;
+    }
+
+    container.html(buildNode(rootNode));
+  }
+
+  // Render Directory
+  function renderAdminLteDirectory(rootNode) {
+    const tbody = $('#adminlte-dir-tbody');
+    tbody.empty();
+    const rows = [];
+
+    function collect(node, leg = 'Self') {
+      rows.push({ name: node.name, id: node.id, rank: node.rank, leg: leg, ppv: node.ppv, gpv: node.gpv });
+      if (node.children) {
+        for (let c of node.children) {
+          collect(c, c.leg || 'Left Leg');
+        }
+      }
+    }
+    collect(rootNode, 'Root Node');
+
+    rows.forEach(r => {
+      tbody.append(`
+        <tr>
+          <td><strong class="text-dark">${r.name}</strong></td>
+          <td><span class="font-monospace text-muted">${r.id}</span></td>
+          <td><span class="badge badge-primary">${r.rank}</span></td>
+          <td><span class="text-muted">${r.leg}</span></td>
+          <td class="font-weight-bold">${r.ppv.toLocaleString()} PV</td>
+          <td class="font-weight-bold text-success">${r.gpv.toLocaleString()} PV</td>
+          <td><span class="badge badge-success">Active</span></td>
+        </tr>
+      `);
+    });
+  }
+
+  // Video Playing in Masterclass Vault
+  function playAdminLteVideo(ytId, title) {
+    $('#adminlte-youtube-frame').attr('src', `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1`);
+    $('#adminlte-player-title').text(title);
+    $('#adminlte-youtube-frame')[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // Modal Handlers
+  function openUploadModal() {
+    $('#uploadModal').modal('show');
+  }
+  function openCatalogModal() {
+    $('#catalogModal').modal('show');
+  }
+
+  // Handle Masterclass Upload
+  function handleUploadSubmit(e) {
+    e.preventDefault();
+    const num = $('#upload-num').val();
+    const title = $('#upload-title').val();
+    const cat = $('#upload-cat').val();
+    const duration = $('#upload-duration').val();
+    const rawUrl = $('#upload-url').val();
+
+    // Extract YouTube ID
+    const match = rawUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+    const ytId = match ? match[1] : (rawUrl.trim().length === 11 ? rawUrl.trim() : 'dQw4w9WgXcQ');
+
+    // Prepend to vault table
+    const tr = `
+      <tr class="table-warning">
+        <td><span class="badge badge-primary">#${num}</span></td>
+        <td>
+          <strong class="d-block text-dark">${title}</strong>
+          <small class="text-danger font-weight-bold"><i class="fab fa-youtube mr-1"></i> Embedded via YouTube HD (0 MB Server Storage)</small>
+        </td>
+        <td><span class="badge badge-info">${cat}</span></td>
+        <td>${duration} Mins</td>
+        <td>Just Now</td>
+        <td>
+          <button onclick="playAdminLteVideo('${ytId}', 'Session #${num}: ${title}')" class="btn btn-xs btn-danger font-weight-bold">
+            <i class="fas fa-play mr-1"></i> Watch HD
+          </button>
+        </td>
+      </tr>
+    `;
+    $('#adminlte-vault-tbody').prepend(tr);
+
+    playAdminLteVideo(ytId, `Session #${num}: ${title}`);
+    $('#uploadModal').modal('hide');
+    alert(`🎉 Session #${num} published successfully!\n\nVideo stream embedded via YouTube HD. Zero bytes of local server storage consumed!`);
+    e.target.reset();
+  }
+</script>
+
+</body>
+</html>

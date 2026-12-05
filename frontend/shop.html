@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Norland Wellness Shop • Edson Prucka &amp; Norwell</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <header class="bg-slate-950 text-white border-b border-white/10 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="./index.html" class="flex items-center gap-2.5">
+        <img src="./logo-white.png" alt="Edson Prucka" class="h-9 w-auto object-contain" />
+        <span class="font-black tracking-wider text-sm uppercase">Edson Prucka</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-6 text-xs font-bold text-slate-300">
+        <a href="./index.html" class="hover:text-white transition">Home</a>
+        <a href="./masterclasses.html" class="hover:text-white transition">Masterclasses</a>
+        <a href="./blog.html" class="hover:text-white transition">Blog</a>
+        <a href="./gallery.html" class="hover:text-white transition">Gallery</a>
+        <a href="./shop.html" class="text-white underline underline-offset-4">Shop</a>
+        <a href="./clinic.html" class="hover:text-white transition">Clinic</a>
+      </nav>
+      <div class="flex items-center gap-2.5">
+        <div class="inline-flex rounded-full bg-white/10 p-0.5 border border-white/15 text-[11px] font-extrabold" role="group" aria-label="Currency selector">
+          <button type="button" id="shop-cur-usd" onclick="setShopCurrency('USD')" class="px-3 py-1.5 rounded-full bg-white text-slate-950 transition">USD</button>
+          <button type="button" id="shop-cur-ugx" onclick="setShopCurrency('UGX')" class="px-3 py-1.5 rounded-full text-slate-300 hover:text-white transition">UGX</button>
+        </div>
+        <a href="./product.html?cart=1" class="min-h-[40px] px-4 py-2 rounded-full bg-[#E11B22] hover:bg-red-700 text-white text-xs font-extrabold inline-flex items-center gap-2">
+          <i class="fas fa-shopping-cart" aria-hidden="true"></i>
+          <span>Cart (<span id="shop-cart-count">0</span>)</span>
+        </a>
+        <a href="./login.html" class="min-h-[40px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center">Portal</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <span class="text-xs font-black uppercase tracking-widest text-[#E11B22]">Certified Norland Wellness</span>
+        <h1 class="text-3xl sm:text-4xl font-black text-slate-900 mt-1">Official Norland Shop</h1>
+        <p class="text-sm text-slate-600 mt-2 max-w-2xl">Browse all certified Norland botanical supplements, cellular vitality formulations, and daily hygiene essentials.</p>
+      </div>
+      <div class="relative w-full sm:w-72">
+        <i class="fas fa-search absolute left-3.5 top-3.5 text-slate-400 text-xs" aria-hidden="true"></i>
+        <input id="shop-search" type="text" oninput="renderShop()" placeholder="Search product or code..." class="w-full min-h-[44px] pl-9 pr-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:border-[#E11B22]" />
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 overflow-x-auto pb-1">
+      <button type="button" onclick="setShopCat('ALL', this)" class="shop-cat-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-[#E11B22] text-white">All Formulations</button>
+      <button type="button" onclick="setShopCat('Health & Longevity', this)" class="shop-cat-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700">Health &amp; Longevity</button>
+      <button type="button" onclick="setShopCat('Herbal Tonics', this)" class="shop-cat-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700">Herbal Tonics</button>
+      <button type="button" onclick="setShopCat('Daily Hygiene', this)" class="shop-cat-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700">Daily Hygiene</button>
+      <button type="button" onclick="setShopCat('Beauty & Wellness', this)" class="shop-cat-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700">Beauty &amp; Wellness</button>
+    </div>
+
+    <div id="shop-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+  </main>
+
+  <script src="./api-client.js"></script>
+  <script>
+    let allProducts = [];
+    let activeCat = 'ALL';
+    let waNumber = '254700100100';
+
+    function getCart() {
+      try { return JSON.parse(localStorage.getItem('norwell_cart') || '[]'); } catch { return []; }
+    }
+    function updateCartBadge() {
+      const cnt = getCart().reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+      const el = document.getElementById('shop-cart-count');
+      if (el) el.textContent = cnt;
+    }
+    function addToCart(code) {
+      const p = allProducts.find(x => x.code === code);
+      if (!p) return;
+      const cart = getCart();
+      const idx = cart.findIndex(x => x.code === code);
+      if (idx >= 0) cart[idx].quantity = (Number(cart[idx].quantity) || 1) + 1;
+      else cart.push({ id: p.id, code: p.code, name: p.name, price: Number(p.price || 0), bv: Number(p.bv || 0), image_url: p.image_url || './new-2.jpg', quantity: 1 });
+      localStorage.setItem('norwell_cart', JSON.stringify(cart));
+      updateCartBadge();
+    }
+    function setShopCat(cat, btn) {
+      activeCat = cat;
+      document.querySelectorAll('.shop-cat-btn').forEach(b => {
+        b.className = 'shop-cat-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700';
+      });
+      if (btn) btn.className = 'shop-cat-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-[#E11B22] text-white';
+      renderShop();
+    }
+    function inquireWa(code, name) {
+      window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(`Hello Norwell Team, I would like to inquire about ${name} (${code}).`)}`, '_blank');
+    }
+    function renderShop() {
+      const grid = document.getElementById('shop-grid');
+      const q = (document.getElementById('shop-search')?.value || '').trim().toLowerCase();
+      let list = activeCat === 'ALL' ? allProducts : allProducts.filter(p => p.category === activeCat);
+      if (q) list = list.filter(p => p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q));
+      grid.innerHTML = list.length === 0
+        ? '<p class="col-span-full py-12 text-center text-slate-400 text-sm">No products match your search.</p>'
+        : list.map(p => {
+          const orig = Number(p.original_price) || 0;
+          const price = Number(p.price) || 0;
+          const stock = Number(p.stock_quantity) || 0;
+          const showPrice = Number(p.show_price) === 1 && !p.price_hidden;
+          return `
+            <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono">${p.code}</span>
+                  <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${p.bv} BV</span>
+                </div>
+                <a href="./product.html?code=${encodeURIComponent(p.code)}" class="h-40 w-full bg-slate-50 rounded-xl mb-4 p-3 flex items-center justify-center border border-slate-100">
+                  <img src="${p.image_url || './new-2.jpg'}" alt="${p.name}" class="max-h-full max-w-full object-contain" />
+                </a>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">${p.category}</p>
+                <a href="./product.html?code=${encodeURIComponent(p.code)}" class="block font-bold text-slate-900 text-sm line-clamp-2 mb-2 hover:text-[#E11B22]">${p.name}</a>
+                <p class="text-xs text-slate-500 line-clamp-2 mb-4">${p.description || ''}</p>
+              </div>
+              <footer class="pt-3 border-t border-slate-100 flex flex-col gap-3">
+                ${showPrice ? `<div class="flex items-baseline gap-2 flex-wrap"><span class="text-lg font-extrabold text-slate-900">${NorwellCurrency.format(price)}</span>${orig > price ? `<span class="text-xs text-slate-400 line-through">${NorwellCurrency.format(orig)}</span>` : ''}</div>` : `<span class="text-xs font-bold text-amber-700">Distributor Pricing</span>`}
+                <div class="grid ${stock > 0 ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-[1fr_auto]'} items-stretch gap-2 w-full">
+                  ${stock > 0 ? `
+                    <button type="button" onclick="addToCart('${p.code}')" class="min-h-[44px] w-full px-3 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5">
+                      <i class="fas fa-cart-plus text-[10px]" aria-hidden="true"></i><span>Add</span>
+                    </button>
+                    <a href="./product.html?code=${encodeURIComponent(p.code)}" class="min-h-[44px] w-full px-3 py-2 rounded-xl bg-[#E11B22] hover:bg-red-700 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5">
+                      <i class="fas fa-shopping-bag text-[9px]" aria-hidden="true"></i><span>Buy</span>
+                    </a>
+                  ` : `<button type="button" disabled class="min-h-[44px] w-full px-3 py-2 rounded-xl bg-slate-200 text-slate-500 text-[11px] font-extrabold">Out of Stock</button>`}
+                  <button type="button" onclick="inquireWa('${p.code}', '${String(p.name || '').replace(/'/g, "\\'")}')" aria-label="Inquire on WhatsApp" class="min-h-[44px] min-w-[44px] w-11 rounded-xl bg-slate-100 hover:bg-slate-200 inline-flex items-center justify-center">
+                    <i class="fab fa-whatsapp text-emerald-600 text-base" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </footer>
+            </article>
+          `;
+        }).join('');
+    }
+    function syncShopCurButtons() {
+      const cur = NorwellCurrency.get();
+      const bUsd = document.getElementById('shop-cur-usd');
+      const bUgx = document.getElementById('shop-cur-ugx');
+      if (bUsd) bUsd.className = cur === 'USD' ? 'px-3 py-1.5 rounded-full bg-white text-slate-950 transition' : 'px-3 py-1.5 rounded-full text-slate-300 hover:text-white transition';
+      if (bUgx) bUgx.className = cur === 'UGX' ? 'px-3 py-1.5 rounded-full bg-amber-400 text-slate-950 transition' : 'px-3 py-1.5 rounded-full text-slate-300 hover:text-white transition';
+      const meta = NorwellCurrency.getMeta();
+      const fxEl = document.getElementById('shop-fx-badge');
+      if (fxEl) fxEl.textContent = `1 USD = ${Math.round(meta.rate).toLocaleString('en-US')} UGX (${meta.date || 'Today'})`;
+    }
+    function setShopCurrency(cur) {
+      NorwellCurrency.set(cur);
+      syncShopCurButtons();
+      renderShop();
+    }
+    async function initShop() {
+      updateCartBadge();
+      syncShopCurButtons();
+      await NorwellCurrency.sync(false);
+      syncShopCurButtons();
+      const res = await NorwellApi.call('products');
+      allProducts = (res.ok && Array.isArray(res.data?.products)) ? res.data.products : [];
+      renderShop();
+    }
+    initShop();
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Norwell Platform Apache Configuration
+<IfModule mod_php.c>
+    php_value upload_max_filesize 2048M
+    php_value post_max_size 2048M
+    php_value memory_limit 512M
+    php_value max_execution_time 600
+    php_value max_input_time 600
+</IfModule>
+
+<IfModule mod_php7.c>
+    php_value upload_max_filesize 2048M
+    php_value post_max_size 2048M
+    php_value memory_limit 512M
+    php_value max_execution_time 600
+    php_value max_input_time 600
+</IfModule>
+
+# Enable Byte-Range Seeking for HTML5 Videos
+<IfModule mod_headers.c>
+    Header set Accept-Ranges bytes
+</IfModule>
+
+# Internal route mapping for uploaded videos & posters
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^videos/(.*)$ uploads/videos/final/$1 [L,QSA]
+    RewriteRule ^video-posters/(.*)$ uploads/videos/posters/$1 [L,QSA]
+</IfModule>

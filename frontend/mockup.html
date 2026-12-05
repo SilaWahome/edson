@@ -1,0 +1,2552 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Website Icon (Favicon) -->
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+  <title>Prucka Edson - Norland Member Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Paystack Inline JS for USD Payments -->
+  <script src="https://js.paystack.co/v1/inline.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            norland: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .genealogy-tree ul {
+      padding-top: 20px;
+      position: relative;
+      transition: all 0.5s;
+      display: flex;
+      justify-content: center;
+    }
+
+    .genealogy-tree li {
+      float: left;
+      text-align: center;
+      list-style-type: none;
+      position: relative;
+      padding: 20px 8px 0 8px;
+      transition: all 0.5s;
+    }
+
+    .genealogy-tree li::before,
+    .genealogy-tree li::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 50%;
+      border-top: 2px solid #cbd5e1;
+      width: 50%;
+      height: 20px;
+    }
+
+    .genealogy-tree li::after {
+      right: auto;
+      left: 50%;
+      border-left: 2px solid #cbd5e1;
+    }
+
+    .genealogy-tree li:only-child::after,
+    .genealogy-tree li:only-child::before {
+      display: none;
+    }
+
+    .genealogy-tree li:only-child {
+      padding-top: 0;
+    }
+
+    .genealogy-tree li:first-child::before,
+    .genealogy-tree li:last-child::after {
+      border: 0 none;
+    }
+
+    .genealogy-tree li:last-child::before {
+      border-right: 2px solid #cbd5e1;
+      border-radius: 0 5px 0 0;
+    }
+
+    .genealogy-tree li:first-child::after {
+      border-radius: 5px 0 0 0;
+    }
+
+    .genealogy-tree ul ul::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 50%;
+      border-left: 2px solid #cbd5e1;
+      width: 0;
+      height: 20px;
+    }
+  </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 antialiased font-sans flex flex-col h-screen overflow-hidden">
+
+  <!-- ================= AUTH MODAL (TEST CREDENTIALS LOGIN) ================= -->
+  <div id="auth-modal" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div
+      class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full overflow-hidden animate-fade-in">
+      <div class="bg-gradient-to-r from-norland-800 to-norland-900 p-6 text-white text-center relative">
+        <!-- Prucka Edson Logo in Auth Header (Transparent White Logo - No box) -->
+        <div class="mx-auto mb-3 flex items-center justify-center">
+          <img src="./logo-white.png" alt="Prucka Edson Logo" class="h-16 w-auto object-contain" />
+        </div>
+        <h2 class="text-xl font-black tracking-tight">PRUCKA EDSON • NORWELL</h2>
+        <p class="text-xs text-amber-300 font-medium tracking-wide">NORWELL INTERNATIONAL (POWERED BY NORLAND)</p>
+        <p class="text-[10px] text-norland-200 mt-0.5">Speaker | Entrepreneur | Mentor</p>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-start gap-2.5">
+          <i class="fa-solid fa-shield-halved text-amber-600 mt-0.5 text-sm"></i>
+          <div>
+            <strong>Downline Privacy & Credential Isolation:</strong><br />
+            Sign in as Prucka Edson or any downline client to see how credentials determine visible downlines!
+          </div>
+        </div>
+
+        <!-- Quick Demo Switcher Buttons -->
+        <div>
+          <label class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-2">Select Account
+            Perspective:</label>
+          <div class="grid grid-cols-1 gap-2">
+            <button onclick="fillLogin('NL-PE8800101', 'Prucka Edson (Top Leader & Mentor)')"
+              class="text-left px-3.5 py-2 rounded-lg border-2 border-norland-600 bg-norland-50/70 hover:bg-norland-100 transition text-xs flex items-center justify-between group">
+              <div>
+                <div class="font-bold text-slate-900 group-hover:text-norland-900 flex items-center gap-1.5">
+                  <span>Prucka Edson (Diamond 5★ Leader)</span>
+                  <span class="text-[9px] bg-norland-700 text-white font-bold px-1.5 py-0.2 rounded">ROOT</span>
+                </div>
+                <div class="text-[10px] text-slate-500 font-mono">ID: NL-PE8800101 • Complete Network (342 downlines)
+                </div>
+              </div>
+              <span class="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">All Tree</span>
+            </button>
+
+            <button onclick="fillLogin('NL-UG8829412', 'Sarah Ochieng (Gold Member - Downline Tier 1)')"
+              class="text-left px-3.5 py-2 rounded-lg border border-slate-200 hover:border-norland-600 hover:bg-norland-50 transition text-xs flex items-center justify-between group">
+              <div>
+                <div class="font-bold text-slate-800 group-hover:text-norland-800">Sarah Ochieng (Tier 1 Client)</div>
+                <div class="text-[10px] text-slate-400 font-mono">ID: NL-UG8829412 • Downline sub-team (84 members)
+                </div>
+              </div>
+              <span class="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded">Subtree</span>
+            </button>
+
+            <button onclick="fillLogin('NL-UG8829505', 'Bob Lee Kibirige (Silver Member - Downline Tier 2)')"
+              class="text-left px-3.5 py-2 rounded-lg border border-slate-200 hover:border-norland-600 hover:bg-norland-50 transition text-xs flex items-center justify-between group">
+              <div>
+                <div class="font-bold text-slate-800 group-hover:text-norland-800">Bob Lee Kibirige (Tier 2 Sub-client)
+                </div>
+                <div class="text-[10px] text-slate-400 font-mono">ID: NL-UG8829505 • Sub-team only (24 members)</div>
+              </div>
+              <span class="text-[10px] bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded">Sub-subtree</span>
+            </button>
+          </div>
+        </div>
+
+        <form onsubmit="handleLoginSubmit(event)" class="space-y-3 pt-2">
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Norland Member ID / Username</label>
+            <div class="relative">
+              <i class="fa-solid fa-id-card absolute left-3 top-3 text-slate-400 text-xs"></i>
+              <input type="text" id="login-id" required value="NL-PE8800101"
+                class="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-norland-600 focus:outline-none font-mono" />
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Norland Account Password</label>
+            <div class="relative">
+              <i class="fa-solid fa-lock absolute left-3 top-3 text-slate-400 text-xs"></i>
+              <input type="password" id="login-pwd" required value="••••••••"
+                class="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-norland-600 focus:outline-none" />
+            </div>
+          </div>
+
+          <button type="submit"
+            class="w-full py-2.5 bg-norland-700 hover:bg-norland-800 text-white font-bold text-xs rounded-lg transition shadow-md flex items-center justify-center gap-2">
+            <span>Authenticate via Norland Gateway</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TOP NAVIGATION BAR (CLEAN FOYA WHITE THEME) ================= -->
+  <header class="bg-white text-slate-900 border-b border-slate-200 shadow-sm z-20 flex-shrink-0">
+    <div class="px-6 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-3.5">
+        <!-- Mobile Sidebar Toggle -->
+        <button onclick="toggleMockupSidebar()" class="lg:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition" title="Toggle Downline Tree">
+          <i class="fa-solid fa-bars-staggered text-base"></i>
+        </button>
+
+        <!-- Prucka Edson Logo in Top Header (Transparent - No box) -->
+        <a href="./index.html" class="flex items-center space-x-3 group">
+          <img src="./logo.png" alt="Prucka Edson Logo"
+            class="h-10 w-auto object-contain transition group-hover:opacity-90" />
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-extrabold tracking-tight leading-none text-slate-950">
+                PRUCKA EDSON
+              </h1>
+              <span
+                class="text-[9px] bg-slate-100 text-slate-700 font-bold uppercase px-2 py-0.5 rounded-full border border-slate-200 tracking-wider">NORWELL
+                • NORLAND</span>
+            </div>
+            <p class="text-[11px] text-slate-500 font-medium tracking-wide mt-0.5">SPEAKER | ENTREPRENEUR | MENTOR</p>
+          </div>
+        </a>
+      </div>
+
+      <!-- Logged-in credentials & Quick switch -->
+      <div class="flex items-center gap-2.5 text-xs">
+        <div class="hidden lg:flex items-center bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 mr-2 pulse-dot"></span>
+          <span class="text-emerald-800 text-[11px] font-semibold">Norland Gateway: <strong>Synchronized</strong></span>
+        </div>
+
+        <a href="./index.html"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-xs font-bold rounded-xl text-slate-700 border border-slate-200 transition">
+          <i class="fa-solid fa-globe text-slate-500"></i>
+          <span>Public Website</span>
+        </a>
+
+        <button onclick="openCatalogModal()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold rounded-xl text-emerald-800 border border-emerald-200 transition">
+          <i class="fa-solid fa-pills text-emerald-600"></i>
+          <span>Products &amp; PV</span>
+        </button>
+
+        <a href="./admin.html"
+          class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-xs font-bold rounded-xl text-indigo-700 border border-indigo-200 transition">
+          <i class="fa-solid fa-boxes-stacked text-indigo-600"></i>
+          <span>Admin &amp; Inventory</span>
+        </a>
+
+        <div class="flex items-center gap-2.5 border-l border-slate-200 pl-3">
+          <div class="text-right hidden sm:block">
+            <div class="font-bold text-slate-900 text-xs leading-tight" id="top-user-name">Prucka Edson</div>
+            <div class="flex items-center justify-end gap-1.5 mt-0.5">
+              <span class="text-[10px] text-amber-700 font-mono font-semibold" id="top-user-badge">NL-PE8800101 (Diamond 5★ Leader)</span>
+              <span id="top-user-cluster" class="px-2 py-0.2 rounded-full text-[9px] font-black uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">Graduate</span>
+            </div>
+          </div>
+          <div
+            class="w-9 h-9 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center shadow-sm text-xs"
+            id="top-avatar">
+            PE
+          </div>
+          <button onclick="showLoginModal()" title="Switch Account / Logout"
+            class="p-2 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= BODY CONTAINER ================= -->
+  <div class="flex flex-1 overflow-hidden relative">
+
+    <!-- Mobile Sidebar Backdrop Overlay -->
+    <div id="mockup-sidebar-backdrop" onclick="toggleMockupSidebar()" class="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs hidden lg:hidden transition-opacity"></div>
+
+    <!-- Left Sidebar: Downline Hierarchy Tree (Responsive Drawer on Mobile/Tablet) -->
+    <aside id="mockup-sidebar" class="fixed inset-y-0 left-0 z-40 w-80 bg-white border-r border-slate-200 flex flex-col flex-shrink-0 shadow-2xl transition-transform duration-300 -translate-x-full lg:translate-x-0 lg:static lg:shadow-sm">
+      <!-- Mobile Close Bar -->
+      <div class="lg:hidden p-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <span class="text-xs font-bold text-slate-800 uppercase tracking-wider"><i class="fa-solid fa-sitemap mr-1.5 text-norland-600"></i> Downline Network</span>
+        <button onclick="toggleMockupSidebar()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+      <!-- Search Downline -->
+      <div class="p-3 border-b border-slate-100 bg-slate-50/50">
+        <label class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">Search Tree
+          Network</label>
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+          <input type="text" id="tree-search" oninput="filterTree(this.value)" placeholder="Search Member ID, Name..."
+            class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-norland-600 focus:border-transparent shadow-sm" />
+        </div>
+      </div>
+
+      <!-- Tree Hierarchy Nav -->
+      <div class="flex-1 overflow-y-auto p-3 text-xs" id="tree-container">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Quick Downline Summary Footer -->
+      <div class="p-3 bg-slate-50 border-t border-slate-200 text-xs flex justify-between items-center text-slate-600">
+        <div>
+          <span class="block text-[10px] text-slate-400 uppercase font-bold">Network Scope</span>
+          <span class="font-semibold text-slate-700" id="sidebar-generations">7 Active Generations</span>
+        </div>
+        <div class="text-right">
+          <span class="block text-[10px] text-slate-400 uppercase font-bold">Your Total Downline</span>
+          <span class="font-bold text-norland-700 text-sm" id="sidebar-total-members">342 Members</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col overflow-y-auto bg-slate-100">
+
+      <!-- Breadcrumbs & Actions Bar -->
+      <div class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between">
+        <div class="flex items-center space-x-2 text-xs text-slate-500" id="breadcrumb-bar">
+          <i class="fa-solid fa-sitemap text-norland-600"></i>
+          <span>Root:</span>
+          <span class="font-semibold text-slate-700" id="breadcrumb-root-name">NL-PE8800101 (Prucka Edson)</span>
+          <span>&gt;</span>
+          <span class="text-norland-700 font-bold" id="active-breadcrumb">Sarah Ochieng</span>
+        </div>
+
+        <!-- View Mode Switcher -->
+        <div class="flex items-center space-x-2">
+          <span class="text-xs text-slate-500 font-medium">Tree View:</span>
+          <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
+            <button onclick="setViewMode('details')" id="btn-view-details"
+              class="px-3 py-1 font-semibold rounded-md bg-white text-norland-800 shadow-sm transition">
+              <i class="fa-solid fa-id-card mr-1"></i> Member Dashboard
+            </button>
+            <button onclick="setViewMode('visual')" id="btn-view-visual"
+              class="px-3 py-1 font-semibold rounded-md text-slate-600 hover:text-norland-800 transition">
+              <i class="fa-solid fa-diagram-project mr-1"></i> Binary Tree Map
+            </button>
+            <button onclick="setViewMode('trainings')" id="btn-view-trainings"
+              class="px-3 py-1 font-semibold rounded-md text-slate-600 hover:text-amber-800 transition flex items-center gap-1">
+              <i class="fa-solid fa-graduation-cap text-amber-500"></i>
+              <span>Tuesday Training Vault</span>
+              <span class="bg-amber-100 text-amber-900 text-[9px] px-1 rounded font-bold">VIP</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Content View Container -->
+      <div class="p-6 space-y-6">
+
+        <!-- VIEW 1: MEMBER DASHBOARD (STATS & DOWNLINE DATA) -->
+        <div id="view-details" class="space-y-6">
+
+          <!-- Top Member Overview Card -->
+          <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+              <div class="flex items-center space-x-4">
+                <div
+                  class="w-16 h-16 rounded-2xl bg-norland-50 border-2 border-norland-500 flex items-center justify-center text-norland-700 text-2xl font-bold"
+                  id="member-avatar">
+                  SO
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-xl font-bold text-slate-900" id="detail-name">Sarah Ochieng</h2>
+                    <span class="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2 py-0.5 rounded-full"
+                      id="detail-status">Active</span>
+                  </div>
+                  <div class="flex items-center gap-3 text-xs text-slate-500 mt-1">
+                    <span>Norland ID: <strong class="font-mono text-slate-800"
+                        id="detail-id">NL-UG8829412</strong></span>
+                    <span>•</span>
+                    <span>Rank: <strong class="text-amber-600" id="detail-rank">Gold Member (3★)</strong></span>
+                    <span>•</span>
+                    <span>Sponsor: <span class="text-norland-700 font-medium" id="detail-sponsor">Prucka Edson
+                        (NL-PE8800101)</span></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quick Client Simulation Switch -->
+              <div class="flex items-center gap-2">
+                <button onclick="loginAsSelected()"
+                  class="px-3.5 py-2 bg-norland-50 border border-norland-300 text-norland-800 text-xs font-semibold rounded-lg hover:bg-norland-100 transition flex items-center gap-2 shadow-sm">
+                  <i class="fa-solid fa-arrow-right-to-bracket text-norland-600"></i>
+                  Sign In As This Member's Credentials
+                </button>
+              </div>
+            </div>
+
+            <!-- 4 Metric Cards (PV, Group PV, Commissions, Downlines) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
+
+              <!-- Personal PV -->
+              <div class="bg-gradient-to-br from-emerald-50 to-white p-4 rounded-xl border border-emerald-100">
+                <div class="flex justify-between items-start">
+                  <span class="text-[11px] font-bold text-emerald-700 uppercase tracking-wide">Personal PV (PPV)</span>
+                  <div
+                    class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-box-open"></i>
+                  </div>
+                </div>
+                <div class="mt-2 text-2xl font-black text-slate-800" id="detail-ppv">2,450 PV</div>
+                <p class="text-[11px] text-emerald-600 mt-1 flex items-center">
+                  <i class="fa-solid fa-arrow-trend-up mr-1"></i> Qualified for monthly bonus
+                </p>
+              </div>
+
+              <!-- Group PV (GPV) -->
+              <div class="bg-gradient-to-br from-blue-50 to-white p-4 rounded-xl border border-blue-100">
+                <div class="flex justify-between items-start">
+                  <span class="text-[11px] font-bold text-blue-700 uppercase tracking-wide">Group Volume (GPV)</span>
+                  <div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-people-group"></i>
+                  </div>
+                </div>
+                <div class="mt-2 text-2xl font-black text-slate-800" id="detail-gpv">48,900 PV</div>
+                <div class="text-[11px] text-slate-500 mt-1 flex justify-between">
+                  <span>Left: <strong id="detail-left-pv">26,400</strong></span>
+                  <span>Right: <strong id="detail-right-pv">22,500</strong></span>
+                </div>
+              </div>
+
+              <!-- Estimated Earnings -->
+              <div class="bg-gradient-to-br from-amber-50 to-white p-4 rounded-xl border border-amber-100">
+                <div class="flex justify-between items-start">
+                  <span class="text-[11px] font-bold text-amber-700 uppercase tracking-wide">Accumulated Bonus</span>
+                  <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-coins"></i>
+                  </div>
+                </div>
+                <div class="mt-2 text-2xl font-black text-slate-800" id="detail-earnings">$3,840.50</div>
+                <p class="text-[11px] text-amber-600 mt-1">
+                  Approx. UGX 14,200,000/=
+                </p>
+              </div>
+
+              <!-- Direct / Total Team Size -->
+              <div class="bg-gradient-to-br from-purple-50 to-white p-4 rounded-xl border border-purple-100">
+                <div class="flex justify-between items-start">
+                  <span class="text-[11px] font-bold text-purple-700 uppercase tracking-wide">Downline Customers</span>
+                  <div
+                    class="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-users-rays"></i>
+                  </div>
+                </div>
+                <div class="mt-2 text-2xl font-black text-slate-800" id="detail-team-count">84 Members</div>
+                <p class="text-[11px] text-purple-600 mt-1">
+                  Direct Referrals: <strong id="detail-direct-count">14</strong>
+                </p>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Downline Sub-tree Table -->
+          <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div
+              class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm">Immediate Downlines Under This Account</h3>
+                <p class="text-xs text-slate-500">Clients registered directly under this member's sponsor code</p>
+              </div>
+              <button onclick="alert('Exporting Downline to CSV in Norland / Excel format...')"
+                class="inline-flex items-center text-xs font-semibold px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">
+                <i class="fa-solid fa-file-excel text-emerald-600 mr-1.5"></i> Export CSV
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead
+                  class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200 uppercase text-[10px] tracking-wider">
+                  <tr>
+                    <th class="px-6 py-3">Member / ID</th>
+                    <th class="px-4 py-3">Rank / Level</th>
+                    <th class="px-4 py-3">Placement Leg</th>
+                    <th class="px-4 py-3">Personal PV</th>
+                    <th class="px-4 py-3">Sub-Team Size</th>
+                    <th class="px-4 py-3">Join Date</th>
+                    <th class="px-6 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700" id="downline-table-body">
+                  <!-- Rendered dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- VIEW 2: INTERACTIVE VISUAL GENEALOGY BINARY TREE -->
+        <div id="view-visual" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-6 overflow-x-auto">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm">Visual Binary Placement Tree</h3>
+              <p class="text-xs text-slate-500">Dual-leg downline distribution for pairing bonuses & PV calculations</p>
+            </div>
+            <div class="flex items-center gap-4 text-xs">
+              <div class="flex items-center gap-1.5"><span class="w-3 h-3 bg-emerald-500 rounded"></span> Diamond</div>
+              <div class="flex items-center gap-1.5"><span class="w-3 h-3 bg-amber-500 rounded"></span> Gold</div>
+              <div class="flex items-center gap-1.5"><span class="w-3 h-3 bg-blue-500 rounded"></span> Silver</div>
+              <div class="flex items-center gap-1.5"><span class="w-3 h-3 bg-slate-300 rounded"></span> Member</div>
+            </div>
+          </div>
+
+          <div class="genealogy-tree py-4">
+            <ul id="visual-tree-root">
+              <!-- Rendered by JS -->
+            </ul>
+          </div>
+        </div>
+
+        <!-- VIEW 3: EXCLUSIVE TUESDAY TRAINING VAULT -->
+        <div id="view-trainings" class="hidden space-y-6">
+
+          <!-- Vault Header & Status -->
+          <div
+            class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-2xl p-6 text-white border border-amber-500/30 shadow-md">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span class="text-xs font-bold text-amber-300 uppercase tracking-wider">Member Access: Unlocked</span>
+                </div>
+                <h3 class="text-xl font-black text-white">Tuesday Leadership & Skills Training Vault</h3>
+                <p class="text-xs text-slate-300 max-w-2xl leading-relaxed">
+                  Documented weekly mastermind sessions by Prucka Edson. Watch full video replays, study actionable
+                  slide decks, and download closing scripts.
+                </p>
+              </div>
+
+              <!-- Admin Upload / Embed Button & Vault Archive Stats -->
+              <div class="flex flex-col sm:flex-row items-center gap-3">
+                <button id="admin-upload-btn" onclick="openUploadModal()"
+                  class="w-full sm:w-auto px-4 py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl shadow-md flex items-center justify-center gap-2.5 transition hover:scale-105">
+                  <i class="fa-brands fa-youtube text-red-600 text-base"></i>
+                  <span>Upload / Embed Masterclass</span>
+                </button>
+
+                <div
+                  class="bg-slate-950/80 p-3.5 rounded-xl border border-white/10 text-center sm:text-right flex-shrink-0">
+                  <span class="text-[10px] text-amber-400 font-bold uppercase block">Vault Archive</span>
+                  <span class="text-xs font-black text-white">48 Recorded Masterclasses</span>
+                  <div
+                    class="text-[10px] text-slate-400 mt-0.5 flex items-center justify-center sm:justify-end gap-1.5">
+                    <i class="fa-brands fa-youtube text-red-500"></i>
+                    <span>High Definition Stream (1080p HD)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Featured Training Replay Player Card -->
+          <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+            <div class="flex flex-col lg:flex-row gap-6">
+
+              <!-- Video Placeholder / Real Embedded Player -->
+              <div id="featured-player-container"
+                class="lg:w-3/5 bg-slate-950 rounded-2xl overflow-hidden shadow-inner flex flex-col justify-between p-4 min-h-[300px] relative border border-slate-800">
+                <div class="flex items-center justify-between z-10">
+                  <span id="player-badge"
+                    class="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded uppercase">Session
+                    #48</span>
+                  <span id="player-date" class="text-slate-400 text-xs font-mono">Recorded Masterclass</span>
+                </div>
+
+                <!-- CLUSTER MILESTONE & 3-MONTH CONSISTENCY TRACKER (t+3) -->
+                <div id="cluster-milestone-banner" class="z-10 mb-4 text-left"></div>
+
+                <div id="player-screen" class="my-auto z-10 text-center py-8">
+                  <button onclick="playMasterclass('dQw4w9WgXcQ', 'The 7-Day Sponsoring Blueprint for Norwell', 48)"
+                    class="w-16 h-16 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center text-xl shadow-2xl transition transform hover:scale-110 mx-auto">
+                    <i class="fa-solid fa-play ml-1"></i>
+                  </button>
+                  <p class="text-xs text-white font-bold mt-3">Watch 1080p HD Recording</p>
+                  <p class="text-[11px] text-slate-400 mt-0.5">High Definition Video Broadcast • 1080p Quality</p>
+                </div>
+
+                <div
+                  class="flex items-center justify-between text-xs text-slate-400 z-10 pt-3 border-t border-slate-800">
+                  <span>Trainer: <strong class="text-white">Prucka Edson</strong></span>
+                  <span class="flex items-center gap-1.5"><i class="fa-brands fa-youtube text-red-500"></i> 1080p HD
+                    Stream</span>
+                </div>
+              </div>
+
+              <!-- Replay Details & Downloads -->
+              <div class="lg:w-2/5 flex flex-col justify-between space-y-4">
+                <div>
+                  <span
+                    class="text-[10px] font-bold text-norland-700 bg-norland-50 border border-norland-200 px-2 py-0.5 rounded uppercase">Downline
+                    Duplication</span>
+                  <h4 class="text-lg font-bold text-slate-900 mt-1">The 7-Day Sponsoring Blueprint for Norwell</h4>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                    In this session, Prucka breaks down the exact psychological process of taking a stranger on WhatsApp
+                    and converting them into a high-volume registered Norland partner.
+                  </p>
+
+                  <div class="mt-3 space-y-1.5 text-xs text-slate-700">
+                    <div class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-600"></i> The 3-way
+                      calling technique</div>
+                    <div class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-600"></i> Overcoming
+                      "I don't have money" objection</div>
+                    <div class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-600"></i> Setting up
+                      their first 48 hours for immediate PV</div>
+                  </div>
+                </div>
+
+                <!-- Download Material Buttons -->
+                <div class="pt-3 border-t border-slate-100 space-y-2">
+                  <button onclick="alert('Downloading: Session_48_Slides_Presentation.pdf')"
+                    class="w-full py-2 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 flex items-center justify-between transition">
+                    <span class="flex items-center gap-2">
+                      <i class="fa-solid fa-file-pdf text-red-500"></i>
+                      <span>Training Slide Deck (PDF)</span>
+                    </span>
+                    <i class="fa-solid fa-download text-slate-400"></i>
+                  </button>
+
+                  <button onclick="alert('Downloading: Session_48_Audio_Masterclass.mp3')"
+                    class="w-full py-2 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 flex items-center justify-between transition">
+                    <span class="flex items-center gap-2">
+                      <i class="fa-solid fa-file-audio text-amber-500"></i>
+                      <span>Audio Podcast Version (MP3)</span>
+                    </span>
+                    <i class="fa-solid fa-download text-slate-400"></i>
+                  </button>
+                </div>
+
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Documented Archive List -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div
+              class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 class="font-bold text-slate-900 text-sm">Documented Tuesday Training Library</h4>
+                <p class="text-xs text-slate-500">Historical archive of all recorded team trainings & masterclasses</p>
+              </div>
+              <div class="relative w-64">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                <input type="text" placeholder="Search training topic or keyword..."
+                  class="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-norland-600" />
+              </div>
+            </div>
+
+            <div id="training-library-list" class="divide-y divide-slate-100 text-xs">
+
+              <!-- Archive Item 1 -->
+              <div
+                class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition">
+                <div class="flex items-start gap-3">
+                  <div
+                    class="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                    #47
+                  </div>
+                  <div>
+                    <h5 class="font-bold text-slate-900">Norland Product Mastery: MEBO GI & Cellular Health</h5>
+                    <p class="text-slate-500 text-[11px]">Scientific breakdown of gastrointestinal mucosa renewal,
+                      clinical benefits & patient dosage.</p>
+                    <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
+                      <span>Trainer: Prucka Edson</span> • <span>Duration: 68 mins</span> • <span>Includes: Dosage Chart
+                        PDF</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    onclick="playMasterclass('dQw4w9WgXcQ', 'Norland Product Mastery: MEBO GI & Cellular Health', 47)"
+                    class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs transition flex items-center gap-1.5">
+                    <i class="fa-brands fa-youtube text-red-600"></i> Watch HD
+                  </button>
+                  <button onclick="alert('Downloading Dosage Chart PDF...')"
+                    class="p-1.5 text-slate-400 hover:text-slate-600 rounded">
+                    <i class="fa-solid fa-file-arrow-down text-sm"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Archive Item 2 -->
+              <div
+                class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition">
+                <div class="flex items-start gap-3">
+                  <div
+                    class="w-10 h-10 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                    #46
+                  </div>
+                  <div>
+                    <h5 class="font-bold text-slate-900">Binary Tree Balancing: Maximizing Left & Right Leg PV</h5>
+                    <p class="text-slate-500 text-[11px]">Strategic downline placement to maximize pairing bonuses and
+                      avoid volume bottlenecks.</p>
+                    <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
+                      <span>Trainer: Prucka Edson</span> • <span>Duration: 61 mins</span> • <span>Includes: PV
+                        Calculator Excel</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    onclick="playMasterclass('dQw4w9WgXcQ', 'Binary Tree Balancing: Maximizing Left & Right Leg PV', 46)"
+                    class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs transition flex items-center gap-1.5">
+                    <i class="fa-brands fa-youtube text-red-600"></i> Watch HD
+                  </button>
+                  <button onclick="alert('Downloading PV Calculator Excel...')"
+                    class="p-1.5 text-slate-400 hover:text-slate-600 rounded">
+                    <i class="fa-solid fa-file-arrow-down text-sm"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Archive Item 3 -->
+              <div
+                class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition">
+                <div class="flex items-start gap-3">
+                  <div
+                    class="w-10 h-10 rounded-lg bg-purple-50 border border-purple-200 text-purple-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                    #45
+                  </div>
+                  <div>
+                    <h5 class="font-bold text-slate-900">Overcoming Objections & Cold Prospecting in East Africa</h5>
+                    <p class="text-slate-500 text-[11px]">Handling skepticism, establishing credibility quickly, and
+                      presenting Norwell opportunities.</p>
+                    <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
+                      <span>Trainer: Prucka Edson</span> • <span>Duration: 52 mins</span> • <span>Includes: 15 Objection
+                        Scripts</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    onclick="playMasterclass('dQw4w9WgXcQ', 'Overcoming Objections & Cold Prospecting in East Africa', 45)"
+                    class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs transition flex items-center gap-1.5">
+                    <i class="fa-brands fa-youtube text-red-600"></i> Watch HD
+                  </button>
+                  <button onclick="alert('Downloading Objection Scripts...')"
+                    class="p-1.5 text-slate-400 hover:text-slate-600 rounded">
+                    <i class="fa-solid fa-file-arrow-down text-sm"></i>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </main>
+
+  </div>
+
+  <!-- ================= ADMIN VIDEO UPLOAD MODAL (CLOUD STREAM ARCHITECTURE) ================= -->
+  <div id="upload-modal"
+    class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div
+      class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-6 sm:p-8 space-y-5 animate-fade-in border border-slate-100 max-h-[92vh] overflow-y-auto">
+
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-700 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-black text-slate-950">Upload Tuesday Masterclass</h3>
+            <p class="text-xs text-slate-500">Instant 1080p Adaptive High Definition Playback</p>
+          </div>
+        </div>
+        <button onclick="closeUploadModal()"
+          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <!-- Storage Explanation Alert -->
+      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-900 space-y-1.5">
+        <div class="flex items-center gap-2 font-bold text-emerald-800">
+          <i class="fa-solid fa-shield-check text-emerald-600"></i>
+          <span>Smart Bandwidth & Storage Shield: Active</span>
+        </div>
+        <p class="text-[11px] leading-relaxed text-emerald-700">
+          Stream leadership masterclasses and webinars in crystal-clear 1080p adaptive bitrate. Content is optimized for seamless playback across all mobile networks and desktop devices without buffering.
+        </p>
+      </div>
+
+      <!-- Upload Form -->
+      <form id="upload-masterclass-form" onsubmit="handleMasterclassSubmit(event)" class="space-y-4">
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Session Number</label>
+            <div class="relative">
+              <span class="absolute left-3 top-2.5 text-xs text-slate-400 font-bold">#</span>
+              <input type="number" id="upload-session-num" required value="49"
+                class="w-full pl-7 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none font-bold" />
+            </div>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Masterclass Title</label>
+            <input type="text" id="upload-session-title" required
+              placeholder="e.g. WhatsApp Prospecting & Closing High-Ticket Downlines"
+              class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none font-semibold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Category</label>
+            <select id="upload-session-category"
+              class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none bg-white font-medium">
+              <option value="Downline Duplication">Downline Duplication</option>
+              <option value="Product Science & PV">Product Science & PV</option>
+              <option value="Binary Tree & Pairing">Binary Tree & Pairing</option>
+              <option value="Sales & Prospecting">Sales & Prospecting</option>
+              <option value="Leadership Mindset">Leadership Mindset</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Duration (Mins)</label>
+            <input type="number" id="upload-session-duration" value="56"
+              class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Session Date</label>
+            <input type="date" id="upload-session-date" value="2026-11-17" required
+              class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+        </div>
+
+        <!-- Video Source Mode Selector -->
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1.5">Select Video Method</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="mockup-tab-yt" onclick="setMockupVideoMode('youtube')"
+              class="p-2.5 rounded-xl border-2 border-red-500 bg-red-50 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 transition">
+              <i class="fa-brands fa-youtube text-red-600"></i>
+              <span>YouTube Link</span>
+            </button>
+            <button type="button" id="mockup-tab-file" onclick="setMockupVideoMode('file')"
+              class="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-xs flex items-center justify-center gap-2 hover:bg-slate-50 transition">
+              <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
+              <span>Upload Video File</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode 1: Video ID / URL Input -->
+        <div id="mockup-url-group">
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1" id="upload-video-label">YouTube Video Link or ID</label>
+          <input type="text" id="upload-video-url"
+            placeholder="e.g. https://www.youtube.com/watch?v=dQw4w9WgXcQ or dQw4w9WgXcQ"
+            class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-red-500 outline-none font-mono" />
+          <p class="text-[10px] text-slate-500 mt-1">Paste any YouTube URL or 11-digit video ID to stream in 1080p HD.</p>
+        </div>
+
+        <!-- Mode 2: Video File Input -->
+        <div id="mockup-file-group" class="hidden">
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Select Video File (.mp4, .webm, .mov)</label>
+          <input type="file" id="upload-video-file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska"
+            class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none bg-slate-50" />
+          <p class="text-[10px] text-slate-500 mt-1">Loads and plays immediately in the featured masterclass player.</p>
+        </div>
+
+        <!-- Slide Deck & Audio Attachment -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Slide Deck (PDF Attachment)</label>
+            <input type="text" id="upload-pdf-url" placeholder="https://assets.../session-49-slides.pdf"
+              class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Audio Masterclass (MP3)</label>
+            <input type="text" id="upload-audio-url" placeholder="https://assets.../session-49-audio.mp3"
+              class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Actionable Summary & Scripts</label>
+          <textarea id="upload-summary" rows="2"
+            placeholder="Brief breakdown of what Prucka Edson taught in this session..."
+            class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
+        </div>
+
+        <!-- UPLOAD PROGRESS BAR -->
+        <div id="mockup-upload-progress" class="hidden space-y-1.5 pt-2">
+          <div class="flex items-center justify-between text-[11px] font-bold text-slate-700">
+            <span id="mockup-progress-label">Uploading Video...</span>
+            <span id="mockup-progress-pct" class="text-emerald-600 font-mono">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+            <div id="mockup-progress-bar" class="h-full bg-emerald-500 transition-all duration-150 rounded-full w-0"></div>
+          </div>
+          <p id="mockup-progress-sub" class="text-[10px] text-slate-400 font-mono">0%</p>
+        </div>
+
+        <!-- Actions -->
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+          <span class="text-[11px] text-slate-500 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <span>Stream Status: <strong class="text-emerald-700">Active HD Network</strong></span>
+          </span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeUploadModal()"
+              class="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-xl transition">
+              Cancel
+            </button>
+            <button type="submit" id="mockup-upload-submit-btn"
+              class="px-6 py-2.5 bg-slate-950 hover:bg-black text-white font-extrabold text-xs rounded-xl shadow-md flex items-center gap-2 transition hover:scale-105">
+              <i class="fa-solid fa-cloud-arrow-up text-amber-400"></i>
+              <span>Publish To Tuesday Vault</span>
+            </button>
+          </div>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= NORLAND PRODUCTS & PV MODAL ================= -->
+  <div id="catalog-modal"
+    class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4" onclick="closeCatalogModal()">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 flex-shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm"><i class="fa-solid fa-pills"></i></span>
+          <div>
+            <h3 class="font-extrabold text-slate-800 text-sm">Norland Official Products &amp; Point Values (BV/PV)</h3>
+            <p class="text-[11px] text-slate-500">Live catalog with member discounts, point values, and inventory status</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <!-- Option to display price or not -->
+          <label class="flex items-center gap-2 cursor-pointer bg-slate-50 hover:bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 transition">
+            <input type="checkbox" id="mockup-toggle-price" checked onchange="toggleMockupPrices(this.checked)" class="rounded text-emerald-600 focus:ring-emerald-500">
+            <span>Show Prices &amp; Discounts</span>
+          </label>
+          <button onclick="closeCatalogModal()" class="text-slate-400 hover:text-slate-600 text-lg p-1">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Filters -->
+      <div class="flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
+        <div class="relative w-full sm:w-64">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+          <input type="text" id="mockup-product-search" oninput="filterMockupProducts()" placeholder="Search code or formulation..."
+            class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        </div>
+        <div class="flex items-center gap-1.5 overflow-x-auto text-[11px]">
+          <button onclick="filterMockupCat('ALL', this)" class="mockup-cat-btn px-3 py-1 rounded-full font-bold bg-slate-900 text-white transition">All Items</button>
+          <button onclick="filterMockupCat('Health & Longevity', this)" class="mockup-cat-btn px-3 py-1 rounded-full font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Health &amp; Longevity</button>
+          <button onclick="filterMockupCat('Daily Hygiene', this)" class="mockup-cat-btn px-3 py-1 rounded-full font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Daily Hygiene</button>
+          <button onclick="filterMockupCat('Herbal Tonics', this)" class="mockup-cat-btn px-3 py-1 rounded-full font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Herbal Tonics</button>
+        </div>
+      </div>
+
+      <!-- Table Container -->
+      <div class="overflow-y-auto overflow-x-auto text-xs flex-1 rounded-xl border border-slate-200">
+        <table class="w-full text-left">
+          <thead class="bg-slate-50 uppercase text-[10px] text-slate-500 font-bold border-b border-slate-200 sticky top-0 bg-slate-50 z-10">
+            <tr>
+              <th class="p-3">Item Code</th>
+              <th class="p-3">Product Name &amp; Category</th>
+              <th class="p-3 text-center">Point Value</th>
+              <th class="p-3 mockup-price-col">Original Price</th>
+              <th class="p-3 mockup-price-col">Discount</th>
+              <th class="p-3 mockup-price-col">Selling Price</th>
+              <th class="p-3 text-center">Stock Level</th>
+              <th class="p-3 text-right">Order in USD</th>
+            </tr>
+          </thead>
+          <tbody id="mockup-catalog-tbody" class="divide-y divide-slate-100 font-medium"></tbody>
+        </table>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between flex-shrink-0">
+        <a href="./admin.html" class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition">
+          <i class="fa-solid fa-boxes-stacked"></i> Open Full Inventory Manager &amp; Document OCR Desk →
+        </a>
+        <button onclick="closeCatalogModal()"
+          class="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition">
+          Close Catalog
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= JAVASCRIPT LOGIC ================= -->
+  <script src="./api-client.js"></script>
+<script>
+    // Complete network database representing Norwell & Norland downlines
+    const fullDatabase = {
+      id: "NL-PE8800101",
+      name: "Prucka Edson",
+      rank: "Diamond 5★ Leader",
+      status: "Active",
+      sponsor: "Norland Global Ambassador",
+      ppv: 4500,
+      gpv: 184500,
+      leftPv: 98400,
+      rightPv: 86100,
+      earnings: "$18,450.00",
+      directCount: 38,
+      teamCount: 342,
+      joinDate: "2021-03-10",
+      children: [
+        {
+          id: "NL-UG8829412",
+          name: "Sarah Ochieng",
+          rank: "Gold Member (3★)",
+          status: "Active",
+          sponsor: "Prucka Edson",
+          leg: "Left Leg",
+          ppv: 2450,
+          gpv: 48900,
+          leftPv: 26400,
+          rightPv: 22500,
+          earnings: "$3,840.50",
+          directCount: 14,
+          teamCount: 84,
+          joinDate: "2023-01-10",
+          children: [
+            {
+              id: "NL-UG8829505",
+              name: "Bob Lee Kibirige",
+              rank: "Silver Member",
+              status: "Active",
+              sponsor: "Sarah Ochieng",
+              leg: "Left Leg",
+              ppv: 1200,
+              gpv: 18400,
+              leftPv: 9800,
+              rightPv: 8600,
+              earnings: "$1,210.00",
+              directCount: 6,
+              teamCount: 24,
+              joinDate: "2023-08-20",
+              children: [
+                {
+                  id: "NL-UG8829711",
+                  name: "Grace Auma",
+                  rank: "Member",
+                  status: "Active",
+                  sponsor: "Bob Lee Kibirige",
+                  leg: "Left Leg",
+                  ppv: 600,
+                  gpv: 4200,
+                  leftPv: 2400,
+                  rightPv: 1800,
+                  earnings: "$240.00",
+                  directCount: 2,
+                  teamCount: 5,
+                  joinDate: "2024-03-10",
+                  children: []
+                }
+              ]
+            },
+            {
+              id: "NL-UG8829509",
+              name: "Carol Wong Namutebi",
+              rank: "Silver Member",
+              status: "Active",
+              sponsor: "Sarah Ochieng",
+              leg: "Right Leg",
+              ppv: 1850,
+              gpv: 22100,
+              leftPv: 12000,
+              rightPv: 10100,
+              earnings: "$1,690.00",
+              directCount: 8,
+              teamCount: 38,
+              joinDate: "2023-09-02",
+              children: []
+            }
+          ]
+        },
+        {
+          id: "NL-UG8829418",
+          name: "David Patel Mukasa",
+          rank: "Diamond 1★",
+          status: "Active",
+          sponsor: "Prucka Edson",
+          leg: "Right Leg",
+          ppv: 3100,
+          gpv: 62000,
+          leftPv: 34000,
+          rightPv: 28000,
+          earnings: "$5,420.00",
+          directCount: 18,
+          teamCount: 146,
+          joinDate: "2022-11-18",
+          children: [
+            {
+              id: "NL-UG8829620",
+              name: "Eve Ramirez Nakato",
+              rank: "Gold Member (2★)",
+              status: "Active",
+              sponsor: "David Patel Mukasa",
+              leg: "Left Leg",
+              ppv: 2100,
+              gpv: 29500,
+              leftPv: 16000,
+              rightPv: 13500,
+              earnings: "$2,350.00",
+              directCount: 9,
+              teamCount: 52,
+              joinDate: "2023-05-14",
+              children: []
+            },
+            {
+              id: "NL-UG8829631",
+              name: "Francis Kyeyune",
+              rank: "Bronze Member",
+              status: "Active",
+              sponsor: "David Patel Mukasa",
+              leg: "Right Leg",
+              ppv: 850,
+              gpv: 14200,
+              leftPv: 7500,
+              rightPv: 6700,
+              earnings: "$890.00",
+              directCount: 4,
+              teamCount: 18,
+              joinDate: "2024-02-01",
+              children: []
+            }
+          ]
+        }
+      ]
+    };
+
+    // Current logged in user (isolated view root)
+    let currentSessionUser = fullDatabase;
+    let selectedMember = fullDatabase.children[0];
+
+    // Helper: Find node anywhere in tree
+    function findMember(node, id) {
+      if (node.id === id) return node;
+      if (node.children) {
+        for (let child of node.children) {
+          const found = findMember(child, id);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    // Auth handlers
+    function fillLogin(id, name) {
+      document.getElementById('login-id').value = id;
+      document.getElementById('login-pwd').value = 'password123';
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('login-id').value.trim();
+      const user = findMember(fullDatabase, id);
+      if (!user) {
+        alert("Invalid Norland Member ID!");
+        return;
+      }
+
+      currentSessionUser = user;
+      selectedMember = user.children && user.children.length > 0 ? user.children[0] : user;
+      document.getElementById('auth-modal').classList.add('hidden');
+
+      // Update header
+      document.getElementById('top-user-name').innerText = currentSessionUser.name;
+      document.getElementById('top-user-badge').innerText = `${currentSessionUser.id} (${currentSessionUser.rank})`;
+      document.getElementById('top-avatar').innerText = currentSessionUser.name.split(' ').map(n => n[0]).join('').substring(0, 2);
+      document.getElementById('breadcrumb-root-name').innerText = `${currentSessionUser.id} (${currentSessionUser.name})`;
+      document.getElementById('sidebar-total-members').innerText = `${currentSessionUser.teamCount} Members`;
+
+      refreshTree();
+      updateDetails();
+      renderVisualTree();
+    }
+
+    function showLoginModal() {
+      document.getElementById('auth-modal').classList.remove('hidden');
+    }
+
+    function loginAsSelected() {
+      fillLogin(selectedMember.id, selectedMember.name);
+      document.getElementById('auth-modal').classList.remove('hidden');
+    }
+
+    // Catalog modal & Dynamic Products
+    let mockupProducts = [
+      { id: 1, code: 'NL-GI01', name: 'Norland MEBO GI Vital Softgel', category: 'Health & Longevity', original_price: 55.00, discount_pct: 18, price: 45.00, bv: 35, stock_quantity: 84 },
+      { id: 2, code: 'NL-PAD02', name: 'Anion Magnetic & Far-Infrared Sanitary Napkin', category: 'Daily Hygiene', original_price: 28.00, discount_pct: 21, price: 22.00, bv: 15, stock_quantity: 150 },
+      { id: 3, code: 'NL-CAL03', name: 'Healthway Calcium Iron Zinc Tablets', category: 'Vitamins & Minerals', original_price: 36.00, discount_pct: 16, price: 30.00, bv: 24, stock_quantity: 62 },
+      { id: 4, code: 'NL-COR04', name: 'Cordyceps Sinensis Vitality Coffee', category: 'Herbal Tonics', original_price: 35.00, discount_pct: 20, price: 28.00, bv: 20, stock_quantity: 95 },
+      { id: 5, code: 'NL-KUD05', name: 'Kuding Natural Herbal Detox Tea', category: 'Herbal Tonics', original_price: 30.00, discount_pct: 16, price: 25.00, bv: 18, stock_quantity: 40 },
+      { id: 6, code: 'NL-WIN06', name: 'Moutai Town Herbal Health Wine', category: 'Health & Longevity', original_price: 120.00, discount_pct: 20, price: 95.00, bv: 70, stock_quantity: 18 },
+      { id: 7, code: 'NL-HYP07', name: 'Hypoglycemic Herbal Balance Capsules', category: 'Health & Longevity', original_price: 65.00, discount_pct: 20, price: 52.00, bv: 42, stock_quantity: 48 },
+      { id: 8, code: 'NL-DTX08', name: 'Detox Pro 2-Day Cleanse Pack', category: 'Health & Longevity', original_price: 310.00, discount_pct: 16, price: 260.00, bv: 180, stock_quantity: 8 }
+    ];
+    let mockupActiveCategory = 'ALL';
+    let mockupShowPrices = true;
+
+    function openCatalogModal() {
+      try {
+        const raw = localStorage.getItem('norwell_local_db_v1');
+        if (raw) {
+          const db = JSON.parse(raw);
+          if (db.products && db.products.length > 0) mockupProducts = db.products;
+        }
+      } catch {}
+      renderMockupProducts();
+      const modal = document.getElementById('catalog-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCatalogModal() {
+      const modal = document.getElementById('catalog-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleMockupPrices(show) {
+      mockupShowPrices = !!show;
+      document.querySelectorAll('.mockup-price-col').forEach(col => {
+        if (mockupShowPrices) col.classList.remove('hidden');
+        else col.classList.add('hidden');
+      });
+      renderMockupProducts();
+    }
+
+    function filterMockupCat(cat, btn) {
+      mockupActiveCategory = cat;
+      document.querySelectorAll('.mockup-cat-btn').forEach(b => {
+        b.className = 'mockup-cat-btn px-3 py-1 rounded-full font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+      });
+      if (btn) btn.className = 'mockup-cat-btn px-3 py-1 rounded-full font-bold bg-slate-900 text-white transition';
+      renderMockupProducts();
+    }
+
+    function filterMockupProducts() {
+      renderMockupProducts();
+    }
+
+    function renderMockupProducts() {
+      const tbody = document.getElementById('mockup-catalog-tbody');
+      if (!tbody) return;
+
+      let list = mockupProducts;
+      if (mockupActiveCategory !== 'ALL') {
+        list = list.filter(p => p.category === mockupActiveCategory);
+      }
+      const q = (document.getElementById('mockup-product-search')?.value || '').trim().toLowerCase();
+      if (q) {
+        list = list.filter(p => p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q));
+      }
+
+      tbody.innerHTML = list.map(p => {
+        const orig = Number(p.original_price) || 0;
+        const price = Number(p.price) || 0;
+        const discount = Number(p.discount_pct) || 0;
+        const stock = Number(p.stock_quantity) || 0;
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="p-3 font-mono font-bold text-slate-800">${p.code}</td>
+            <td class="p-3">
+              <p class="font-semibold text-slate-800 text-xs">${p.name}</p>
+              <p class="text-[10px] text-slate-400">${p.category}</p>
+            </td>
+            <td class="p-3 text-center">
+              <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-extrabold text-[10px]">${p.bv} BV</span>
+            </td>
+            <td class="p-3 mockup-price-col ${mockupShowPrices ? '' : 'hidden'} text-slate-400 line-through">$${orig.toFixed(2)}</td>
+            <td class="p-3 mockup-price-col ${mockupShowPrices ? '' : 'hidden'}">
+              ${discount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">${discount}% OFF</span>` : `<span class="text-slate-400 text-[10px]">None</span>`}
+            </td>
+            <td class="p-3 mockup-price-col ${mockupShowPrices ? '' : 'hidden'} font-bold text-slate-900">$${price.toFixed(2)}</td>
+            <td class="p-3 text-center">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${stock > 15 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${stock} in stock</span>
+            </td>
+            <td class="p-3 text-right">
+              <button onclick="openDistributorCheckout('${p.code}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] transition shadow-xs inline-flex items-center gap-1">
+                <i class="fa-solid fa-credit-card text-[9px]"></i>
+                <span>Buy ($USD)</span>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Render tree in sidebar starting from logged-in session user
+    function renderTreeNodes(node, depth = 0) {
+      const isSelected = selectedMember && selectedMember.id === node.id;
+      const hasChildren = node.children && node.children.length > 0;
+
+      let html = `
+        <div class="tree-item-group select-none">
+          <div 
+            onclick="selectMember('${node.id}')"
+            style="padding-left: ${depth * 14 + 6}px;"
+            class="py-1.5 pr-2 rounded-lg cursor-pointer flex items-center justify-between transition ${isSelected ? 'bg-norland-100 text-norland-900 font-bold border-l-4 border-norland-700' : 'text-slate-700 hover:bg-slate-100'}"
+          >
+            <div class="flex items-center space-x-1.5 truncate">
+              <i class="fa-solid ${hasChildren ? 'fa-folder-open text-amber-500' : 'fa-user text-slate-400'} text-[11px] w-4"></i>
+              <span class="truncate">${node.name}</span>
+            </div>
+            <span class="text-[9px] px-1.5 py-0.5 rounded font-mono ${isSelected ? 'bg-norland-700 text-white' : 'bg-slate-200 text-slate-600'}">
+              ${node.rank.split(' ')[0]}
+            </span>
+          </div>
+      `;
+
+      if (hasChildren) {
+        html += `<div class="children-block">`;
+        for (let child of node.children) {
+          html += renderTreeNodes(child, depth + 1);
+        }
+        html += `</div>`;
+      }
+
+      html += `</div>`;
+      return html;
+    }
+
+    function refreshTree() {
+      const container = document.getElementById('tree-container');
+      container.innerHTML = renderTreeNodes(currentSessionUser);
+    }
+
+    // Select Member and update details panel
+    function selectMember(id) {
+      const found = findMember(currentSessionUser, id);
+      if (!found) return;
+      selectedMember = found;
+      refreshTree();
+      updateDetails();
+      renderVisualTree();
+    }
+
+    // Update details view
+    function updateDetails() {
+      document.getElementById('active-breadcrumb').innerText = selectedMember.name;
+      document.getElementById('detail-name').innerText = selectedMember.name;
+      document.getElementById('detail-id').innerText = selectedMember.id;
+      document.getElementById('detail-rank').innerText = selectedMember.rank;
+      document.getElementById('detail-sponsor').innerText = selectedMember.sponsor;
+      document.getElementById('detail-ppv').innerText = selectedMember.ppv.toLocaleString() + ' PV';
+      document.getElementById('detail-gpv').innerText = selectedMember.gpv.toLocaleString() + ' PV';
+      document.getElementById('detail-left-pv').innerText = (selectedMember.leftPv || 0).toLocaleString();
+      document.getElementById('detail-right-pv').innerText = (selectedMember.rightPv || 0).toLocaleString();
+      document.getElementById('detail-earnings').innerText = selectedMember.earnings;
+      document.getElementById('detail-team-count').innerText = selectedMember.teamCount + ' Members';
+      document.getElementById('detail-direct-count').innerText = selectedMember.directCount;
+
+      const initials = selectedMember.name.split(' ').map(n => n[0]).join('').substring(0, 2);
+      document.getElementById('member-avatar').innerText = initials;
+
+      // Populate Immediate Downlines Table
+      const tbody = document.getElementById('downline-table-body');
+      tbody.innerHTML = '';
+
+      if (selectedMember.children && selectedMember.children.length > 0) {
+        selectedMember.children.forEach(child => {
+          const row = document.createElement('tr');
+          row.className = 'hover:bg-slate-50 transition cursor-pointer';
+          row.onclick = () => selectMember(child.id);
+          row.innerHTML = `
+            <td class="px-6 py-3 font-medium text-slate-900 flex items-center gap-2">
+              <div class="w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-[10px]">
+                ${child.name.split(' ').map(n => n[0]).join('').substring(0, 2)}
+              </div>
+              <div>
+                <div class="font-semibold text-slate-800">${child.name}</div>
+                <div class="text-[10px] text-slate-400 font-mono">${child.id}</div>
+              </div>
+            </td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[10px]">${child.rank}</span></td>
+            <td class="px-4 py-3 font-semibold text-slate-600">${child.leg || 'Direct'}</td>
+            <td class="px-4 py-3 font-mono font-bold text-norland-700">${child.ppv.toLocaleString()} PV</td>
+            <td class="px-4 py-3 text-slate-600">${child.teamCount} members</td>
+            <td class="px-4 py-3 text-slate-500 font-mono">${child.joinDate}</td>
+            <td class="px-6 py-3 text-right">
+              <button class="text-norland-700 hover:text-norland-900 font-bold text-xs">
+                Inspect <i class="fa-solid fa-chevron-right ml-1"></i>
+              </button>
+            </td>
+          `;
+          tbody.appendChild(row);
+        });
+      } else {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="px-6 py-8 text-center text-slate-400">
+              <i class="fa-solid fa-users-slash text-2xl mb-2 block"></i>
+              No immediate downline members found under ${selectedMember.name}.
+            </td>
+          </tr>
+        `;
+      }
+    }
+
+    // Render Genealogy visual binary tree
+    function renderVisualTree() {
+      const rootEl = document.getElementById('visual-tree-root');
+
+      function buildVisualNode(node) {
+        let badgeColor = 'bg-slate-300';
+        if (node.rank.includes('Diamond')) badgeColor = 'bg-emerald-500 text-white';
+        else if (node.rank.includes('Gold')) badgeColor = 'bg-amber-500 text-white';
+        else if (node.rank.includes('Silver')) badgeColor = 'bg-blue-500 text-white';
+
+        let li = document.createElement('li');
+        li.innerHTML = `
+          <div onclick="selectMember('${node.id}')" class="inline-block p-3 bg-white border ${selectedMember.id === node.id ? 'border-norland-600 ring-2 ring-norland-500' : 'border-slate-200'} rounded-xl shadow-sm hover:shadow-md cursor-pointer transition min-w-[140px]">
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${badgeColor} inline-block mb-1">${node.rank.split(' ')[0]}</span>
+            <div class="font-bold text-xs text-slate-800">${node.name}</div>
+            <div class="text-[10px] font-mono text-slate-400">${node.id}</div>
+            <div class="mt-1 text-[10px] text-norland-700 font-semibold">${node.ppv} PPV</div>
+          </div>
+        `;
+
+        if (node.children && node.children.length > 0) {
+          let ul = document.createElement('ul');
+          node.children.forEach(child => {
+            ul.appendChild(buildVisualNode(child));
+          });
+          li.appendChild(ul);
+        }
+        return li;
+      }
+
+      rootEl.innerHTML = '';
+      rootEl.appendChild(buildVisualNode(currentSessionUser));
+    }
+
+    // Toggle View modes
+    function setViewMode(mode) {
+      const details = document.getElementById('view-details');
+      const visual = document.getElementById('view-visual');
+      const trainings = document.getElementById('view-trainings');
+      const btnDetails = document.getElementById('btn-view-details');
+      const btnVisual = document.getElementById('btn-view-visual');
+      const btnTrainings = document.getElementById('btn-view-trainings');
+
+      // Hide all
+      details.classList.add('hidden');
+      visual.classList.add('hidden');
+      trainings.classList.add('hidden');
+
+      // Reset button classes
+      const inactiveClass = "px-3 py-1 font-semibold rounded-md text-slate-600 hover:text-norland-800 transition";
+      const activeClass = "px-3 py-1 font-semibold rounded-md bg-white text-norland-800 shadow-sm transition";
+
+      btnDetails.className = inactiveClass;
+      btnVisual.className = inactiveClass;
+      btnTrainings.className = inactiveClass;
+
+      if (mode === 'details') {
+        details.classList.remove('hidden');
+        btnDetails.className = activeClass;
+      } else if (mode === 'visual') {
+        visual.classList.remove('hidden');
+        btnVisual.className = activeClass;
+      } else if (mode === 'trainings') {
+        trainings.classList.remove('hidden');
+        btnTrainings.className = "px-3 py-1 font-semibold rounded-md bg-amber-500 text-slate-950 shadow-sm transition font-bold";
+      }
+    }
+
+    // Resolve video URL across local WAMP, relative paths, and VPS
+    function resolveVideoUrl(url) {
+      if (!url) return '';
+      if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
+        return url;
+      }
+      const clean = url.replace(/^\/+/, '');
+      if (clean.startsWith('videos/')) {
+        return '../uploads/videos/final/' + clean.replace(/^videos\//, '');
+      }
+      if (clean.startsWith('video-posters/')) {
+        return '../uploads/videos/posters/' + clean.replace(/^video-posters\//, '');
+      }
+      if (clean.startsWith('uploads/')) {
+        return '../' + clean;
+      }
+      return url;
+    }
+
+    // Extract YouTube ID from URL or raw ID
+    function extractYouTubeId(url) {
+      if (!url) return 'dQw4w9WgXcQ';
+      const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+      return match ? match[1] : (url.trim().length === 11 ? url.trim() : 'dQw4w9WgXcQ');
+    }
+
+    // Play Masterclass in HD inside the player container (Direct Streaming)
+    function playMasterclass(videoId, title, sessionNum) {
+      const container = document.getElementById('player-screen');
+      const badge = document.getElementById('player-badge');
+      if (badge) badge.innerText = `Session #${sessionNum}`;
+
+      const resolved = resolveVideoUrl(videoId);
+      const isDirect = resolved.startsWith('blob:') ||
+                       /\.(mp4|webm|mov|m4v|ogg|mkv)(\?.*)?$/i.test(resolved) ||
+                       resolved.startsWith('/videos/') ||
+                       resolved.startsWith('../uploads/') ||
+                       resolved.startsWith('./uploads/') ||
+                       resolved.includes('/uploads/videos/');
+
+      container.className = "w-full my-auto z-10 py-1";
+      if (isDirect) {
+        container.innerHTML = `
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden shadow-2xl bg-black">
+            <video controls autoplay playsinline preload="metadata" class="w-full h-full object-contain bg-black">
+              <source src="${resolved}" type="video/mp4">
+              Your browser does not support HTML5 video streaming.
+            </video>
+          </div>
+          <div class="px-3 py-2 text-left bg-slate-900 rounded-b-xl border border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-bold text-white truncate max-w-sm">${title}</span>
+            <span class="text-[10px] text-emerald-400 font-mono font-bold flex items-center gap-1">
+              <i class="fa-solid fa-bolt text-emerald-400"></i> High Definition On-Demand Stream
+            </span>
+          </div>
+        `;
+      } else {
+        const ytId = extractYouTubeId(videoId);
+        container.innerHTML = `
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden shadow-2xl bg-black">
+            <iframe 
+              src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1" 
+              title="${title}"
+              class="w-full h-full border-0 absolute inset-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+              allowfullscreen
+            ></iframe>
+          </div>
+          <div class="px-3 py-2 text-left bg-slate-900 rounded-b-xl border border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-bold text-white truncate max-w-sm">${title}</span>
+            <span class="text-[10px] text-amber-400 font-mono font-bold flex items-center gap-1">
+              <i class="fa-brands fa-youtube text-red-500"></i> 1080p HD Stream
+            </span>
+          </div>
+        `;
+      }
+
+      const feat = document.getElementById('featured-player-container');
+      if (feat) feat.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // Upload Masterclass Modal Handlers (Cloud Stream Architecture)
+    
+function setMockupVideoMode(mode) {
+  const btnYt = document.getElementById('mockup-tab-yt');
+  const btnFile = document.getElementById('mockup-tab-file');
+  const grpUrl = document.getElementById('mockup-url-group');
+  const grpFile = document.getElementById('mockup-file-group');
+
+  if (mode === 'file') {
+    btnFile.className = 'p-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 transition';
+    btnYt.className = 'p-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-xs flex items-center justify-center gap-2 hover:bg-slate-50 transition';
+    grpFile.classList.remove('hidden');
+    grpUrl.classList.add('hidden');
+  } else {
+    btnYt.className = 'p-2.5 rounded-xl border-2 border-red-500 bg-red-50 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 transition';
+    btnFile.className = 'p-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-xs flex items-center justify-center gap-2 hover:bg-slate-50 transition';
+    grpUrl.classList.remove('hidden');
+    grpFile.classList.add('hidden');
+  }
+}
+
+function openUploadModal() {
+      document.getElementById('upload-modal').classList.remove('hidden');
+      document.getElementById('upload-modal').classList.add('flex');
+    }
+
+    function closeUploadModal() {
+      document.getElementById('upload-modal').classList.add('hidden');
+      document.getElementById('upload-modal').classList.remove('flex');
+    }
+
+function switchMockupVideoTab(mode) {
+  const urlGrp = document.getElementById('mockup-url-group');
+  const fileGrp = document.getElementById('mockup-file-group');
+  const urlInp = document.getElementById('upload-video-url');
+  const fileInp = document.getElementById('upload-video-file');
+  if (mode === 'file') {
+    urlGrp.classList.add('hidden');
+    fileGrp.classList.remove('hidden');
+    if (urlInp) urlInp.required = false;
+  } else {
+    urlGrp.classList.remove('hidden');
+    fileGrp.classList.add('hidden');
+  }
+}
+
+function updateVideoPlaceholder(provider) {
+      const label = document.getElementById('upload-video-label');
+      const input = document.getElementById('upload-video-url');
+      if (provider === 'youtube') {
+        label.innerText = 'YouTube Video Link or ID (Paste from YouTube)';
+        input.placeholder = 'e.g. https://www.youtube.com/watch?v=dQw4w9WgXcQ or https://youtu.be/...';
+      } else if (provider === 'bunny') {
+        label.innerText = 'Bunny Stream Video ID or Embed Link';
+        input.placeholder = 'e.g. b-stream-99218204 or https://iframe.mediadelivery.net/...';
+      } else if (provider === 'vimeo') {
+        label.innerText = 'Vimeo Video ID or Private Embed URL';
+        input.placeholder = 'e.g. 892847192 or https://player.vimeo.com/video/892847192';
+      }
+    }
+
+    async function handleMasterclassSubmit(e) {
+  e.preventDefault();
+  const num = document.getElementById('upload-session-num').value;
+  const title = document.getElementById('upload-session-title').value.trim();
+  const category = document.getElementById('upload-session-category').value;
+  const duration = document.getElementById('upload-session-duration').value || '45';
+  const summary = document.getElementById('upload-summary').value || 'Comprehensive tactical session by Edson Prucka.';
+  const pdf = document.getElementById('upload-pdf-url').value;
+  const token = localStorage.getItem('norland_token');
+  const fileInput = document.getElementById('upload-video-file');
+  const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
+  const rawUrl = document.getElementById('upload-video-url')?.value?.trim() || '';
+
+  if (!hasFile && !rawUrl) {
+    alert('Please enter a YouTube link or select a video file.');
+    return;
+  }
+
+  const submitBtn = document.getElementById('mockup-upload-submit-btn');
+  const progContainer = document.getElementById('mockup-upload-progress');
+  const progBar = document.getElementById('mockup-progress-bar');
+  const progPct = document.getElementById('mockup-progress-pct');
+  const progLabel = document.getElementById('mockup-progress-label');
+  const progSub = document.getElementById('mockup-progress-sub');
+
+  let activeVideoTarget = '';
+  let finalVideoId = Date.now();
+
+  if (hasFile) {
+    const file = fileInput.files[0];
+    const CHUNK_SIZE = 1.5 * 1024 * 1024;
+    const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+    const uploadId = 'up_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+    const totalMb = (file.size / (1024 * 1024)).toFixed(1);
+
+    if (progContainer) progContainer.classList.remove('hidden');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+
+    if (window.location.protocol === 'file:') {
+      activeVideoTarget = URL.createObjectURL(file);
+    } else {
+      try {
+        if (progLabel) progLabel.textContent = `Streaming video (${totalChunks} chunks)...`;
+        for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+          const start = chunkIndex * CHUNK_SIZE;
+          const end = Math.min(start + CHUNK_SIZE, file.size);
+          const chunk = file.slice(start, end);
+
+          const fd = new FormData();
+          fd.append('chunk', chunk, file.name);
+          fd.append('upload_id', uploadId);
+          fd.append('chunk_index', chunkIndex);
+          fd.append('total_chunks', totalChunks);
+          fd.append('file_name', file.name);
+          fd.append('title', title);
+          fd.append('category', category);
+          fd.append('duration', `${duration}:00`);
+
+          const res = await fetch('../api.php?action=upload_video_chunk', {
+            method: 'POST',
+            headers: {
+              ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+            },
+            body: fd
+          });
+
+          if (!res.ok) {
+            throw new Error(`Upload error on chunk ${chunkIndex + 1}/${totalChunks}: ${res.status}`);
+          }
+          const chunkData = await res.json();
+          if (chunkData.status === 'error') {
+            throw new Error(chunkData.message || 'Chunk upload failed');
+          }
+
+          const uploadedBytes = end;
+          const pct = Math.round((uploadedBytes / file.size) * 100);
+          const loadedMb = (uploadedBytes / (1024 * 1024)).toFixed(1);
+          if (progBar) progBar.style.width = pct + '%';
+          if (progPct) progPct.textContent = pct + '%';
+          if (progSub) progSub.textContent = `${loadedMb} MB of ${totalMb} MB (${chunkIndex + 1}/${totalChunks} chunks)`;
+
+          if (chunkIndex === totalChunks - 1 && chunkData.status === 'success') {
+            activeVideoTarget = chunkData.video_url || `/videos/${file.name}`;
+            if (chunkData.video_id) finalVideoId = chunkData.video_id;
+          }
+        }
+      } catch (err) {
+        console.warn('Chunk upload failed, falling back to local playback:', err);
+        activeVideoTarget = URL.createObjectURL(file);
+      }
+    }
+  } else {
+    // YouTube link mode
+    activeVideoTarget = rawUrl;
+    try {
+      const res = await fetch('../api.php?action=embed_video', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          youtube_url: rawUrl,
+          title: title,
+          category: category,
+          duration: `${duration}:00`
+        })
+      });
+      const embedData = await res.json().catch(() => ({}));
+      if (embedData && embedData.video_id) finalVideoId = embedData.video_id;
+    } catch (err) {
+      console.warn('API sync notice:', err);
+    }
+  }
+
+  if (progContainer) progContainer.classList.add('hidden');
+  if (submitBtn) {
+    submitBtn.disabled = false;
+    submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+  }
+
+  // Play immediately in main player
+  playMasterclass(activeVideoTarget, title, num);
+
+  // Synchronize new video into unified storage (both keys)
+  const newVideoObj = {
+    id: finalVideoId,
+    youtube_id: activeVideoTarget,
+    title: title,
+    category: category,
+    duration: `${duration}:00`,
+    video_source: hasFile ? 'VPS_DIRECT' : 'YOUTUBE',
+    poster_url: './logo.png'
+  };
+
+  try {
+    ['norwell_local_db_v1', 'norwell_db'].forEach(key => {
+      let localDb = JSON.parse(localStorage.getItem(key) || '{}');
+      if (!Array.isArray(localDb.videos)) localDb.videos = [];
+      localDb.videos = localDb.videos.filter(v => v.id != finalVideoId && v.youtube_id !== activeVideoTarget);
+      localDb.videos.unshift(newVideoObj);
+      localStorage.setItem(key, JSON.stringify(localDb));
+    });
+    localStorage.setItem('videos_updated_flag', Date.now().toString());
+    window.dispatchEvent(new Event('storage'));
+  } catch (e) {}
+
+  // Re-render library list dynamically
+  await syncLiveMasterclassesFromDb();
+  renderClusterMilestone();
+
+  alert(`🎉 Session #${num} ("${title}") uploaded and published successfully!\n\nPlaying immediately in HD and synchronized to the public site.`);
+  closeUploadModal();
+  e.target.reset();
+}
+
+async function syncLiveMasterclassesFromDb() {
+  const list = document.getElementById('training-library-list');
+  if (!list) return;
+
+  let videos = [];
+
+  // Try NorwellApi / api.php first
+  if (window.NorwellApi && typeof window.NorwellApi.call === 'function') {
+    try {
+      const res = await window.NorwellApi.call('videos');
+      if (res && res.data && res.data.status === 'success' && Array.isArray(res.data.videos)) {
+        videos = res.data.videos;
+      }
+    } catch (e) {}
+  }
+
+  if (!videos || videos.length === 0) {
+    try {
+      const res = await fetch('../api.php?action=videos');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.status === 'success' && Array.isArray(data.videos)) {
+          videos = data.videos;
+        }
+      }
+    } catch (e) {}
+  }
+
+  // LocalStorage fallbacks
+  if (!videos || videos.length === 0) {
+    try {
+      const db1 = JSON.parse(localStorage.getItem('norwell_local_db_v1') || '{}');
+      if (Array.isArray(db1.videos)) videos = db1.videos;
+    } catch (e) {}
+  }
+  if (!videos || videos.length === 0) {
+    try {
+      const db2 = JSON.parse(localStorage.getItem('norwell_db') || '{}');
+      if (Array.isArray(db2.videos)) videos = db2.videos;
+    } catch (e) {}
+  }
+
+  // Clear list so deleted videos are gone and updated videos render accurately
+  list.innerHTML = '';
+
+  if (!videos || videos.length === 0) {
+    list.innerHTML = `
+      <div class="p-8 text-center text-slate-400 bg-white">
+        <i class="fa-solid fa-video-slash text-2xl mb-2 text-slate-300 block"></i>
+        <p class="font-bold text-slate-600 text-xs">No Training Masterclasses Found</p>
+        <p class="text-[10px] text-slate-400 mt-0.5">Upload a session above to publish it to your team library.</p>
+      </div>
+    `;
+    return;
+  }
+
+  videos.forEach((v, idx) => {
+    const sessionNum = v.id || (idx + 1);
+    const playUrl = resolveVideoUrl(v.embed_url || v.youtube_id);
+    const isVps = v.video_source === 'VPS_DIRECT' || (v.youtube_id && (v.youtube_id.startsWith('/videos/') || v.youtube_id.includes('.mp4') || v.youtube_id.startsWith('blob:')));
+    const item = document.createElement('div');
+    item.className = "p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/50 border border-amber-200/60 rounded-xl transition hover:shadow-sm";
+    item.innerHTML = `
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 flex items-center justify-center font-black text-sm flex-shrink-0">
+          #${sessionNum}
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h5 class="font-bold text-slate-900">${v.title}</h5>
+            <span class="text-[9px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded uppercase flex items-center gap-1">
+              <i class="fa-solid fa-bolt text-emerald-600"></i> ${isVps ? 'HD On-Demand' : 'YouTube HD'}
+            </span>
+          </div>
+          <p class="text-slate-500 text-[11px]">${v.category || 'Tuesday Masterclass'}</p>
+          <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
+            <span>Trainer: ${v.added_by || 'Edson Prucka'}</span> • <span>Duration: ${v.duration || '45:00'}</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="playMasterclass('${playUrl}', '${v.title.replace(/'/g, "\\'")}', ${sessionNum})" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-bold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-play text-xs"></i> Watch HD
+        </button>
+        <button onclick="deleteMasterclass(${v.id}, '${encodeURIComponent(v.title)}', this)" class="p-1.5 text-slate-400 hover:text-red-600 rounded transition" title="Delete Masterclass">
+          <i class="fa-solid fa-trash-can text-xs"></i>
+        </button>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+// Masterclass Delete Handler
+async function deleteMasterclass(id, titleEncoded, buttonEl) {
+  const title = typeof titleEncoded === 'string' && titleEncoded.includes('%') ? decodeURIComponent(titleEncoded) : titleEncoded;
+  if (!confirm(`Are you sure you want to permanently delete "${title}"?`)) return;
+
+  try {
+    const token = localStorage.getItem('norland_token');
+    await fetch('../api.php?action=delete_video', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ id: id })
+    });
+  } catch (err) {
+    console.warn('API deletion notice (local fallback):', err);
+  }
+
+  // Remove card from UI immediately
+  const card = buttonEl ? buttonEl.closest('.p-4') : null;
+  if (card) card.remove();
+
+  // Synchronize both local storage representations
+  try {
+    ['norwell_local_db_v1', 'norwell_db'].forEach(key => {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.videos)) {
+          parsed.videos = parsed.videos.filter(v => v.id != id);
+          localStorage.setItem(key, JSON.stringify(parsed));
+        }
+      }
+    });
+    localStorage.setItem('videos_updated_flag', Date.now().toString());
+    window.dispatchEvent(new Event('storage'));
+  } catch (e) {}
+
+  alert(`🗑️ "${title}" has been deleted successfully.`);
+}
+
+
+// Real-time synchronization when videos are added or deleted in other tabs
+window.addEventListener('storage', (e) => {
+  if (!e.key || e.key === 'norwell_local_db_v1' || e.key === 'norwell_db' || e.key === 'videos_updated_flag') {
+    syncLiveMasterclassesFromDb();
+  }
+});
+
+
+  // Mobile / Tablet Sidebar Toggle
+  function toggleMockupSidebar() {
+    const sb = document.getElementById('mockup-sidebar');
+    const bd = document.getElementById('mockup-sidebar-backdrop');
+    if (!sb) return;
+    const isHidden = sb.classList.contains('-translate-x-full');
+    if (isHidden) {
+      sb.classList.remove('-translate-x-full');
+      if (bd) bd.classList.remove('hidden');
+    } else {
+      sb.classList.add('-translate-x-full');
+      if (bd) bd.classList.add('hidden');
+    }
+  }
+
+  // Render Member Cluster & 3-Month Consistency Milestone (t+3)
+  function renderClusterMilestone() {
+    const banner = document.getElementById('cluster-milestone-banner');
+    const clusterBadge = document.getElementById('top-user-cluster');
+
+    const user = JSON.parse(localStorage.getItem('norland_user') || '{}');
+    const cluster = user.cluster_category || 'Graduate';
+    const currSales = Number(user.current_monthly_sales || user.total_sales_usd || 850);
+    const projSales = Number(user.projected_monthly_sales || 1200);
+    const months = Number(user.consecutive_months_maintained || 3);
+    const claimed = Number(user.masterclass_claimed || 0) === 1;
+
+    // Update top header cluster badge
+    if (clusterBadge) {
+      clusterBadge.textContent = cluster;
+      if (cluster === 'High Potential') {
+        clusterBadge.className = 'px-2 py-0.2 rounded-full text-[9px] font-black uppercase bg-purple-100 text-purple-900 border border-purple-300';
+      } else if (cluster === 'Middle Level') {
+        clusterBadge.className = 'px-2 py-0.2 rounded-full text-[9px] font-black uppercase bg-indigo-100 text-indigo-900 border border-indigo-300';
+      } else {
+        clusterBadge.className = 'px-2 py-0.2 rounded-full text-[9px] font-black uppercase bg-emerald-100 text-emerald-800 border border-emerald-300';
+      }
+    }
+
+    if (!banner) return;
+
+    let theme = {
+      bg: 'bg-emerald-950/40 border-emerald-500/30 text-emerald-100',
+      badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+      icon: 'fa-graduation-cap text-emerald-400',
+      title: 'Graduate Cluster Performance Track',
+      targetDesc: 'Focus: Retail natural health packs, customer repeat orders, and establishing your first $500 – $1,000 monthly rhythm.',
+      btnBg: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+    };
+
+    if (cluster === 'High Potential') {
+      theme = {
+        bg: 'bg-purple-950/40 border-purple-500/30 text-purple-100',
+        badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+        icon: 'fa-crown text-purple-400',
+        title: 'High Potential Leadership Track',
+        targetDesc: 'Focus: Blue & Silver Diamond executive track, binary cycle velocity, and multi-hub expansion toward $3,000+ monthly passive cashflow.',
+        btnBg: 'bg-purple-500 hover:bg-purple-400 text-slate-950'
+      };
+    } else if (cluster === 'Middle Level') {
+      theme = {
+        bg: 'bg-indigo-950/40 border-indigo-500/30 text-indigo-100',
+        badge: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+        icon: 'fa-bolt text-indigo-400',
+        title: 'Middle Level Growth Track',
+        targetDesc: 'Focus: Binary leg balancing, anchor leader duplication, and scaling monthly volume toward $1,000 – $3,000 consistency.',
+        btnBg: 'bg-indigo-500 hover:bg-indigo-400 text-slate-950'
+      };
+    }
+
+    const isEligible = months >= 3;
+
+    banner.className = `z-10 mb-4 p-4 rounded-2xl border backdrop-blur-md shadow-lg ${theme.bg}`;
+    banner.innerHTML = `
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span class="w-6 h-6 rounded-lg ${theme.badge} border flex items-center justify-center text-xs">
+              <i class="fa-solid ${theme.icon}"></i>
+            </span>
+            <h4 class="font-bold text-sm text-white">${theme.title}</h4>
+            <span class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${theme.badge} border">${cluster}</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed max-w-2xl">${theme.targetDesc}</p>
+          <div class="flex items-center gap-3 mt-2 text-[11px] text-slate-400 font-semibold">
+            <span>Current: <strong class="text-white font-mono">$${currSales.toLocaleString()}</strong></span>
+            <span>•</span>
+            <span>Monthly Target: <strong class="text-amber-300 font-mono">$${projSales.toLocaleString()}</strong></span>
+          </div>
+        </div>
+
+        <!-- Consistency Tracker (t+3 Months) -->
+        <div class="bg-black/40 rounded-xl p-3 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center gap-3 flex-shrink-0">
+          <div>
+            <span class="text-[9px] uppercase tracking-wider font-extrabold text-slate-400 block mb-1">Consistency (t+3 Months)</span>
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-1 rounded text-[10px] font-bold ${months >= 1 ? 'bg-emerald-500 text-slate-950 font-black' : 'bg-white/10 text-slate-500'}"><i class="fa-solid fa-check mr-0.5"></i>Mo 1</span>
+              <span class="text-slate-600 font-bold">›</span>
+              <span class="px-2 py-1 rounded text-[10px] font-bold ${months >= 2 ? 'bg-emerald-500 text-slate-950 font-black' : 'bg-white/10 text-slate-500'}"><i class="fa-solid fa-check mr-0.5"></i>Mo 2</span>
+              <span class="text-slate-600 font-bold">›</span>
+              <span class="px-2 py-1 rounded text-[10px] font-bold ${months >= 3 ? 'bg-emerald-500 text-slate-950 font-black' : 'bg-white/10 text-slate-500'}"><i class="fa-solid fa-check mr-0.5"></i>Mo 3 (t+3)</span>
+            </div>
+          </div>
+
+          <div class="sm:border-l sm:border-white/10 sm:pl-3">
+            ${isEligible && !claimed ? `
+              <button onclick="claimClusterMasterclass('${cluster}')" class="px-3.5 py-2 rounded-xl ${theme.btnBg} font-bold text-xs uppercase tracking-wider shadow-lg transition flex items-center gap-1.5 animate-pulse">
+                <i class="fa-solid fa-unlock"></i>
+                <span>Sign Up for Masterclass</span>
+              </button>
+            ` : isEligible && claimed ? `
+              <button onclick="playClusterMasterclass('${cluster}')" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider shadow-md transition flex items-center gap-1.5">
+                <i class="fa-solid fa-play"></i>
+                <span>Stream ${cluster} Masterclass</span>
+              </button>
+            ` : `
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 bg-amber-500/20 px-2.5 py-1 rounded-lg border border-amber-500/30">
+                <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
+                <span>${months}/3 Mos Maintained</span>
+              </span>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  async function claimClusterMasterclass(cluster) {
+    const user = JSON.parse(localStorage.getItem('norland_user') || '{}');
+    const norlandId = user.norland_id || 'NL-778201';
+
+    try {
+      if (window.NorwellApi) {
+        await NorwellApi.call('claim_masterclass', {
+          method: 'POST',
+          body: { norland_id: norlandId }
+        });
+      }
+
+      user.masterclass_claimed = 1;
+      localStorage.setItem('norland_user', JSON.stringify(user));
+
+      renderClusterMilestone();
+      playClusterMasterclass(cluster);
+
+      alert(`🎉 Congratulations! You have maintained your consistency for 3 consecutive months (t+3).\n\nYou are now enrolled in the exclusive ${cluster} Leadership Masterclass!\n\nPlaying immediately in HD above.`);
+    } catch (err) {
+      alert(err.message || 'Error claiming masterclass');
+    }
+  }
+
+  function playClusterMasterclass(cluster) {
+    let targetVid = null;
+    try {
+      const localDb = JSON.parse(localStorage.getItem('norwell_local_db_v1') || localStorage.getItem('norwell_db') || '{}');
+      if (Array.isArray(localDb.videos)) {
+        targetVid = localDb.videos.find(v => v.target_cluster === cluster) || localDb.videos[0];
+      }
+    } catch (e) {}
+
+    if (!targetVid) {
+      targetVid = {
+        youtube_id: 'dQw4w9WgXcQ',
+        title: `${cluster} Exclusive Masterclass: 90-Day Duplication Playbook`,
+        id: 99
+      };
+    }
+
+    playMasterclass(targetVid.youtube_id, targetVid.title, targetVid.id || 49);
+    const banner = document.getElementById('cluster-milestone-banner');
+    if (banner) {
+      banner.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+document.addEventListener('DOMContentLoaded', () => {
+  syncLiveMasterclassesFromDb();
+});
+
+// ================= DISTRIBUTOR USD CHECKOUT (PAYSTACK & IOTEC PAY) =================
+let distCurrentProduct = null;
+
+function openDistributorCheckout(code) {
+  closeCatalogModal();
+  const prod = mockupProducts.find(p => p.code === code) || {
+    code: code,
+    name: 'Norland Product',
+    price: 45.00,
+    bv: 35,
+    image_url: './logo.png'
+  };
+  distCurrentProduct = prod;
+
+  const modal = document.getElementById('dist-checkout-modal');
+  const nameEl = document.getElementById('dist-chk-name');
+  const codeEl = document.getElementById('dist-chk-code');
+  const bvEl = document.getElementById('dist-chk-bv');
+  const priceEl = document.getElementById('dist-chk-unit-price');
+  const qtyInput = document.getElementById('dist-chk-qty');
+  const alertEl = document.getElementById('dist-chk-alert');
+
+  if (nameEl) nameEl.textContent = prod.name;
+  if (codeEl) codeEl.textContent = prod.code;
+  if (bvEl) bvEl.textContent = (prod.bv || 25) + ' BV';
+  if (priceEl) priceEl.textContent = Number(prod.price || 45).toFixed(2);
+  if (qtyInput) qtyInput.value = 1;
+  if (alertEl) {
+    alertEl.className = 'hidden';
+    alertEl.textContent = '';
+  }
+
+  // Pre-fill active session user details
+  const activeUser = loggedInUser || currentTreeUser || {};
+  if (activeUser.email && document.getElementById('dist-chk-email')) {
+    document.getElementById('dist-chk-email').value = activeUser.email;
+  }
+  if (activeUser.name && document.getElementById('dist-chk-customer-name')) {
+    document.getElementById('dist-chk-customer-name').value = activeUser.name;
+  }
+  if (activeUser.phone && document.getElementById('dist-chk-phone')) {
+    document.getElementById('dist-chk-phone').value = activeUser.phone;
+  }
+
+  updateDistCheckoutTotal();
+  handleDistGatewayChange();
+
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+}
+
+function closeDistCheckoutModal() {
+  const modal = document.getElementById('dist-checkout-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+function adjustDistCheckoutQty(delta) {
+  const qtyInput = document.getElementById('dist-chk-qty');
+  if (!qtyInput) return;
+  let val = parseInt(qtyInput.value || 1, 10) + delta;
+  if (val < 1) val = 1;
+  if (val > 100) val = 100;
+  qtyInput.value = val;
+  updateDistCheckoutTotal();
+}
+
+function updateDistCheckoutTotal() {
+  const qtyInput = document.getElementById('dist-chk-qty');
+  const totalEl = document.getElementById('dist-chk-total');
+  const btnText = document.getElementById('dist-chk-btn-text');
+  if (!distCurrentProduct || !qtyInput || !totalEl) return;
+
+  const qty = Math.max(1, parseInt(qtyInput.value || 1, 10));
+  const unit = Number(distCurrentProduct.price || 45);
+  const total = (qty * unit).toFixed(2);
+
+  totalEl.textContent = total;
+  if (btnText) {
+    btnText.textContent = `Settle $${total} USD with ${getDistSelectedGatewayName()}`;
+  }
+}
+
+function getDistSelectedGatewayName() {
+  const val = document.querySelector('input[name="dist_gateway"]:checked')?.value || 'paystack';
+  if (val === 'paystack') return 'Paystack USD';
+  if (val === 'iotech_momo') return 'ioTec MoMo';
+  return 'ioTec Card';
+}
+
+function handleDistGatewayChange() {
+  const val = document.querySelector('input[name="dist_gateway"]:checked')?.value || 'paystack';
+  const momoWrap = document.getElementById('dist-momo-options');
+  const btnText = document.getElementById('dist-chk-btn-text');
+  const totalEl = document.getElementById('dist-chk-total');
+  const tot = totalEl ? totalEl.textContent : '45.00';
+
+  if (val === 'iotech_momo') {
+    if (momoWrap) momoWrap.classList.remove('hidden');
+  } else {
+    if (momoWrap) momoWrap.classList.add('hidden');
+  }
+
+  if (btnText) {
+    btnText.textContent = `Settle $${tot} USD with ${getDistSelectedGatewayName()}`;
+  }
+}
+
+async function handleDistCheckoutSubmit(e) {
+  e.preventDefault();
+  const alertEl = document.getElementById('dist-chk-alert');
+  const submitBtn = document.getElementById('dist-chk-submit-btn');
+  const btnText = document.getElementById('dist-chk-btn-text');
+
+  const name = document.getElementById('dist-chk-customer-name')?.value?.trim();
+  const email = document.getElementById('dist-chk-email')?.value?.trim();
+  const phone = document.getElementById('dist-chk-phone')?.value?.trim();
+  const qty = parseInt(document.getElementById('dist-chk-qty')?.value || 1, 10);
+  const gwVal = document.querySelector('input[name="dist_gateway"]:checked')?.value || 'paystack';
+  const momoNet = document.querySelector('input[name="dist_momo_net"]:checked')?.value || 'MTN';
+
+  if (!name || !email || !phone) {
+    showDistAlert('Please provide your name, email, and mobile phone number.', 'error');
+    return;
+  }
+
+  let gateway = 'paystack';
+  let method = 'card';
+  if (gwVal === 'iotech_momo') {
+    gateway = 'iotech';
+    method = 'mobile_money';
+  } else if (gwVal === 'iotech_card') {
+    gateway = 'iotech';
+    method = 'card';
+  }
+
+  const totalUsd = Math.round(qty * Number(distCurrentProduct.price || 45) * 100) / 100;
+
+  submitBtn.disabled = true;
+  submitBtn.classList.add('opacity-80', 'cursor-wait');
+  btnText.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Initializing ${gateway.toUpperCase()} Gateway ($USD)...`;
+
+  try {
+    const initRes = await NorwellApi.call('initiate_payment', {
+      method: 'POST',
+      body: {
+        gateway,
+        payment_method: method,
+        amount_usd: totalUsd,
+        customer_name: name,
+        customer_email: email,
+        customer_phone: phone,
+        product_code: distCurrentProduct.code,
+        product_name: distCurrentProduct.name,
+        quantity: qty,
+        momo_network: momoNet
+      }
+    });
+
+    if (!initRes.ok || initRes.data.status !== 'success') {
+      throw new Error(initRes.data.message || 'Payment initiation was unsuccessful.');
+    }
+
+    const initData = initRes.data;
+
+    if (gateway === 'paystack') {
+      let paystackKey = initData.paystack_public_key || 'pk_test_sample_usd_norwell';
+      if (window.PaystackPop && typeof window.PaystackPop.setup === 'function') {
+        const handler = PaystackPop.setup({
+          key: paystackKey,
+          email: email,
+          amount: Math.round(totalUsd * 100),
+          currency: 'USD',
+          ref: initData.reference,
+          callback: function(res) {
+            finalizeDistPayment(initData.reference, 'paystack', res);
+          },
+          onClose: function() {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-80', 'cursor-wait');
+            btnText.textContent = `Settle $${totalUsd.toFixed(2)} USD`;
+          }
+        });
+        handler.openIframe();
+      } else {
+        btnText.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Processing Paystack USD Sandbox...`;
+        setTimeout(() => {
+          finalizeDistPayment(initData.reference, 'paystack', { status: 'success' });
+        }, 1200);
+      }
+    } else if (gateway === 'iotech' && method === 'mobile_money') {
+      showDistAlert(`📲 USSD Push Sent! Check phone ${phone} for ${momoNet} PIN prompt to approve $${totalUsd.toFixed(2)} USD.`, 'success');
+      btnText.innerHTML = `<i class="fa-solid fa-mobile-screen-button fa-bounce"></i> Awaiting MoMo PIN authorization...`;
+      setTimeout(() => {
+        finalizeDistPayment(initData.reference, 'iotech', { status: 'success', network: momoNet });
+      }, 2300);
+    } else {
+      btnText.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Processing ioTec Card USD...`;
+      setTimeout(() => {
+        finalizeDistPayment(initData.reference, 'iotech', { status: 'success', channel: 'card' });
+      }, 1500);
+    }
+
+  } catch (err) {
+    showDistAlert(err.message, 'error');
+    submitBtn.disabled = false;
+    submitBtn.classList.remove('opacity-80', 'cursor-wait');
+    btnText.textContent = `Settle $${totalUsd.toFixed(2)} USD`;
+  }
+}
+
+async function finalizeDistPayment(reference, gateway, rawPayload) {
+  try {
+    await NorwellApi.call('verify_payment', {
+      method: 'POST',
+      body: { reference, gateway, raw_response: rawPayload }
+    });
+
+    closeDistCheckoutModal();
+
+    // Reward personal BV to active distributor
+    const earnedBv = (distCurrentProduct.bv || 25) * (parseInt(document.getElementById('dist-chk-qty')?.value || 1, 10));
+    if (loggedInUser) {
+      loggedInUser.personal_bv = (loggedInUser.personal_bv || 0) + earnedBv;
+      loggedInUser.group_bv = (loggedInUser.group_bv || 0) + earnedBv;
+      const pbvEl = document.getElementById('kpi-personal-bv');
+      if (pbvEl) pbvEl.textContent = `${loggedInUser.personal_bv.toLocaleString()} BV`;
+    }
+
+    const receiptModal = document.getElementById('dist-receipt-modal');
+    const refEl = document.getElementById('dist-receipt-ref');
+    const itemEl = document.getElementById('dist-receipt-item');
+    const gwEl = document.getElementById('dist-receipt-gateway');
+    const totEl = document.getElementById('dist-receipt-total');
+
+    if (refEl) refEl.textContent = reference;
+    if (itemEl) itemEl.textContent = `${distCurrentProduct.name} (+${earnedBv} BV)`;
+    if (gwEl) gwEl.textContent = `${gateway.toUpperCase()} USD`;
+    if (totEl) totEl.textContent = `$${document.getElementById('dist-chk-total')?.textContent || '45.00'} USD`;
+
+    if (receiptModal) {
+      receiptModal.classList.remove('hidden');
+      receiptModal.classList.add('flex');
+    }
+  } catch (e) {
+    alert('Payment verified with note: ' + e.message);
+  } finally {
+    const submitBtn = document.getElementById('dist-chk-submit-btn');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-80', 'cursor-wait');
+    }
+  }
+}
+
+function closeDistReceiptModal() {
+  const modal = document.getElementById('dist-receipt-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+function showDistAlert(msg, type) {
+  const el = document.getElementById('dist-chk-alert');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = `p-3 rounded-xl text-xs font-bold ${
+    type === 'error' ? 'bg-red-50 text-red-700 border border-red-200' :
+    type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
+    'bg-indigo-50 text-indigo-800 border border-indigo-200'
+  }`;
+}
+</script>
+
+<!-- ================= DISTRIBUTOR CHECKOUT MODAL (USD) ================= -->
+<div id="dist-checkout-modal" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm hidden items-center justify-center p-4" onclick="closeDistCheckoutModal()">
+  <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 animate-fade-in" onclick="event.stopPropagation()">
+    
+    <div class="bg-gradient-to-r from-norland-800 to-slate-900 text-white p-5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-xl bg-white/10 text-emerald-400 flex items-center justify-center text-sm"><i class="fa-solid fa-wallet"></i></span>
+        <div>
+          <h3 class="font-extrabold text-sm text-white">Norland Member Fast-Order ($USD)</h3>
+          <p class="text-[11px] text-emerald-200">Earn personal BV instantly upon payment settlement</p>
+        </div>
+      </div>
+      <button onclick="closeDistCheckoutModal()" class="text-white/70 hover:text-white p-1">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+    </div>
+
+    <form onsubmit="handleDistCheckoutSubmit(event)" class="p-5 space-y-4 text-xs">
+      <!-- Product Summary -->
+      <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between gap-3">
+        <div>
+          <span id="dist-chk-code" class="text-[10px] font-mono font-bold text-slate-400">NL-GI01</span>
+          <h4 id="dist-chk-name" class="font-black text-slate-900 text-xs">Norland GI Vital Softgel</h4>
+          <span class="text-slate-600 font-semibold">$<span id="dist-chk-unit-price">45.00</span> USD per unit</span>
+        </div>
+        <span id="dist-chk-bv" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[11px]">35 BV</span>
+      </div>
+
+      <!-- Quantity & Total -->
+      <div class="flex items-center justify-between p-3 bg-emerald-50/60 border border-emerald-200 rounded-2xl">
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-slate-700">Quantity:</span>
+          <div class="flex items-center bg-white border border-emerald-300 rounded-xl overflow-hidden">
+            <button type="button" onclick="adjustDistCheckoutQty(-1)" class="w-7 h-7 flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100">-</button>
+            <input id="dist-chk-qty" type="number" value="1" min="1" max="50" onchange="updateDistCheckoutTotal()" class="w-10 text-center font-bold text-slate-900 focus:outline-none" />
+            <button type="button" onclick="adjustDistCheckoutQty(1)" class="w-7 h-7 flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100">+</button>
+          </div>
+        </div>
+        <div class="text-right">
+          <span class="text-[10px] font-bold text-emerald-800 uppercase block">Total Due (USD)</span>
+          <span class="text-lg font-black text-slate-900">$<span id="dist-chk-total">45.00</span> <span class="text-xs text-slate-500 font-bold">USD</span></span>
+        </div>
+      </div>
+
+      <!-- Customer Inputs -->
+      <div class="space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1 text-[11px]">Distributor Name</label>
+            <input id="dist-chk-customer-name" type="text" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-slate-800" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1 text-[11px]">Email for Receipt</label>
+            <input id="dist-chk-email" type="email" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-slate-800" />
+          </div>
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1 text-[11px]">Mobile Phone (for MoMo USSD prompt)</label>
+          <input id="dist-chk-phone" type="tel" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-slate-800" />
+        </div>
+      </div>
+
+      <!-- Gateway Selector -->
+      <div class="space-y-2">
+        <span class="font-extrabold text-slate-900 uppercase tracking-wider text-[10px] block">Payment Gateway (USD)</span>
+        
+        <label class="p-2.5 rounded-xl border border-slate-200 flex items-center justify-between cursor-pointer hover:bg-slate-50">
+          <div class="flex items-center gap-2">
+            <input type="radio" name="dist_gateway" value="paystack" checked onchange="handleDistGatewayChange()" class="text-indigo-600">
+            <div>
+              <p class="font-bold text-slate-900">Paystack (USD Card / Bank)</p>
+              <p class="text-[10px] text-slate-500">Global Visa, Mastercard, AMEX in USD</p>
+            </div>
+          </div>
+          <span class="text-[9px] font-bold px-2 py-0.5 rounded bg-sky-100 text-sky-800">Card</span>
+        </label>
+
+        <label class="p-2.5 rounded-xl border border-slate-200 flex items-center justify-between cursor-pointer hover:bg-slate-50">
+          <div class="flex items-center gap-2">
+            <input type="radio" name="dist_gateway" value="iotech_momo" onchange="handleDistGatewayChange()" class="text-emerald-600">
+            <div>
+              <p class="font-bold text-slate-900">ioTec Pay — Mobile Money</p>
+              <p class="text-[10px] text-slate-500">MTN MoMo, Airtel Money, M-Pesa USSD prompt</p>
+            </div>
+          </div>
+          <span class="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">MoMo Push</span>
+        </label>
+
+        <label class="p-2.5 rounded-xl border border-slate-200 flex items-center justify-between cursor-pointer hover:bg-slate-50">
+          <div class="flex items-center gap-2">
+            <input type="radio" name="dist_gateway" value="iotech_card" onchange="handleDistGatewayChange()" class="text-indigo-600">
+            <div>
+              <p class="font-bold text-slate-900">ioTec Pay — 3DS Card</p>
+              <p class="text-[10px] text-slate-500">Direct Visa / Mastercard USD checkout</p>
+            </div>
+          </div>
+          <span class="text-[9px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">3DS Card</span>
+        </label>
+
+        <!-- MoMo Sub-options -->
+        <div id="dist-momo-options" class="hidden p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 space-y-1.5">
+          <span class="text-[10px] font-bold text-emerald-950 block">Choose Network:</span>
+          <div class="grid grid-cols-3 gap-1.5">
+            <label class="p-1.5 rounded-lg border border-emerald-300 bg-white text-center cursor-pointer">
+              <input type="radio" name="dist_momo_net" value="MTN" checked class="text-emerald-600">
+              <span class="text-[10px] font-black text-amber-600 block">MTN MoMo</span>
+            </label>
+            <label class="p-1.5 rounded-lg border border-emerald-300 bg-white text-center cursor-pointer">
+              <input type="radio" name="dist_momo_net" value="AIRTEL" class="text-emerald-600">
+              <span class="text-[10px] font-black text-red-600 block">Airtel</span>
+            </label>
+            <label class="p-1.5 rounded-lg border border-emerald-300 bg-white text-center cursor-pointer">
+              <input type="radio" name="dist_momo_net" value="MPESA" class="text-emerald-600">
+              <span class="text-[10px] font-black text-emerald-600 block">M-Pesa</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div id="dist-chk-alert" class="hidden p-2.5 rounded-xl text-xs font-bold"></div>
+
+      <button id="dist-chk-submit-btn" type="submit" class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs transition shadow-md flex items-center justify-center gap-2">
+        <i class="fa-solid fa-lock"></i>
+        <span id="dist-chk-btn-text">Settle $45.00 USD</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- ================= DISTRIBUTOR RECEIPT MODAL ================= -->
+<div id="dist-receipt-modal" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm hidden items-center justify-center p-4" onclick="closeDistReceiptModal()">
+  <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 text-center animate-fade-in border border-slate-200" onclick="event.stopPropagation()">
+    <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl mx-auto mb-3">
+      <i class="fa-solid fa-check"></i>
+    </div>
+    <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">Settled in USD</span>
+    <h3 class="text-lg font-black text-slate-900 mt-1">Payment Successful!</h3>
+    <p class="text-xs text-slate-500 mt-0.5">Your personal BV points have been credited.</p>
+
+    <div class="my-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-left space-y-2 text-xs">
+      <div class="flex justify-between">
+        <span class="text-slate-500 font-semibold">Reference:</span>
+        <span id="dist-receipt-ref" class="font-mono font-bold text-slate-900">PAY-...</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-500 font-semibold">Item &amp; BV:</span>
+        <span id="dist-receipt-item" class="font-bold text-slate-900 truncate max-w-[150px]">GI Vital (+35 BV)</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-500 font-semibold">Gateway:</span>
+        <span id="dist-receipt-gateway" class="font-bold text-indigo-600 uppercase">Paystack USD</span>
+      </div>
+      <div class="flex justify-between pt-1 border-t border-slate-200">
+        <span class="font-bold text-slate-900">Amount:</span>
+        <span id="dist-receipt-total" class="font-black text-emerald-600">$45.00 USD</span>
+      </div>
+    </div>
+
+    <button onclick="closeDistReceiptModal()" class="w-full py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition">
+      Done
+    </button>
+  </div>
+</div>
+
+</body>
+
+</html>

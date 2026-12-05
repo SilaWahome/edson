@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Website Icon (Favicon) -->
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+  <title>Distributor Portal - Edson Prucka | Norwell</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Google Identity Services (GIS) Official OAuth Library -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="min-h-screen antialiased bg-[#F3EEE6] text-stone-900" style="font-family:'Plus Jakarta Sans',sans-serif">
+
+  <main class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+    <section class="w-full max-w-md bg-[#FCFAF7] border border-[#E4DDD1] rounded-3xl p-8 sm:p-10 shadow-[0_24px_60px_-30px_rgba(60,40,10,0.35)]">
+      
+      <!-- Transparent Brand Monogram -->
+      <div class="flex justify-center mb-3">
+        <a href="./index.html" class="inline-block transition-transform hover:scale-105">
+          <img src="./logo.png" alt="Edson Prucka Logo" class="h-12 w-auto object-contain">
+        </a>
+      </div>
+
+      <p class="text-center text-xs uppercase tracking-[0.2em] text-stone-500 font-semibold">Edson Prucka • Norwell</p>
+      <h1 id="auth-heading" class="text-center text-3xl sm:text-4xl text-stone-900 mt-2 leading-tight" style="font-family:'Playfair Display',serif;font-weight:500">Welcome back</h1>
+      <p id="auth-subheading" class="text-center text-sm text-stone-500 mt-1.5 mb-6" style="font-family:'Playfair Display',serif;font-style:italic">Sign in to your Norland &amp; Masterclass portal</p>
+
+      <!-- Mode Switcher Tabs: Sign In only (Admin-only user creation) -->
+      <div class="hidden grid grid-cols-2 gap-1.5 p-1 bg-[#EFE9DF] rounded-xl mb-6 border border-[#E4DDD1]">
+        <button type="button" id="tab-signin" onclick="setAuthMode('signin')" class="py-2 px-3 rounded-lg text-xs font-semibold transition bg-white text-stone-900 shadow-sm">
+          Log In
+        </button>
+        <button type="button" id="tab-signup" onclick="setAuthMode('signup')" class="py-2 px-3 rounded-lg text-xs font-semibold transition text-stone-600 hover:text-stone-900">
+          Become a Distributor
+        </button>
+      </div>
+
+      <!-- Google Identity Services (GIS) Official OAuth Button & One-Tap Container -->
+      <div id="g_id_onload"
+           data-client_id="812345678901-norwell-google-oauth.apps.googleusercontent.com"
+           data-context="signin"
+           data-ux_mode="popup"
+           data-callback="handleGoogleOAuthCredentialResponse"
+           data-auto_prompt="false">
+      </div>
+      <div id="google-gsi-button-wrap" class="w-full flex justify-center mb-2.5"></div>
+
+      <!-- Divider -->
+      <div id="auth-divider-box" class="relative my-5 flex items-center justify-center">
+        <div class="border-t border-[#E4DDD1] w-full"></div>
+        <span id="divider-label" class="bg-[#FCFAF7] px-3 text-[11px] uppercase tracking-widest text-stone-400 font-medium whitespace-nowrap">or sign in with password</span>
+        <div class="border-t border-[#E4DDD1] w-full"></div>
+      </div>
+
+      <!-- Error / Status Alert -->
+      <div id="auth-error" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
+
+      <!-- SIGN IN FORM -->
+      <form id="signin-form" data-form class="space-y-4" novalidate>
+        <div>
+          <label for="login-role-layer" class="text-sm text-stone-700 font-medium block mb-1.5">Sign-In Access Layer</label>
+          <select id="login-role-layer" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-sm font-semibold text-stone-900 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10">
+            <option value="">Auto-Detect My Assigned Role</option>
+            <option value="superadmin">Super Admin (Full Control)</option>
+            <option value="manager">Operations Manager</option>
+            <option value="doctor">Medical Doctor (Hospital &amp; Clinic Only)</option>
+            <option value="inventory_manager">Store Inventory Manager</option>
+            <option value="event_manager">Event Manager</option>
+            <option value="order_scheduler">Order Scheduler</option>
+            <option value="distributor">Distributor / Member Portal</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="email" class="text-sm text-stone-700 font-medium block mb-1.5">Norland ID or Email</label>
+          <input id="email" type="text" required autocomplete="username" placeholder="NL-778201 or distributor@norwell.com" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-sm text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10">
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="pw" class="text-sm text-stone-700 font-medium">Password</label>
+            <a href="./index.html#events" class="text-sm text-stone-500 hover:text-stone-900 underline underline-offset-4">Need help?</a>
+          </div>
+          <div class="relative">
+            <input id="pw" type="password" required minlength="6" autocomplete="current-password" placeholder="Enter your password" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-sm text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10 pr-16">
+            <button type="button" data-toggle="pw" aria-pressed="false" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500 hover:text-stone-900 focus-visible:outline-none focus-visible:underline">Show</button>
+          </div>
+        </div>
+
+        <button type="submit" data-loading="Opening portal..." class="w-full mt-2 bg-stone-900 hover:bg-stone-700 text-stone-50 font-semibold text-sm py-3.5 rounded-xl transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-stone-900/30">
+          Enter the portal
+        </button>
+      </form>
+
+      <!-- CREATE ACCOUNT / BECOME A DISTRIBUTOR FORM -->
+      <form id="signup-form" data-form class="space-y-4 hidden" novalidate>
+        <!-- MEMBER TYPE CLASSIFICATION -->
+        <div>
+          <label class="text-xs text-stone-700 font-bold block mb-1.5 uppercase tracking-wider">Are you an existing Norland Member?</label>
+          <div class="grid grid-cols-2 gap-2 p-1 bg-[#EFE9DF] rounded-xl border border-[#E4DDD1]">
+            <button type="button" id="btn-type-new" onclick="setMemberRegType('NEW')"
+              class="py-2.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-stone-900 shadow-sm">
+              <i class="fa-solid fa-user-plus text-emerald-600"></i>
+              <span>New Member</span>
+            </button>
+            <button type="button" id="btn-type-existing" onclick="setMemberRegType('EXISTING')"
+              class="py-2.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-stone-600 hover:text-stone-900">
+              <i class="fa-solid fa-id-badge text-indigo-600"></i>
+              <span>Existing Norland ID</span>
+            </button>
+          </div>
+          <input type="hidden" id="reg-member-status" value="NEW" />
+        </div>
+
+        <!-- CONDITIONAL BLOCK: EXISTING NORLAND MEMBER -->
+        <div id="field-existing-norland" class="hidden p-3.5 bg-indigo-50/70 border border-indigo-200/80 rounded-xl space-y-3">
+          <div class="flex items-start gap-2">
+            <i class="fa-solid fa-circle-info text-indigo-600 text-xs mt-0.5"></i>
+            <p class="text-[11px] text-indigo-900 leading-tight">
+              <strong>Connect Your Norland Business:</strong> Link your existing official Norland ID to sync your rank and access Edson Prucka's tactical leadership masterclasses.
+            </p>
+          </div>
+          <div>
+            <label for="reg-existing-id" class="text-xs text-stone-700 font-bold block mb-1">Your Existing Norland ID <span class="text-red-500">*</span></label>
+            <input id="reg-existing-id" type="text" placeholder="e.g. NL-8849201 or NL-UG12044" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-base sm:text-sm text-stone-900 placeholder-stone-400 font-mono font-bold focus:outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 uppercase">
+          </div>
+          <div>
+            <label for="reg-current-rank" class="text-xs text-stone-700 font-bold block mb-1">Current Norland Rank</label>
+            <select id="reg-current-rank" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-3 text-base sm:text-xs text-stone-900 font-semibold focus:outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10">
+              <option value="Senior Member">Senior Member</option>
+              <option value="Bronze Member">Bronze Member</option>
+              <option value="Silver Member">Silver Member</option>
+              <option value="Gold Member">Gold Member</option>
+              <option value="Diamond 1">Diamond 1</option>
+              <option value="Diamond 2">Diamond 2</option>
+              <option value="Diamond 3">Diamond 3</option>
+              <option value="Diamond 4">Diamond 4</option>
+              <option value="Diamond 5">Diamond 5</option>
+              <option value="Blue Diamond">Blue Diamond</option>
+              <option value="Silver Diamond">Silver Diamond</option>
+              <option value="Gold Diamond">Gold Diamond</option>
+              <option value="Crown">Crown</option>
+              <option value="Distributor">Distributor / Entry Level</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- CONDITIONAL BLOCK: NEW PROSPECT ENTRY PACKAGE -->
+        <div id="field-new-package" class="p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl">
+          <label for="reg-entry-tier" class="text-xs text-stone-700 font-bold block mb-1">Select Desired Entry Package</label>
+          <select id="reg-entry-tier" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-3 text-base sm:text-xs text-stone-900 font-semibold focus:outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10">
+            <option value="Senior Member (250 PV)">Senior Member ($150 / 250 PV)</option>
+            <option value="Bronze Tier (500 PV)">Bronze Tier ($350 / 500 PV)</option>
+            <option value="Silver Tier (1000 PV)">Silver Tier ($700 / 1,000 PV)</option>
+            <option value="Gold Tier (2000 PV)">Gold Tier ($1,400 / 2,000 PV)</option>
+            <option value="Diamond Tier (4000 PV)">Diamond Tier ($2,800 / 4,000 PV)</option>
+          </select>
+          <p class="text-[10px] text-stone-500 mt-1">An official Norland ID will be automatically generated upon submission.</p>
+        </div>
+
+        <!-- NORLAND ID (ALWAYS ASKED DURING REGISTRATION) -->
+        <div>
+          <label for="reg-norland-id" class="text-xs text-stone-700 font-bold block mb-1">Norland ID <span class="text-stone-400 font-normal">(e.g. NL-88492)</span></label>
+          <input id="reg-norland-id" type="text" placeholder="Enter your Norland ID (or leave blank to auto-generate)" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-base sm:text-sm font-mono font-bold text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10 uppercase">
+        </div>
+
+        <!-- FULL NAME -->
+        <div>
+          <label for="reg-name" class="text-xs text-stone-700 font-bold block mb-1">Full Legal Name <span class="text-red-500">*</span></label>
+          <input id="reg-name" type="text" required autocomplete="name" placeholder="e.g. Sarah Ochieng" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-base sm:text-sm text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10">
+        </div>
+
+        <!-- EMAIL ADDRESS -->
+        <div>
+          <label for="reg-email" class="text-xs text-stone-700 font-bold block mb-1">Email Address (Your Portal Login) <span class="text-red-500">*</span></label>
+          <input id="reg-email" type="email" required autocomplete="email" placeholder="you@example.com" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-base sm:text-sm text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10">
+          <p class="text-[10px] text-stone-500 mt-0.5">You will log into your dashboard with this email later.</p>
+        </div>
+
+        <!-- COUNTRY & PHONE -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="reg-country" class="text-xs text-stone-700 font-bold block mb-1">Country Hub</label>
+            <select id="reg-country" required class="w-full bg-white border border-stone-300 rounded-xl px-3 py-3 text-base sm:text-xs text-stone-900 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10">
+              <option value="KE" selected>Kenya (KE)</option>
+              <option value="UG">Uganda (UG)</option>
+              <option value="SSD">South Sudan (SSD)</option>
+              <option value="ZM">Zambia (ZM)</option>
+              <option value="BI">Burundi (BI)</option>
+              <option value="RW">Rwanda (RWA)</option>
+            </select>
+          </div>
+          <div>
+            <label for="reg-phone" class="text-xs text-stone-700 font-bold block mb-1">WhatsApp / Phone <span class="text-red-500">*</span></label>
+            <input id="reg-phone" type="tel" required placeholder="+254 700 000000" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-base sm:text-sm text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10">
+          </div>
+        </div>
+
+        <!-- UPLINE IN CHARGE -->
+        <div>
+          <label for="reg-sponsor" class="text-xs text-stone-700 font-bold block mb-1">Upline Leader / Person in Charge</label>
+          <div class="relative">
+            <input id="reg-sponsor" type="text" value="NL-778201" placeholder="e.g. NL-778201 (Edson Prucka)" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-base sm:text-sm font-mono font-bold text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10">
+            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 hidden sm:inline">Leader</span>
+          </div>
+          <p class="text-[10px] text-stone-500 mt-0.5">Default: <strong>NL-778201</strong> (Edson Prucka). You can enter another upline ID if referred by a team captain.</p>
+        </div>
+
+        <!-- PERFORMANCE & CLUSTERING CARD -->
+        <div class="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+              <i class="fa-solid fa-chart-line text-amber-600"></i> Performance &amp; Target Clustering
+            </span>
+            <span class="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">Automatic Track</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label for="reg-current-bv" class="text-[11px] text-stone-700 font-bold block mb-1">Registration PV</label>
+              <input id="reg-current-bv" type="number" min="0" value="50" placeholder="e.g. 50" oninput="updateClusterPreview()"
+                class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-amber-600">
+              <p class="text-[10px] text-amber-800 mt-1 leading-tight">Accumulates upward to your upline tree.</p>
+            </div>
+            <div>
+              <label for="reg-current-sales" class="text-[11px] text-stone-700 font-bold block mb-1">Current Monthly Sales ($)</label>
+              <input id="reg-current-sales" type="number" min="0" step="50" value="350" placeholder="e.g. 350" oninput="updateClusterPreview()"
+                class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-amber-600">
+            </div>
+            <div>
+              <label for="reg-projected-sales" class="text-[11px] text-stone-700 font-bold block mb-1">Projected Target ($)</label>
+              <input id="reg-projected-sales" type="number" min="0" step="100" value="1200" placeholder="e.g. 1200" oninput="updateClusterPreview()"
+                class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs font-bold text-stone-900 focus:outline-none focus:border-amber-600">
+            </div>
+          </div>
+
+          <!-- DYNAMIC CLUSTER PREVIEW CARD -->
+          <div id="cluster-preview-card" class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/80 transition-all duration-200">
+            <!-- Populated dynamically via updateClusterPreview() -->
+          </div>
+        </div>
+
+        <!-- CREATE PASSWORD -->
+        <div>
+          <label for="reg-pw" class="text-xs text-stone-700 font-bold block mb-1">Create Account Password <span class="text-red-500">*</span></label>
+          <div class="relative">
+            <input id="reg-pw" type="password" required minlength="6" autocomplete="new-password" placeholder="Minimum 6 characters" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-base sm:text-sm text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10 pr-16">
+            <button type="button" data-toggle="reg-pw" aria-pressed="false" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500 hover:text-stone-900 focus-visible:outline-none focus-visible:underline">Show</button>
+          </div>
+        </div>
+
+        <button type="submit" id="reg-submit-btn" data-loading="Creating distributor account..." class="w-full mt-2 bg-[#E11B22] hover:bg-red-700 text-white font-semibold text-sm py-3.5 rounded-xl transition shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-700/30">
+          Create Account &amp; Unlock Dashboard
+        </button>
+      </form>
+
+      <p id="auth-footer-prompt" class="text-center text-sm text-stone-500 mt-7">
+        Not a distributor yet? <button type="button" onclick="setAuthMode('signup')" class="text-stone-900 font-semibold underline underline-offset-4">Become a Distributor</button>
+      </p>
+    </section>
+
+    <a href="./index.html" class="mt-6 text-xs font-medium text-stone-500 hover:text-stone-900 transition underline underline-offset-4">
+      ← Return to Edson Prucka main site
+    </a>
+  </main>
+
+  <script src="./api-client.js"></script>
+  <script>
+    const SPIN = '<svg class="animate-spin h-4 w-4 inline-block mr-2 -mt-0.5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>';
+
+    function setAuthMode(mode) {
+      const isSignup = mode === 'signup';
+      const signinForm = document.getElementById('signin-form');
+      const signupForm = document.getElementById('signup-form');
+      const tabSignin = document.getElementById('tab-signin');
+      const tabSignup = document.getElementById('tab-signup');
+      const heading = document.getElementById('auth-heading');
+      const subheading = document.getElementById('auth-subheading');
+      const googleBtn = document.getElementById('google-signin-btn');
+      const googleGsiWrap = document.getElementById('google-gsi-button-wrap');
+      const dividerBox = document.getElementById('auth-divider-box');
+      const footerPrompt = document.getElementById('auth-footer-prompt');
+
+      if (isSignup) {
+        signinForm.classList.add('hidden');
+        signupForm.classList.remove('hidden');
+        if (googleBtn) googleBtn.classList.add('hidden');
+        if (googleGsiWrap) googleGsiWrap.classList.add('hidden');
+        if (dividerBox) dividerBox.classList.add('hidden');
+        tabSignup.classList.add('bg-white', 'text-stone-900', 'shadow-sm');
+        tabSignup.classList.remove('text-stone-600');
+        tabSignin.classList.remove('bg-white', 'text-stone-900', 'shadow-sm');
+        tabSignin.classList.add('text-stone-600');
+        heading.textContent = 'Distributor & Partner Registration';
+        subheading.textContent = 'Set your targets to get placed into your customized performance cluster';
+        footerPrompt.innerHTML = 'Already have an account? <button type="button" onclick="setAuthMode(\'signin\')" class="text-stone-900 font-semibold underline underline-offset-4">Log in here</button>';
+        if (typeof updateClusterPreview === 'function') updateClusterPreview();
+      } else {
+        signupForm.classList.add('hidden');
+        signinForm.classList.remove('hidden');
+        if (googleBtn) googleBtn.classList.remove('hidden');
+        if (googleGsiWrap) googleGsiWrap.classList.remove('hidden');
+        if (dividerBox) dividerBox.classList.remove('hidden');
+        tabSignin.classList.add('bg-white', 'text-stone-900', 'shadow-sm');
+        tabSignin.classList.remove('text-stone-600');
+        tabSignup.classList.remove('bg-white', 'text-stone-900', 'shadow-sm');
+        tabSignup.classList.add('text-stone-600');
+        heading.textContent = 'Sign In to Portal';
+        subheading.textContent = 'Log in with your registered email or Norland ID to access your dashboard';
+        footerPrompt.innerHTML = 'New accounts are added exclusively by the Administrator.';
+      }
+    }
+
+    // Auto-select tab if ?mode=signup is in the URL
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'signup') {
+      setAuthMode('signup');
+    }
+
+    const API_BASE = window.location.pathname.includes('/frontend/') ? '../api.php' : './api.php';
+
+    function showAuthError(msg) {
+      const box = document.getElementById('auth-error');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+    function hideAuthError() {
+      document.getElementById('auth-error').classList.add('hidden');
+    }
+
+    async function safeJson(res) {
+      const text = await res.text();
+      if (!text || !text.trim()) {
+        throw new Error('Empty response from server. Make sure WAMP Apache is running and open via http://localhost/prucka-site/.');
+      }
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error('Invalid server response. Make sure PHP is running via http://localhost/prucka-site/.');
+      }
+    }
+
+    // Password Show/Hide Toggle
+    document.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', () => {
+      const i = document.getElementById(b.dataset.toggle);
+      const show = i.type === 'password';
+      i.type = show ? 'text' : 'password';
+      b.textContent = show ? 'Hide' : 'Show';
+      b.setAttribute('aria-pressed', show);
+    }));
+
+    // Sign In Form -> Live PHP Authentication
+    document.getElementById('signin-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      hideAuthError();
+      const f = e.target;
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+
+      const b = f.querySelector('[type=submit]');
+      const old = b.innerHTML;
+      b.disabled = true; b.classList.add('opacity-80', 'cursor-wait');
+      b.innerHTML = SPIN + (b.dataset.loading || 'Please wait...');
+
+      try {
+        const expectedRole = document.getElementById('login-role-layer')?.value || '';
+        const { ok, data } = await NorwellApi.call('login', {
+          method: 'POST',
+          body: {
+            identifier: document.getElementById('email').value.trim(),
+            password: document.getElementById('pw').value,
+            expected_role: expectedRole
+          }
+        });
+        if (!ok || data.status !== 'success') {
+          throw new Error(data.message || 'Invalid credentials');
+        }
+        localStorage.setItem('norland_token', data.token);
+        localStorage.setItem('norland_user', JSON.stringify(data.user));
+        if (data.user && data.user.email) {
+          localStorage.setItem('norland_registered_email', data.user.email);
+          localStorage.setItem('norland_registered_name', data.user.name);
+        }
+        const staffRoles = ['superadmin', 'admin', 'manager', 'doctor', 'inventory_manager', 'event_manager', 'order_scheduler'];
+        const targetPage = data.redirect || ((data.user && staffRoles.includes((data.user.role || '').toLowerCase())) ? './admin.html' : './mockup.html');
+        window.location.href = targetPage;
+      } catch (err) {
+        showAuthError(err.message);
+        b.disabled = false; b.classList.remove('opacity-80', 'cursor-wait'); b.innerHTML = old;
+      }
+    });
+
+    // Member Registration Type Toggle (Existing Norland Member vs New Prospect)
+    function setMemberRegType(type) {
+      const btnNew = document.getElementById('btn-type-new');
+      const btnExist = document.getElementById('btn-type-existing');
+      const fExist = document.getElementById('field-existing-norland');
+      const fNew = document.getElementById('field-new-package');
+      const statusInput = document.getElementById('reg-member-status');
+      const submitBtn = document.getElementById('reg-submit-btn');
+      const existInput = document.getElementById('reg-existing-id');
+
+      statusInput.value = type;
+
+      if (type === 'EXISTING') {
+        btnExist.className = 'py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-indigo-700 shadow-sm';
+        btnNew.className = 'py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-stone-600 hover:text-stone-900';
+        fExist.classList.remove('hidden');
+        fNew.classList.add('hidden');
+        if (existInput) existInput.required = true;
+        if (submitBtn) submitBtn.textContent = 'Link Existing Norland Account';
+      } else {
+        btnNew.className = 'py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-white text-stone-900 shadow-sm';
+        btnExist.className = 'py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-stone-600 hover:text-stone-900';
+        fExist.classList.add('hidden');
+        fNew.classList.remove('hidden');
+        if (existInput) existInput.required = false;
+        if (submitBtn) submitBtn.textContent = 'Create New Distributor Account';
+      }
+    }
+
+    // Become a Distributor Form -> Live PHP or Local Engine Registration
+    document.getElementById('signup-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      hideAuthError();
+      const f = e.target;
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+
+      const memberStatus = document.getElementById('reg-member-status').value || 'NEW';
+      const existingNorlandId = document.getElementById('reg-existing-id')?.value?.trim() || '';
+      const norlandIdInput = document.getElementById('reg-norland-id')?.value?.trim() || existingNorlandId;
+      if (memberStatus === 'EXISTING' && !norlandIdInput) {
+        showAuthError('Please enter your existing official Norland Member ID.');
+        return;
+      }
+
+      const b = f.querySelector('[type=submit]');
+      const old = b.innerHTML;
+      b.disabled = true; b.classList.add('opacity-80', 'cursor-wait');
+      b.innerHTML = SPIN + (b.dataset.loading || 'Creating account...');
+
+      try {
+        const regPv = Number(document.getElementById('reg-current-bv')?.value ?? 50);
+        const payload = {
+          member_status: memberStatus,
+          norland_id: norlandIdInput,
+          existing_norland_id: existingNorlandId || norlandIdInput,
+          current_rank: document.getElementById('reg-current-rank')?.value || '',
+          entry_tier: document.getElementById('reg-entry-tier')?.value || '',
+          name: document.getElementById('reg-name').value.trim(),
+          country: document.getElementById('reg-country').value,
+          phone: document.getElementById('reg-phone').value.trim(),
+          email: document.getElementById('reg-email').value.trim(),
+          sponsor_id: document.getElementById('reg-sponsor').value.trim() || 'NL-778201',
+          pv: regPv,
+          personal_bv: regPv,
+          current_monthly_sales: Number(document.getElementById('reg-current-sales')?.value || 0),
+          projected_monthly_sales: Number(document.getElementById('reg-projected-sales')?.value || 0),
+          password: document.getElementById('reg-pw').value
+        };
+
+        const { ok, data } = await NorwellApi.call('register', {
+          method: 'POST',
+          body: payload
+        });
+
+        if (!ok || data.status !== 'success') {
+          throw new Error(data.message || 'Registration failed');
+        }
+
+        localStorage.setItem('norland_token', data.token);
+        localStorage.setItem('norland_user', JSON.stringify(data.user));
+        localStorage.setItem('norland_registered_email', payload.email);
+        localStorage.setItem('norland_registered_name', payload.name);
+
+        // Direct new member into their personalized Member Dashboard
+        const targetPage = (data.user && data.user.role === 'superadmin') ? './admin.html' : './mockup.html';
+        window.location.href = targetPage;
+      } catch (err) {
+        showAuthError(err.message);
+        b.disabled = false; b.classList.remove('opacity-80', 'cursor-wait'); b.innerHTML = old;
+      }
+    });
+
+
+    // Real-Time Dynamic Cluster Preview
+    function updateClusterPreview() {
+      const bv = Number(document.getElementById('reg-current-bv')?.value || 0);
+      const curr = Number(document.getElementById('reg-current-sales')?.value || 0);
+      const proj = Number(document.getElementById('reg-projected-sales')?.value || 0);
+      const card = document.getElementById('cluster-preview-card');
+      if (!card) return;
+
+      let cluster = 'Graduate';
+      let badgeColor = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+      let icon = 'fa-graduation-cap';
+      let title = 'Graduate Cluster Track';
+      let desc = 'Focus: Establishing natural product customer orders, retail margins, and hitting your first $500 – $1,000 monthly income rhythm.';
+      let border = 'border-emerald-200 bg-emerald-50/80';
+
+      if (proj >= 3000 || curr >= 3000 || bv >= 3000) {
+        cluster = 'High Potential';
+        badgeColor = 'bg-purple-100 text-purple-900 border-purple-300';
+        icon = 'fa-crown';
+        title = 'High Potential Leadership Track';
+        desc = 'Focus: Blue & Silver Diamond executive track, binary cycle velocity, and multi-hub expansion toward $3,000+ monthly cashflow.';
+        border = 'border-purple-200 bg-purple-50/80';
+      } else if (proj >= 1000 || curr >= 1000 || bv >= 1000) {
+        cluster = 'Middle Level';
+        badgeColor = 'bg-indigo-100 text-indigo-900 border-indigo-300';
+        icon = 'fa-bolt';
+        title = 'Middle Level Growth Track';
+        desc = 'Focus: Binary leg balance, team duplication, and scaling monthly performance to $1,000 – $3,000 consistency.';
+        border = 'border-indigo-200 bg-indigo-50/80';
+      }
+
+      card.className = `p-3 rounded-xl border ${border} transition-all duration-200`;
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg ${badgeColor} border flex items-center justify-center text-xs">
+              <i class="fa-solid ${icon}"></i>
+            </span>
+            <span class="text-xs font-black text-stone-900">${title}</span>
+          </div>
+          <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${badgeColor} border">${cluster}</span>
+        </div>
+        <p class="text-[11px] text-stone-600 leading-relaxed mb-2">${desc}</p>
+        <div class="pt-2 border-t border-stone-200/60 flex items-center justify-between text-[10px] text-stone-500 font-semibold">
+          <span><i class="fa-solid fa-clock-rotate-left mr-1 text-amber-600"></i> Milestone Rule:</span>
+          <span class="text-stone-700">Maintain target for <strong>3 consecutive months (t+3)</strong> to unlock exclusive <strong>${cluster} Masterclass</strong>!</span>
+        </div>
+      `;
+    }
+
+    // Call initial cluster preview
+    updateClusterPreview();
+
+    // Google Account Picker & Authentication Controller
+    function openGoogleModal() {
+      const modal = document.getElementById('google-account-modal');
+      const list = document.getElementById('google-accounts-list');
+      if (!modal || !list) return;
+
+      // Detect recently registered or active local accounts
+      const regEmail = localStorage.getItem('norland_registered_email') || '';
+      const regName = localStorage.getItem('norland_registered_name') || 'Registered Customer';
+
+      const knownAccounts = [];
+      if (regEmail) {
+        knownAccounts.push({ name: regName, email: regEmail, role: 'distributor', badge: 'Your Account' });
+      }
+
+      // Add default leadership / sample accounts
+      knownAccounts.push({ name: 'Edson Prucka', email: 'edson@norwell.com', role: 'superadmin', badge: 'Super Admin' });
+      knownAccounts.push({ name: 'Sarah Ochieng', email: 'sarah@norwell.com', role: 'distributor', badge: 'High Potential' });
+      knownAccounts.push({ name: 'Bob Lee', email: 'bob@norwell.com', role: 'distributor', badge: 'Middle Level' });
+      knownAccounts.push({ name: 'Grace Muthoni', email: 'grace@norwell.com', role: 'distributor', badge: 'Graduate' });
+
+      // De-duplicate by email
+      const seen = new Set();
+      const unique = knownAccounts.filter(a => {
+        if (seen.has(a.email.toLowerCase())) return false;
+        seen.add(a.email.toLowerCase());
+        return true;
+      });
+
+      list.innerHTML = unique.map(a => {
+        const initials = a.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        const isSuper = a.role === 'superadmin';
+        return `
+          <button type="button" onclick="executeGoogleSignIn('${a.email}')" class="w-full p-2.5 rounded-2xl hover:bg-stone-50 border border-stone-200/80 transition flex items-center justify-between gap-3 text-left group">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-9 h-9 rounded-full ${isSuper ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-700'} font-black text-xs flex items-center justify-center flex-shrink-0">
+                ${initials}
+              </span>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-stone-900 truncate group-hover:text-indigo-600 transition">${a.name}</p>
+                <p class="text-[11px] text-stone-500 font-mono truncate">${a.email}</p>
+              </div>
+            </div>
+            <span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full ${isSuper ? 'bg-amber-100 text-amber-800' : 'bg-stone-100 text-stone-600'} flex-shrink-0">
+              ${a.badge}
+            </span>
+          </button>
+        `;
+      }).join('') + `
+        <button type="button" onclick="toggleCustomGoogleEmail()" class="w-full p-2.5 rounded-2xl hover:bg-stone-50 border border-dashed border-stone-300 transition flex items-center gap-3 text-left text-xs font-bold text-stone-700">
+          <span class="w-9 h-9 rounded-full bg-stone-100 text-stone-500 flex items-center justify-center flex-shrink-0">
+            <i class="fa-solid fa-user-plus text-xs"></i>
+          </span>
+          <span>Use another Google account</span>
+        </button>
+      `;
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeGoogleModal() {
+      const modal = document.getElementById('google-account-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function toggleCustomGoogleEmail() {
+      const box = document.getElementById('google-custom-box');
+      if (box) {
+        box.classList.toggle('hidden');
+        if (!box.classList.contains('hidden')) {
+          document.getElementById('google-custom-email')?.focus();
+        }
+      }
+    }
+
+    function submitCustomGoogleEmail() {
+      const email = document.getElementById('google-custom-email')?.value?.trim();
+      if (!email) {
+        alert('Please enter your Google email address.');
+        return;
+      }
+      executeGoogleSignIn(email);
+    }
+
+    async function triggerGoogleSignIn() {
+      hideAuthError();
+      const typed = (document.getElementById('email')?.value || '').trim();
+      if (typed) {
+        // Direct one-click Google Sign-in using the entered email / Norland ID
+        await executeGoogleSignIn(typed);
+      } else {
+        // Open account chooser modal
+        openGoogleModal();
+      }
+    }
+
+    async function executeGoogleSignIn(email) {
+      closeGoogleModal();
+      hideAuthError();
+      const btn = document.getElementById('google-signin-btn');
+      const label = document.getElementById('google-btn-label');
+      const origText = label ? label.innerHTML : 'Sign in with Google';
+
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-80', 'cursor-wait');
+      }
+      if (label) {
+        label.innerHTML = SPIN + (email ? `Signing in as ${email}...` : 'Signing in with Google...');
+      }
+
+      try {
+        const { ok, data } = await NorwellApi.call('google_login', {
+          method: 'POST',
+          body: { email: email || '' }
+        });
+
+        if (!ok || data.status !== 'success') {
+          throw new Error(data.message || 'Google authentication was not completed.');
+        }
+
+        localStorage.setItem('norland_token', data.token);
+        localStorage.setItem('norland_user', JSON.stringify(data.user));
+
+        // Save last successful email
+        if (data.user && data.user.email) {
+          localStorage.setItem('norland_registered_email', data.user.email);
+          localStorage.setItem('norland_registered_name', data.user.name);
+        }
+
+        // Direct based on role: Super Admin to admin.html, Distributor to mockup.html
+        const targetPage = (data.user && data.user.role === 'superadmin') ? './admin.html' : './mockup.html';
+        window.location.href = targetPage;
+      } catch (err) {
+        showAuthError(err.message);
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-80', 'cursor-wait');
+        }
+        if (label) {
+          label.innerHTML = origText;
+        }
+      }
+    }
+
+    // Official Google Identity Services (GIS) Callback Handler
+    async function handleGoogleOAuthCredentialResponse(response) {
+      if (!response || !response.credential) return;
+      hideAuthError();
+      const btn = document.getElementById('google-signin-btn');
+      const label = document.getElementById('google-btn-label');
+      const origText = label ? label.innerHTML : 'Sign in with Google';
+
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-80', 'cursor-wait');
+      }
+      if (label) {
+        label.innerHTML = SPIN + 'Authenticating verified Google token...';
+      }
+
+      try {
+        const { ok, data } = await NorwellApi.call('google_login', {
+          method: 'POST',
+          body: { credential: response.credential }
+        });
+
+        if (!ok || data.status !== 'success') {
+          throw new Error(data.message || 'Google OAuth verification was not completed.');
+        }
+
+        localStorage.setItem('norland_token', data.token);
+        localStorage.setItem('norland_user', JSON.stringify(data.user));
+
+        if (data.user && data.user.email) {
+          localStorage.setItem('norland_registered_email', data.user.email);
+          localStorage.setItem('norland_registered_name', data.user.name);
+        }
+
+        const targetPage = (data.user && data.user.role === 'superadmin') ? './admin.html' : './mockup.html';
+        window.location.href = targetPage;
+      } catch (err) {
+        showAuthError(err.message);
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-80', 'cursor-wait');
+        }
+        if (label) {
+          label.innerHTML = origText;
+        }
+      }
+    }
+
+    // Dynamic Google GIS Client ID Hydration & Button Render
+    async function initGoogleOAuthClient() {
+      let clientId = '812345678901-norwell-google-oauth.apps.googleusercontent.com';
+      try {
+        const cfgRes = await NorwellApi.call('payment_config');
+        if (cfgRes && cfgRes.data && cfgRes.data.google_client_id) {
+          clientId = cfgRes.data.google_client_id;
+        }
+      } catch (e) {
+        // fallback to default client ID
+      }
+
+      const gIdOnload = document.getElementById('g_id_onload');
+      if (gIdOnload) {
+        gIdOnload.setAttribute('data-client_id', clientId);
+      }
+
+      let gsiAttempts = 0;
+      function checkAndRenderGsi() {
+        if (window.google && window.google.accounts && window.google.accounts.id) {
+          try {
+            google.accounts.id.initialize({
+              client_id: clientId,
+              callback: handleGoogleOAuthCredentialResponse,
+              auto_select: false,
+              cancel_on_tap_outside: true
+            });
+            const wrap = document.getElementById('google-gsi-button-wrap');
+            if (wrap) {
+              google.accounts.id.renderButton(wrap, {
+                theme: 'outline',
+                size: 'large',
+                type: 'standard',
+                text: 'signin_with',
+                shape: 'pill',
+                logo_alignment: 'left',
+                width: 340
+              });
+            }
+          } catch (err) {
+            console.warn('Google GSI button initialization note:', err);
+          }
+        } else if (gsiAttempts < 6) {
+          gsiAttempts++;
+          setTimeout(checkAndRenderGsi, 600);
+        }
+      }
+      checkAndRenderGsi();
+    }
+
+    initGoogleOAuthClient();
+
+    // Dynamic Country Hydration from API/LocalDB (syncs with Admin Dashboard)
+    async function populateRegistrationCountries() {
+      const select = document.getElementById('reg-country');
+      if (!select) return;
+      try {
+        const res = await NorwellApi.call('countries');
+        if (res.ok && res.data && Array.isArray(res.data.countries) && res.data.countries.length > 0) {
+          const currentVal = select.value || 'KE';
+          select.innerHTML = res.data.countries.map(c => `
+            <option value="${c.code}" ${c.code === currentVal ? 'selected' : ''}>${c.name} (${c.code})${c.hub_city ? ' - ' + c.hub_city : ''}</option>
+          `).join('');
+          if (!select.value && select.options.length > 0) {
+            select.selectedIndex = 0;
+          }
+        }
+      } catch (err) {
+        console.warn('Could not load countries for registration:', err);
+      }
+    }
+
+    populateRegistrationCountries();
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'norland_db_v2' || e.key === 'norwell_country_added' || e.key === 'norwell_db') {
+        populateRegistrationCountries();
+      }
+    });
+  </script>
+</body>
+</html>

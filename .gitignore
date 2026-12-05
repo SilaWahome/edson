@@ -1,0 +1,15 @@
+.env
+.env.*
+*.sqlite
+*.sqlite3
+*.log
+__pycache__/
+*.pyc
+node_modules/
+frontend/node_modules/
+frontend/dist/
+uploads/videos/tmp/
+uploads/videos/final/
+uploads/videos/posters/
+scratch/
+.vscode/

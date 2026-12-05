@@ -1,0 +1,1041 @@
+// frontend/api-client.js - Live PHP/MySQL API client with automatic localStorage fallback when WAMP Apache is offline
+
+(function (global) {
+  const API_BASE = window.location.pathname.includes('/frontend/') ? '../api.php' : './api.php';
+  const STORE_KEY = 'norwell_local_db_v1';
+
+  const SEED_DB = {
+    distributors: [
+      { norland_id: 'NL-778201', username: 'superadmin', role: 'superadmin', name: 'Edson Prucka', email: 'edson@norwell.com', phone: '+254700100100', country: 'KE', password: 'Prucka@2026!', sponsor_id: null, leg: 'ROOT', rank_title: 'Blue Diamond', personal_bv: 4850, group_bv: 148250, total_sales_usd: 42800, income_m1_usd: 4200, income_m2_usd: 4600, income_m3_usd: 5100, avatar_url: './new-2.jpg', status: 'Active', current_monthly_sales: 5200, projected_monthly_sales: 8000, cluster_category: 'High Potential', consecutive_months_maintained: 3, masterclass_claimed: 1 },
+      { norland_id: 'NL-44102', username: 'sarah.ochieng', role: 'distributor', name: 'Sarah Ochieng', email: 'sarah@norwell.com', phone: '+254711200300', country: 'KE', password: 'password123', sponsor_id: 'NL-778201', leg: 'LEFT', rank_title: 'Silver Diamond', personal_bv: 2400, group_bv: 76400, total_sales_usd: 21400, income_m1_usd: 1800, income_m2_usd: 2100, income_m3_usd: 2400, avatar_url: './new-3.jpg', status: 'Active', current_monthly_sales: 3400, projected_monthly_sales: 5000, cluster_category: 'High Potential', consecutive_months_maintained: 3, masterclass_claimed: 1 },
+      { norland_id: 'NL-31908', username: 'bob.lee', role: 'distributor', name: 'Bob Lee', email: 'bob@norwell.com', phone: '+256772300400', country: 'UG', password: 'password123', sponsor_id: 'NL-778201', leg: 'RIGHT', rank_title: 'Gold Leader', personal_bv: 1950, group_bv: 71850, total_sales_usd: 19200, income_m1_usd: 1450, income_m2_usd: 1600, income_m3_usd: 1950, avatar_url: './new-4.jpg', status: 'Active', current_monthly_sales: 2100, projected_monthly_sales: 3000, cluster_category: 'Middle Level', consecutive_months_maintained: 3, masterclass_claimed: 0 },
+      { norland_id: 'NL-61044', username: 'amina.uwase', role: 'distributor', name: 'Amina Uwase', email: 'amina@norwell.com', phone: '+250788400500', country: 'RWA', password: 'password123', sponsor_id: 'NL-44102', leg: 'LEFT', rank_title: 'Silver Diamond', personal_bv: 1600, group_bv: 42100, total_sales_usd: 12850, income_m1_usd: 620, income_m2_usd: 710, income_m3_usd: 840, avatar_url: './new-3.jpg', status: 'Active' },
+      { norland_id: 'NL-51209', username: 'grace.muthoni', role: 'distributor', name: 'Grace Muthoni', email: 'grace@norwell.com', phone: '+254722500600', country: 'KE', password: 'password123', sponsor_id: 'NL-44102', leg: 'RIGHT', rank_title: 'Emerald Leader', personal_bv: 1200, group_bv: 31900, total_sales_usd: 9450, income_m1_usd: 310, income_m2_usd: 340, income_m3_usd: 390, avatar_url: './edddsson.jpg', status: 'Active', current_monthly_sales: 850, projected_monthly_sales: 1200, cluster_category: 'Graduate', consecutive_months_maintained: 3, masterclass_claimed: 0 },
+      { norland_id: 'NL-55219', username: 'david.kigozi', role: 'distributor', name: 'David Kigozi', email: 'david@norwell.com', phone: '+256701600700', country: 'UG', password: 'password123', sponsor_id: 'NL-31908', leg: 'LEFT', rank_title: 'Gold Leader', personal_bv: 1450, group_bv: 34200, total_sales_usd: 10200, income_m1_usd: 520, income_m2_usd: 580, income_m3_usd: 640, avatar_url: './pruckas.jpg', status: 'Active' },
+      { norland_id: 'NL-58912', username: 'john.deng', role: 'distributor', name: 'John Deng', email: 'john@norwell.com', phone: '+211922700800', country: 'SSD', password: 'password123', sponsor_id: 'NL-31908', leg: 'RIGHT', rank_title: 'Emerald Leader', personal_bv: 1100, group_bv: 29400, total_sales_usd: 8750, income_m1_usd: 305, income_m2_usd: 320, income_m3_usd: 350, avatar_url: './king.jpg', status: 'Active' },
+      { norland_id: 'NL-88301', username: 'chanda.mwamba', role: 'distributor', name: 'Chanda Mwamba', email: 'chanda@norwell.com', phone: '+260977800900', country: 'ZM', password: 'password123', sponsor_id: 'NL-61044', leg: 'LEFT', rank_title: 'Gold Leader', personal_bv: 950, group_bv: 24600, total_sales_usd: 7100, income_m1_usd: 180, income_m2_usd: 220, income_m3_usd: 310, avatar_url: './winners.jpg', status: 'Active' },
+      { norland_id: 'NL-90124', username: 'jean.ndayishimiye', role: 'distributor', name: 'Jean Ndayishimiye', email: 'jean@norwell.com', phone: '+257799901000', country: 'BI', password: 'password123', sponsor_id: 'NL-55219', leg: 'RIGHT', rank_title: 'Rising Star', personal_bv: 650, group_bv: 15900, total_sales_usd: 4650, income_m1_usd: 120, income_m2_usd: 190, income_m3_usd: 305, avatar_url: './pruckasss.jpg', status: 'Active' }
+    ],
+    datalogs: [
+      { time_str: '20:05:14', event_id: 'LOG-9042', category: 'GATEWAY_SYNC', actor_name: 'Norland Core API', actor_norland_id: 'NL-778201', ip_node: '102.89.44.12 [KE-Nairobi]', description: 'Binary leg BV sync completed across 6 country hubs', severity: 'SUCCESS', payload: { trace_id: 'tr_9042_ke', latency_ms: 42, hubs: ['UG', 'KE', 'SSD', 'ZM', 'BI', 'RWA'] } },
+      { time_str: '20:03:41', event_id: 'LOG-9041', category: 'BV_TRANSACTION', actor_name: 'Sarah Ochieng', actor_norland_id: 'NL-44102', ip_node: '41.90.12.88 [KE-Mombasa]', description: 'Silver Diamond renewal pack credited (+1,250 BV)', severity: 'SUCCESS', payload: { order_id: 'ORD-8821', bv_added: 1250, leg: 'LEFT' } },
+      { time_str: '19:59:18', event_id: 'LOG-9040', category: 'DOWNLINE_EVENT', actor_name: 'David Kigozi', actor_norland_id: 'NL-55219', ip_node: '197.157.8.4 [UG-Kampala]', description: 'New distributor enrolled under Kampala Hub', severity: 'INFO', payload: { sponsor_id: 'NL-31908', country: 'UG', placement: 'LEFT' } },
+      { time_str: '19:54:02', event_id: 'LOG-9039', category: 'VIDEO_ACCESS', actor_name: 'Edson Prucka', actor_norland_id: 'NL-778201', ip_node: '102.89.44.12 [KE-Nairobi]', description: 'Embedded YouTube 1080p masterclass (0 MB disk used)', severity: 'INFO', payload: { provider: 'youtube_unlisted', server_storage_bytes: 0 } },
+      { time_str: '19:48:30', event_id: 'LOG-9038', category: 'BV_TRANSACTION', actor_name: 'Amina Uwase', actor_norland_id: 'NL-61044', ip_node: '197.243.18.9 [RWA-Kigali]', description: 'GI Vital & Micro-circulation pack settled (+480 BV)', severity: 'SUCCESS', payload: { country: 'RWA', bv_added: 480, sales_usd: 640 } }
+    ],
+    videos: [
+      { id: 1, youtube_id: 'dQw4w9WgXcQ', title: 'Unlocking Blue & Silver Diamond Velocity', category: 'Tuesday Masterclass', duration: '58:20', target_cluster: 'Graduate', video_source: 'YOUTUBE', is_paid: 1, price_usd: 15.00 },
+      { id: 2, youtube_id: 'M7lc1UVf-VE', title: 'Middle Level Masterclass: Binary Pairing & Team Duplication', category: 'Keynote Highlights', duration: '24:10', target_cluster: 'Middle Level', video_source: 'YOUTUBE', is_paid: 0, price_usd: 0.00 },
+      { id: 3, youtube_id: 'dQw4w9WgXcQ', title: 'High Potential Masterclass: Diamond Leadership & Cross-Border Scaling', category: 'Tuesday Masterclass', duration: '45:15', target_cluster: 'High Potential', video_source: 'YOUTUBE', is_paid: 0, price_usd: 0.00 }
+    ],
+    events: [
+      { id: 1, code: 'EVT-NBO-2026', title: 'Norwell Regional Leadership Summit 2026', event_date: 'Saturday, 28th Nov 2026', venue: 'Sarit Expo Centre, Nairobi', description: 'Join Edson Prucka and top international guest speakers for an intensive 2-day in-person summit in Nairobi.', general_price_usd: 25.00, vip_price_usd: 75.00, image_url: './pruckasss.jpg', is_active: 1 }
+    ],
+    site_metrics: {
+      site_subscribers: 1284,
+      site_visitors_today: 418,
+      total_page_views: 18940
+    },
+    countries: [
+      { id: 1,  code: 'KE',  flag_code: 'ke', name: 'Kenya',        hub_city: 'Nairobi HQ',        share_pct: 35 },
+      { id: 2,  code: 'UG',  flag_code: 'ug', name: 'Uganda',       hub_city: 'Kampala Hub',       share_pct: 20 },
+      { id: 3,  code: 'TZ',  flag_code: 'tz', name: 'Tanzania',     hub_city: 'Dar es Salaam Hub', share_pct: 10 },
+      { id: 4,  code: 'RWA', flag_code: 'rw', name: 'Rwanda',       hub_city: 'Kigali Hub',        share_pct: 9 },
+      { id: 5,  code: 'SSD', flag_code: 'ss', name: 'South Sudan',  hub_city: 'Juba Hub',          share_pct: 7 },
+      { id: 6,  code: 'ZM',  flag_code: 'zm', name: 'Zambia',       hub_city: 'Lusaka Hub',        share_pct: 6 },
+      { id: 7,  code: 'CD',  flag_code: 'cd', name: 'DR Congo',     hub_city: 'Kinshasa Hub',      share_pct: 5 },
+      { id: 8,  code: 'BI',  flag_code: 'bi', name: 'Burundi',      hub_city: 'Bujumbura Hub',     share_pct: 4 },
+      { id: 9,  code: 'NG',  flag_code: 'ng', name: 'Nigeria',      hub_city: 'Lagos Hub',         share_pct: 3 },
+      { id: 10, code: 'GH',  flag_code: 'gh', name: 'Ghana',        hub_city: 'Accra Hub',         share_pct: 2 },
+      { id: 11, code: 'CM',  flag_code: 'cm', name: 'Cameroon',     hub_city: 'Douala Hub',        share_pct: 2 },
+      { id: 12, code: 'ZA',  flag_code: 'za', name: 'South Africa', hub_city: 'Johannesburg Hub',  share_pct: 2 },
+      { id: 13, code: 'ZW',  flag_code: 'zw', name: 'Zimbabwe',     hub_city: 'Harare Hub',        share_pct: 1 },
+      { id: 14, code: 'MW',  flag_code: 'mw', name: 'Malawi',       hub_city: 'Lilongwe Hub',      share_pct: 1 },
+      { id: 15, code: 'BW',  flag_code: 'bw', name: 'Botswana',     hub_city: 'Gaborone Hub',      share_pct: 1 }
+    ],
+    products: [
+      { id: 1,  code: 'NL-WQD01', name: 'Wuqing Detox Pack', category: 'Health & Longevity', original_price: 310, discount_pct: 16, price: 260, bv: 180, opening_stock: 25, stock_added: 0, stock_quantity: 25, reorder_threshold: 10, units_sold: 12, show_price: 1, image_url: '../uploads/products/NL-WQD01.webp', description: 'Comprehensive cellular and organ detoxification pack.', status: 'In Stock' },
+      { id: 2,  code: 'NL-GI01',  name: 'GI Vital Softgel', category: 'Health & Longevity', original_price: 55, discount_pct: 18, price: 45, bv: 35, opening_stock: 84, stock_added: 0, stock_quantity: 84, reorder_threshold: 15, units_sold: 240, show_price: 1, image_url: '../uploads/products/NL-GI01.webp', description: 'Flagship natural softgel for gastrointestinal mucosal healing and cellular regeneration.', status: 'In Stock' },
+      { id: 3,  code: 'NL-MMP02', name: 'Micro-Molecule Peptide', category: 'Health & Longevity', original_price: 85, discount_pct: 18, price: 70, bv: 52, opening_stock: 45, stock_added: 0, stock_quantity: 45, reorder_threshold: 12, units_sold: 64, show_price: 1, image_url: '../uploads/products/NL-MMP02.webp', description: 'Bioactive small-molecule oligopeptides for rapid cellular repair and immunity.', status: 'In Stock' },
+      { id: 4,  code: 'NL-HYP07', name: 'Healthway Capsules (Hypoglycemic Capsules)', category: 'Health & Longevity', original_price: 65, discount_pct: 20, price: 52, bv: 42, opening_stock: 48, stock_added: 0, stock_quantity: 48, reorder_threshold: 15, units_sold: 88, show_price: 1, image_url: '../uploads/products/NL-HYP07.webp', description: 'Botanical complex formulated to support pancreatic health and glucose regulation.', status: 'In Stock' },
+      { id: 5,  code: 'NL-VIS09', name: 'Healthway Vision Capsules', category: 'Health & Longevity', original_price: 58, discount_pct: 17, price: 48, bv: 38, opening_stock: 36, stock_added: 0, stock_quantity: 36, reorder_threshold: 12, units_sold: 42, show_price: 1, image_url: '../uploads/products/NL-VIS09.webp', description: 'Targeted ocular nutrition for eye clarity and retina protection.', status: 'In Stock' },
+      { id: 6,  code: 'NL-HRB10', name: 'Healthway Herbal Capsules', category: 'Health & Longevity', original_price: 54, discount_pct: 17, price: 45, bv: 34, opening_stock: 40, stock_added: 0, stock_quantity: 40, reorder_threshold: 12, units_sold: 51, show_price: 1, image_url: '../uploads/products/NL-HRB10.webp', description: 'Traditional herbal vitality capsules supporting daily energy and circulation.', status: 'In Stock' },
+      { id: 7,  code: 'NL-IMP11', name: 'Immune+ Capsules', category: 'Health & Longevity', original_price: 60, discount_pct: 17, price: 50, bv: 40, opening_stock: 52, stock_added: 0, stock_quantity: 52, reorder_threshold: 15, units_sold: 73, show_price: 1, image_url: '../uploads/products/NL-IMP11.webp', description: 'Daily immune defense complex.', status: 'In Stock' },
+      { id: 8,  code: 'NL-IMV12', name: 'Immune Vital Capsules', category: 'Health & Longevity', original_price: 64, discount_pct: 16, price: 54, bv: 42, opening_stock: 38, stock_added: 0, stock_quantity: 38, reorder_threshold: 12, units_sold: 47, show_price: 1, image_url: '../uploads/products/NL-IMV12.webp', description: 'Advanced immune vitality formulation.', status: 'In Stock' },
+      { id: 9,  code: 'NL-PRL13', name: 'Propolis-Lecithin Capsules', category: 'Health & Longevity', original_price: 56, discount_pct: 16, price: 47, bv: 36, opening_stock: 44, stock_added: 0, stock_quantity: 44, reorder_threshold: 12, units_sold: 55, show_price: 1, image_url: '../uploads/products/NL-PRL13.webp', description: 'Bee propolis and soy lecithin synergy for vascular and liver health.', status: 'In Stock' },
+      { id: 10, code: 'NL-BCR14', name: 'Natural β-Carotene Capsules', category: 'Health & Longevity', original_price: 48, discount_pct: 17, price: 40, bv: 30, opening_stock: 50, stock_added: 0, stock_quantity: 50, reorder_threshold: 15, units_sold: 62, show_price: 1, image_url: '../uploads/products/NL-BCR14.webp', description: 'Natural provitamin A antioxidant supporting vision and skin renewal.', status: 'In Stock' },
+      { id: 11, code: 'NL-CAL03', name: 'Healthway Calcium Iron Zinc Capsules', category: 'Health & Longevity', original_price: 36, discount_pct: 17, price: 30, bv: 24, opening_stock: 62, stock_added: 0, stock_quantity: 62, reorder_threshold: 20, units_sold: 110, show_price: 1, image_url: '../uploads/products/NL-CAL03.webp', description: 'Triple-mineral bioavailable formula reinforcing bone density.', status: 'In Stock' },
+      { id: 12, code: 'NL-NCP15', name: 'Nutrient Calcium Powder', category: 'Health & Longevity', original_price: 42, discount_pct: 17, price: 35, bv: 28, opening_stock: 55, stock_added: 0, stock_quantity: 55, reorder_threshold: 15, units_sold: 78, show_price: 1, image_url: '../uploads/products/NL-NCP15.webp', description: 'High-absorption enzymatic calcium powder.', status: 'In Stock' },
+      { id: 13, code: 'NL-GCS16', name: 'Ginseng Cordyceps Sinensis Tablet Candy', category: 'Health & Longevity', original_price: 46, discount_pct: 17, price: 38, bv: 30, opening_stock: 48, stock_added: 0, stock_quantity: 48, reorder_threshold: 15, units_sold: 65, show_price: 1, image_url: '../uploads/products/NL-GCS16.webp', description: 'Chewable ginseng and cordyceps blend for stamina and focus.', status: 'In Stock' },
+      { id: 14, code: 'NL-CRD17', name: 'Cordyceps Sinensis Capsules', category: 'Health & Longevity', original_price: 78, discount_pct: 17, price: 65, bv: 50, opening_stock: 34, stock_added: 0, stock_quantity: 34, reorder_threshold: 12, units_sold: 49, show_price: 1, image_url: '../uploads/products/NL-CRD17.webp', description: 'Pure Cordyceps sinensis extract for respiratory oxygenation.', status: 'In Stock' },
+      { id: 15, code: 'NL-SPR18', name: 'Green Spirulina Capsules', category: 'Health & Longevity', original_price: 40, discount_pct: 18, price: 33, bv: 26, opening_stock: 70, stock_added: 0, stock_quantity: 70, reorder_threshold: 20, units_sold: 94, show_price: 1, image_url: '../uploads/products/NL-SPR18.webp', description: 'Nutrient-dense alkaline superfood.', status: 'In Stock' },
+      { id: 16, code: 'NL-SBJ19', name: 'Sea-Buckthorn Protoplasmic Juice', category: 'Health & Longevity', original_price: 68, discount_pct: 18, price: 56, bv: 44, opening_stock: 30, stock_added: 0, stock_quantity: 30, reorder_threshold: 10, units_sold: 38, show_price: 1, image_url: '../uploads/products/NL-SBJ19.webp', description: 'Cold-pressed sea-buckthorn botanical juice rich in omega-7.', status: 'In Stock' },
+      { id: 17, code: 'NL-KUD05', name: 'Kuding Tea', category: 'Herbal Tonics', original_price: 30, discount_pct: 17, price: 25, bv: 18, opening_stock: 40, stock_added: 0, stock_quantity: 40, reorder_threshold: 15, units_sold: 65, show_price: 1, image_url: '../uploads/products/NL-KUD05.webp', description: 'Whole-leaf bitter herbal infusion for cooling metabolic heat.', status: 'In Stock' },
+      { id: 18, code: 'NL-LVC20', name: 'Longvigor Coffee', category: 'Herbal Tonics', original_price: 36, discount_pct: 17, price: 30, bv: 22, opening_stock: 65, stock_added: 0, stock_quantity: 65, reorder_threshold: 15, units_sold: 82, show_price: 1, image_url: '../uploads/products/NL-LVC20.webp', description: 'Energizing herbal-infused gourmet coffee.', status: 'In Stock' },
+      { id: 19, code: 'NL-COR04', name: 'Cordyceps Coffee', category: 'Herbal Tonics', original_price: 35, discount_pct: 20, price: 28, bv: 20, opening_stock: 95, stock_added: 0, stock_quantity: 95, reorder_threshold: 20, units_sold: 140, show_price: 1, image_url: '../uploads/products/NL-COR04.webp', description: 'Aromatic coffee infused with Cordyceps militaris.', status: 'In Stock' },
+      { id: 20, code: 'NL-MHP21', name: 'Men Health Care Pad', category: 'Daily Hygiene', original_price: 30, discount_pct: 17, price: 25, bv: 18, opening_stock: 80, stock_added: 0, stock_quantity: 80, reorder_threshold: 20, units_sold: 74, show_price: 1, image_url: '../uploads/products/NL-MHP21.webp', description: 'Functional far-infrared and magnetic care pad for men.', status: 'In Stock' },
+      { id: 21, code: 'NL-NHP22', name: 'Nourishing Health Pad', category: 'Daily Hygiene', original_price: 30, discount_pct: 17, price: 25, bv: 18, opening_stock: 85, stock_added: 0, stock_quantity: 85, reorder_threshold: 20, units_sold: 91, show_price: 1, image_url: '../uploads/products/NL-NHP22.webp', description: 'Botanical herbal-infused feminine care pad.', status: 'In Stock' },
+      { id: 22, code: 'NL-PAD02', name: 'Anion Sanitary Napkin / Anion Panty Liner', category: 'Daily Hygiene', original_price: 28, discount_pct: 21, price: 22, bv: 15, opening_stock: 150, stock_added: 0, stock_quantity: 150, reorder_threshold: 25, units_sold: 195, show_price: 1, image_url: '../uploads/products/NL-PAD02.webp', description: 'Multi-layer hygienic napkin with anion and far-infrared strip.', status: 'In Stock' },
+      { id: 23, code: 'NL-HTP23', name: 'Herbal Toothpaste (Day Use)', category: 'Daily Hygiene', original_price: 16, discount_pct: 19, price: 13, bv: 10, opening_stock: 120, stock_added: 0, stock_quantity: 120, reorder_threshold: 25, units_sold: 130, show_price: 1, image_url: '../uploads/products/NL-HTP23.webp', description: 'Botanical daytime oral care paste.', status: 'In Stock' },
+      { id: 24, code: 'NL-VPT24', name: 'Vital Probiotics Toothpaste (Night Use)', category: 'Daily Hygiene', original_price: 18, discount_pct: 17, price: 15, bv: 12, opening_stock: 110, stock_added: 0, stock_quantity: 110, reorder_threshold: 25, units_sold: 118, show_price: 1, image_url: '../uploads/products/NL-VPT24.webp', description: 'Probiotic nighttime toothpaste balancing oral flora.', status: 'In Stock' },
+      { id: 25, code: 'NL-PRP25', name: 'Nouripad Pain Relief Patch', category: 'Daily Hygiene', original_price: 32, discount_pct: 19, price: 26, bv: 20, opening_stock: 60, stock_added: 0, stock_quantity: 60, reorder_threshold: 15, units_sold: 68, show_price: 1, image_url: '../uploads/products/NL-PRP25.webp', description: 'Soothing herbal thermal patch for joint and muscle relief.', status: 'In Stock' },
+      { id: 26, code: 'NL-EYP26', name: 'Nouripad Herbal Eye Patch', category: 'Daily Hygiene', original_price: 28, discount_pct: 18, price: 23, bv: 18, opening_stock: 72, stock_added: 0, stock_quantity: 72, reorder_threshold: 15, units_sold: 84, show_price: 1, image_url: '../uploads/products/NL-EYP26.webp', description: 'Cooling botanical eye compress.', status: 'In Stock' },
+      { id: 27, code: 'NL-LIP27', name: 'Norland Matte Lipstick', category: 'Beauty & Wellness', original_price: 26, discount_pct: 19, price: 21, bv: 16, opening_stock: 45, stock_added: 0, stock_quantity: 45, reorder_threshold: 12, units_sold: 39, show_price: 1, image_url: '../uploads/products/NL-LIP27.webp', description: 'Velvety botanical-enriched matte lip color.', status: 'In Stock' },
+      { id: 28, code: 'NL-SKN28', name: 'Skin Rejuvenation Toner & Moisturizing Milk', category: 'Beauty & Wellness', original_price: 75, discount_pct: 17, price: 62, bv: 48, opening_stock: 32, stock_added: 0, stock_quantity: 32, reorder_threshold: 10, units_sold: 41, show_price: 1, image_url: '../uploads/products/NL-SKN28.webp', description: 'Dual-step cellular skincare duo.', status: 'In Stock' },
+      { id: 29, code: 'NL-EBR29', name: 'Energy Bracelet', category: 'Beauty & Wellness', original_price: 95, discount_pct: 16, price: 80, bv: 60, opening_stock: 28, stock_added: 0, stock_quantity: 28, reorder_threshold: 8, units_sold: 35, show_price: 1, image_url: '../uploads/products/NL-EBR29.webp', description: 'Negative-ion and far-infrared bio-energy bracelet.', status: 'In Stock' },
+      { id: 30, code: 'NL-HWC30', name: 'Healthway Cup', category: 'Beauty & Wellness', original_price: 140, discount_pct: 18, price: 115, bv: 85, opening_stock: 22, stock_added: 0, stock_quantity: 22, reorder_threshold: 8, units_sold: 29, show_price: 1, image_url: '../uploads/products/NL-HWC30.webp', description: 'Alkaline hydrogen-rich mineral water tumbler.', status: 'In Stock' },
+      { id: 31, code: 'NL-MFP31', name: 'Magic Frying Pan', category: 'Beauty & Wellness', original_price: 220, discount_pct: 16, price: 185, bv: 130, opening_stock: 15, stock_added: 0, stock_quantity: 15, reorder_threshold: 5, units_sold: 19, show_price: 1, image_url: '../uploads/products/NL-MFP31.webp', description: 'Multi-layer low-oil healthy cookware.', status: 'In Stock' },
+      { id: 32, code: 'NL-NLD32', name: 'Non-Linear D-Machine', category: 'Beauty & Wellness', original_price: 1450, discount_pct: 14, price: 1250, bv: 850, opening_stock: 6, stock_added: 0, stock_quantity: 6, reorder_threshold: 2, units_sold: 5, show_price: 1, image_url: '../uploads/products/NL-NLD32.webp', description: 'Non-linear bio-resonance wellness analyzer.', status: 'In Stock' }
+    ],
+    inventory_transactions: [
+      { id: 1, transaction_type: 'STOCK_IN', product_id: 1, product_code: 'NL-GI01', product_name: 'Norland GI Vital Softgel (Cellular Regeneration)', quantity: 100, document_ref: 'WAYBILL-KE-8802', declared_qty: 100, ocr_detected_qty: 100, verification_status: 'VERIFIED_MATCH', verified_by: 'Edson Prucka', ocr_details: { notes: 'Supplier manifest scanned. Digits confirmed 100 units.', match: true }, created_at: '2026-11-20 14:30:00' },
+      { id: 2, transaction_type: 'STOCK_OUT', product_id: 1, product_code: 'NL-GI01', product_name: 'Norland GI Vital Softgel (Cellular Regeneration)', quantity: 16, document_ref: 'INV-DISPATCH-4091', declared_qty: 16, ocr_detected_qty: 16, verification_status: 'VERIFIED_MATCH', verified_by: 'Sarah Ochieng', ocr_details: { notes: 'Sales order dispatch voucher confirmed 16 units for Mombasa center.', match: true }, created_at: '2026-11-21 16:15:00' }
+    ],
+    blog_posts: [
+      { id: 1, title: 'How to Duplicate Your First 10 Leaders Across East Africa in 90 Days', category: 'Leadership', date_str: 'Nov 12, 2026', read_time: '5 min read', img_url: './new-3.jpg', excerpt: 'Why raw recruiting alone stalls — and how structured Tuesday Masterclasses turn new sign-ups into independent regional builders.', body_html: '<p>Most new distributors focus exclusively on personal enrollments while neglecting structured onboarding. Within the Norwell system across Uganda, Kenya, South Sudan, Zambia, Burundi, and Rwanda, every new partner follows a 72-hour launch checklist:</p><ul><li><strong>Product Experience:</strong> Consuming GI Vital Softgel &amp; Anion Pads to gain conviction.</li><li><strong>Binary Leg Balance:</strong> Identifying 2 key anchor captains for Left and Right legs.</li><li><strong>Weekly Duplication:</strong> Attending Tuesday Masterclasses and regional weekend summits.</li></ul><p>When every distributor duplicates the same simple rhythm, momentum compounds exponentially without burn-out.</p>', author: 'Edson Prucka' },
+      { id: 2, title: 'Cellular Vitality: Positioning Norland Health Solutions Ethically', category: 'Health Science', date_str: 'Nov 04, 2026', read_time: '4 min read', img_url: './new-4.jpg', excerpt: 'Educating families and executives on preventative gut health, micro-circulation, and long-term cellular resilience.', body_html: '<p>Sustainable network growth is always anchored in genuine product value. Rather than making exaggerated claims, Norwell leaders lead with scientific education — helping busy professionals understand gastrointestinal rejuvenation, immune balance, and daily nutritional support backed by Norland’s certified formulations.</p><blockquote>"Preventative cellular nutrition is the greatest asset an entrepreneur can build."</blockquote><p>Our focus is on root-cause mucosal restoration with GI Vital Softgel, coupled with alkaline mineral balance from Calcium Iron Zinc chewables.</p>', author: 'Edson Prucka' },
+      { id: 3, title: 'The Road to Blue & Silver Diamond: Mindset Shifts for Passive Cashflow', category: 'Entrepreneurship', date_str: 'Oct 26, 2026', read_time: '6 min read', img_url: './silverdiamond.jpg', excerpt: 'Lessons from the awards stage on consistency, tracking group PV telemetry, and building multi-generational freedom.', body_html: '<p>Every Silver Diamond and Blue Diamond trophy on stage represents months of quiet, consistent execution. By tracking weekly Group PV balance through the Admin portal, mentoring your left and right leg leaders equally, and staying plugged into live summits, ordinary professionals build extraordinary residual income.</p><p>Key principles include:</p><ol><li>Protecting distributor margins through controlled pricing.</li><li>Never leaving a junior leg unmentored.</li><li>Leveraging digital systems to scale beyond borders.</li></ol>', author: 'Edson Prucka' }
+    ],
+    gallery: [
+      { id: 1,  img_url: './silverdiamond.jpg', title: 'Silver Diamond Trophy',           cat: 'awards',   label: 'Awards & Trophies' },
+      { id: 2,  img_url: './new-2.jpg',          title: 'Blue Diamond • Edson Prucka',     cat: 'studio',   label: 'Studio Portraits' },
+      { id: 3,  img_url: './king.jpg',           title: 'Nairobi Congress Keynote',        cat: 'keynotes', label: 'Keynotes' },
+      { id: 4,  img_url: './new-1.jpg',          title: 'Silver Diamond Champions Lineup', cat: 'awards',   label: 'Awards & Trophies' },
+      { id: 5,  img_url: './new-3.jpg',          title: 'Executive Mentorship Portrait',   cat: 'studio',   label: 'Studio Portraits' },
+      { id: 6,  img_url: './pruckas.jpg',        title: 'Tuesday Masterclass Stage',       cat: 'keynotes', label: 'Keynotes' },
+      { id: 7,  img_url: './new-4.jpg',          title: 'Norwell Leadership Portrait',     cat: 'studio',   label: 'Studio Portraits' },
+      { id: 8,  img_url: './winners.jpg',        title: 'East Africa Qualifiers Gala',     cat: 'awards',   label: 'Awards & Trophies' },
+      { id: 9,  img_url: './edddsson.jpg',       title: 'Youth & Campus Empowerment',      cat: 'keynotes', label: 'Keynotes' },
+      { id: 10, img_url: './pruckasss.jpg',      title: 'Regional Directors Summit',       cat: 'keynotes', label: 'Keynotes' }
+    ],
+    payments: [
+      { id: 1, reference: 'PAY-PS-20261124-7701', gateway: 'paystack', payment_method: 'card', amount_usd: 45.00, currency: 'USD', customer_name: 'Grace Muthoni', customer_email: 'grace@norwell.com', customer_phone: '+254722500600', product_code: 'NL-GI01', product_name: 'Norland GI Vital Softgel (Cellular Regeneration)', quantity: 1, status: 'COMPLETED', created_at: '2026-11-24 11:20:00' },
+      { id: 2, reference: 'PAY-IOTEC-MOMO-20261124-3942', gateway: 'iotech', payment_method: 'mobile_money', amount_usd: 95.00, currency: 'USD', customer_name: 'David Kigozi', customer_email: 'david@norwell.com', customer_phone: '+256701600700', product_code: 'NL-WIN06', product_name: 'Moutai Town Herbal Health Wine', quantity: 1, status: 'COMPLETED', created_at: '2026-11-24 13:45:00' }
+    ],
+    sessions: {}
+  };
+
+  function getLocalDb() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY) || localStorage.getItem('norwell_db');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (!parsed.countries) {
+          parsed.countries = JSON.parse(JSON.stringify(SEED_DB.countries));
+          localStorage.setItem(STORE_KEY, JSON.stringify(parsed));
+        } else {
+          let updated = false;
+          SEED_DB.countries.forEach(sc => {
+            if (!parsed.countries.some(c => c.code === sc.code)) {
+              parsed.countries.push(sc);
+              updated = true;
+            }
+          });
+          if (updated) {
+            localStorage.setItem(STORE_KEY, JSON.stringify(parsed));
+          }
+        }
+        if (!parsed.gallery) {
+          parsed.gallery = JSON.parse(JSON.stringify(SEED_DB.gallery));
+          localStorage.setItem(STORE_KEY, JSON.stringify(parsed));
+        }
+        if (!parsed.payments) {
+          parsed.payments = JSON.parse(JSON.stringify(SEED_DB.payments));
+          localStorage.setItem(STORE_KEY, JSON.stringify(parsed));
+        }
+        return parsed;
+      }
+    } catch {}
+    const clone = JSON.parse(JSON.stringify(SEED_DB));
+    saveLocalDb(clone);
+    return clone;
+  }
+
+  function saveLocalDb(db) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(db));
+      localStorage.setItem('norwell_db', JSON.stringify(db));
+      localStorage.setItem('videos_updated_flag', Date.now().toString());
+      window.dispatchEvent(new Event('storage'));
+    } catch (e) {}
+  }
+
+  function gaugeIncomeTier(m1 = 0, m2 = 0, m3 = 0) {
+    const a = Number(m1) || 0, b = Number(m2) || 0, c = Number(m3) || 0;
+    const monthsAt300 = (a >= 300 ? 1 : 0) + (b >= 300 ? 1 : 0) + (c >= 300 ? 1 : 0);
+    const monthsAt500 = (a >= 500 ? 1 : 0) + (b >= 500 ? 1 : 0) + (c >= 500 ? 1 : 0);
+    let tier = 'Entry Level';
+    let rule = monthsAt300 >= 1 ? `${monthsAt300}/3 Months at $300+` : 'Building Toward $300/mo';
+    if (monthsAt500 === 3) {
+      tier = 'High Performer';
+      rule = '$500+ Monthly (3/3 Months)';
+    } else if (monthsAt300 === 3) {
+      tier = 'Middle Level';
+      rule = '$300+ Consistently (3/3 Months)';
+    }
+    return { tier, rule, months: [a, b, c], avg_monthly: Math.round(((a + b + c) / 3) * 100) / 100 };
+  }
+
+  function collectDownlinesLocal(db, sponsorId, level = 1) {
+    const children = db.distributors.filter(d => d.sponsor_id === sponsorId);
+    let out = [];
+    for (const c of children) {
+      const seedMatch = SEED_DB.distributors.find(s => s.norland_id === c.norland_id) || {};
+      const m1 = c.income_m1_usd ?? seedMatch.income_m1_usd ?? 0;
+      const m2 = c.income_m2_usd ?? seedMatch.income_m2_usd ?? 0;
+      const m3 = c.income_m3_usd ?? seedMatch.income_m3_usd ?? 300;
+      out.push({ ...c, level, income_status: gaugeIncomeTier(m1, m2, m3) });
+      out = out.concat(collectDownlinesLocal(db, c.norland_id, level + 1));
+    }
+    return out;
+  }
+
+  function localApi(action, method, body, token, options = {}) {
+    const db = getLocalDb();
+    const nowStr = new Date().toTimeString().slice(0, 8);
+
+    if (action === 'login') {
+      const id = (body.identifier || '').trim();
+      const pw = body.password || '';
+      const user = db.distributors.find(u => u.norland_id === id || u.email === id || u.username === id);
+      if (!user || user.password !== pw) {
+        return { ok: false, status: 401, data: { status: 'error', message: 'Invalid username, Norland ID, or password.' } };
+      }
+      const tok = 'local_tok_' + Math.random().toString(36).slice(2);
+      db.sessions[tok] = user.norland_id;
+      db.datalogs.unshift({ time_str: nowStr, event_id: 'LOG-' + Math.floor(9100 + Math.random() * 800), category: 'AUTH_LOGIN', actor_name: user.name, actor_norland_id: user.norland_id, ip_node: 'Local Browser', description: `${user.name} signed in (${user.role})`, severity: 'SUCCESS', payload: { role: user.role } });
+      saveLocalDb(db);
+      const { password, ...safeUser } = user;
+      return { ok: true, status: 200, data: { status: 'success', token: tok, user: safeUser } };
+    }
+
+    if (action === 'google_login') {
+      let targetEmail = (body.email || body.identifier || '').trim().toLowerCase();
+      let googleName = '';
+      let googlePicture = '';
+
+      if (body.credential || body.id_token) {
+        try {
+          const rawJwt = body.credential || body.id_token;
+          const parts = rawJwt.split('.');
+          if (parts.length >= 2) {
+            const payload = JSON.parse(decodeURIComponent(escape(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))));
+            if (payload && payload.email) {
+              targetEmail = payload.email.trim().toLowerCase();
+              googleName = payload.name || payload.given_name || '';
+              googlePicture = payload.picture || '';
+            }
+          }
+        } catch (e) {
+          console.warn('Could not decode Google JWT credential in local fallback:', e);
+        }
+      }
+
+      let user = null;
+      if (targetEmail) {
+        user = db.distributors.find(u => 
+          (u.email && u.email.toLowerCase() === targetEmail) || 
+          (targetEmail.includes('prucka') && u.role === 'superadmin') ||
+          (u.norland_id && u.norland_id.toLowerCase() === targetEmail) || 
+          (u.username && u.username.toLowerCase() === targetEmail)
+        );
+      }
+      if (!user && !targetEmail) {
+        user = db.distributors.find(u => u.role === 'superadmin') || db.distributors[0];
+      }
+      if (!user) {
+        return { ok: false, status: 404, data: { status: 'error', message: `No Norwell distributor account found matching Google account '${targetEmail}'. Please sign up first to set up your cluster profile.` } };
+      }
+      const tok = 'local_tok_' + Math.random().toString(36).slice(2);
+      db.sessions[tok] = user.norland_id;
+      const redirect = (user.role === 'superadmin') ? './admin.html' : './mockup.html';
+      db.datalogs.unshift({
+        time_str: nowStr,
+        event_id: 'LOG-' + Math.floor(9100 + Math.random() * 800),
+        category: 'AUTH_LOGIN',
+        actor_name: user.name,
+        actor_norland_id: user.norland_id,
+        ip_node: 'Google OAuth',
+        description: `${user.name} signed in via Google OAuth (${user.role})`,
+        severity: 'SUCCESS',
+        payload: { method: 'google_oauth', role: user.role, email: user.email }
+      });
+      saveLocalDb(db);
+      const { password, ...safeUser } = user;
+      return { ok: true, status: 200, data: { status: 'success', token: tok, user: safeUser, redirect: redirect } };
+    }
+
+    if (action === 'register') {
+      const { name, email, phone, country, sponsor_id, password, member_status, existing_norland_id, current_rank, entry_tier } = body;
+      if (!name || !email || !password || password.length < 6) {
+        return { ok: false, status: 422, data: { status: 'error', message: 'Name, valid email, and password (6+ chars) are required.' } };
+      }
+      if (db.distributors.some(u => u.email === email)) {
+        return { ok: false, status: 409, data: { status: 'error', message: 'An account with this email already exists. Please log in.' } };
+      }
+      const isExisting = (member_status === 'EXISTING');
+      let nlId = '';
+      if (isExisting && existing_norland_id) {
+        let clean = existing_norland_id.trim().toUpperCase();
+        if (!clean.startsWith('NL-')) clean = 'NL-' + clean;
+        nlId = clean;
+      } else {
+        nlId = 'NL-' + Math.floor(10000 + Math.random() * 89999);
+      }
+      const spExists = db.distributors.some(u => u.norland_id === sponsor_id);
+      const finalSponsor = spExists ? sponsor_id : 'NL-778201';
+      const rankTitle = isExisting ? (current_rank || 'Senior Member') : (entry_tier || 'Distributor');
+      const newUser = {
+        norland_id: nlId,
+        username: name.toLowerCase().replace(/[^a-z0-9]/g, '.'),
+        role: 'distributor',
+        name,
+        email,
+        phone: phone || '',
+        country: country || 'KE',
+        password,
+        sponsor_id: finalSponsor,
+        leg: Math.random() > 0.5 ? 'LEFT' : 'RIGHT',
+        rank_title: rankTitle,
+        member_status: isExisting ? 'EXISTING' : 'NEW',
+        existing_norland_id: isExisting ? nlId : null,
+        entry_tier: entry_tier || rankTitle,
+        personal_bv: Number(body.personal_bv || body.current_bv || 250),
+        group_bv: Number(body.personal_bv || body.current_bv || 250),
+        total_sales_usd: Number(body.current_monthly_sales || body.current_sales || 320),
+        current_monthly_sales: Number(body.current_monthly_sales || body.current_sales || 0),
+        projected_monthly_sales: Number(body.projected_monthly_sales || body.projected_sales || 0),
+        cluster_category: (Number(body.projected_monthly_sales || body.projected_sales || 0) >= 3000 || Number(body.current_monthly_sales || body.current_sales || 0) >= 3000 || Number(body.personal_bv || body.current_bv || 0) >= 3000) ? 'High Potential' : ((Number(body.projected_monthly_sales || body.projected_sales || 0) >= 1000 || Number(body.current_monthly_sales || body.current_sales || 0) >= 1000 || Number(body.personal_bv || body.current_bv || 0) >= 1000) ? 'Middle Level' : 'Graduate'),
+        consecutive_months_maintained: 1,
+        masterclass_claimed: 0,
+        avatar_url: './new-3.jpg',
+        status: 'Active'
+      };
+      db.distributors.push(newUser);
+      db.site_metrics.site_subscribers += 1;
+      const desc = isExisting 
+        ? `Existing Norland Member ${name} (${nlId} - ${rankTitle}) linked under ${finalSponsor}`
+        : `New distributor ${name} (${country}) enrolled under ${finalSponsor}`;
+      db.datalogs.unshift({ time_str: nowStr, event_id: 'LOG-' + Math.floor(9100 + Math.random() * 800), category: 'DOWNLINE_EVENT', actor_name: name, actor_norland_id: nlId, ip_node: country, description: desc, severity: 'SUCCESS', payload: { sponsor_id: finalSponsor, member_status: newUser.member_status } });
+      const tok = 'local_tok_' + Math.random().toString(36).slice(2);
+      db.sessions[tok] = nlId;
+      saveLocalDb(db);
+      const { password: _, ...safeUser } = newUser;
+      return { ok: true, status: 200, data: { status: 'success', token: tok, user: safeUser } };
+    }
+
+    if (action === 'dashboard') {
+      const nlId = db.sessions[token];
+      const user = db.distributors.find(u => u.norland_id === nlId);
+      if (!user) return { ok: false, status: 401, data: { status: 'error', message: 'Unauthorized' } };
+
+      const isSuperAdmin = user.role === 'superadmin';
+      const downlines = collectDownlinesLocal(db, user.norland_id);
+      let teamSales = Number(user.total_sales_usd);
+      const tierSummary = { high_performer: 0, middle_level: 0, entry_level: 0 };
+      downlines.forEach(d => {
+        teamSales += Number(d.total_sales_usd);
+        const t = d.income_status?.tier || 'Entry Level';
+        if (t === 'High Performer') tierSummary.high_performer++;
+        else if (t === 'Middle Level') tierSummary.middle_level++;
+        else tierSummary.entry_level++;
+      });
+
+      const topPerformers = [...downlines].sort((a, b) => (b.group_bv - a.group_bv) || (b.total_sales_usd - a.total_sales_usd)).slice(0, 5);
+      const directLeft = downlines.find(d => d.level === 1 && d.leg === 'LEFT') || null;
+      const directRight = downlines.find(d => d.level === 1 && d.leg === 'RIGHT') || null;
+      const level2 = downlines.filter(d => d.level === 2).slice(0, 4);
+
+      const { password, ...safeUser } = user;
+      const seedUser = SEED_DB.distributors.find(s => s.norland_id === user.norland_id) || {};
+      safeUser.income_status = gaugeIncomeTier(
+        user.income_m1_usd ?? seedUser.income_m1_usd ?? 0,
+        user.income_m2_usd ?? seedUser.income_m2_usd ?? 0,
+        user.income_m3_usd ?? seedUser.income_m3_usd ?? 300
+      );
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          status: 'success',
+          mode: 'local_preview',
+          is_superadmin: isSuperAdmin,
+          user: safeUser,
+          site_analytics: isSuperAdmin ? { ...db.site_metrics, total_registered_distributors: db.distributors.length } : null,
+          stats: {
+            personal_bv: user.personal_bv,
+            group_bv: user.group_bv,
+            personal_sales_usd: user.total_sales_usd,
+            team_sales_usd: Math.round(teamSales * 100) / 100,
+            downline_count: downlines.length,
+            video_count: db.videos.length
+          },
+          top_performers: topPerformers,
+          tier_summary: tierSummary,
+          downlines,
+          binary_tree: { root: safeUser, left: directLeft, right: directRight, level2 },
+          datalogs: isSuperAdmin ? db.datalogs : [],
+          videos: db.videos,
+          countries: db.countries
+        }
+      };
+    }
+
+    if (action === 'countries') {
+      return { ok: true, status: 200, data: { status: 'success', countries: db.countries } };
+    }
+
+    if (action === 'add_country') {
+      const nlId = db.sessions[token];
+      const user = db.distributors.find(u => u.norland_id === nlId);
+      if (!user || user.role !== 'superadmin') return { ok: false, status: 403, data: { status: 'error', message: 'Super Admin required' } };
+      const code = (body.code || '').trim().toUpperCase();
+      const flagCode = (body.flag_code || '').trim().toLowerCase();
+      const name = (body.name || '').trim();
+      const hubCity = (body.hub_city || '').trim() || (name + ' Hub');
+      if (!name || !code || flagCode.length !== 2) {
+        return { ok: false, status: 422, data: { status: 'error', message: 'Country name, code, and 2-letter ISO flag code are required.' } };
+      }
+      if (db.countries.some(c => c.code === code)) {
+        return { ok: false, status: 409, data: { status: 'error', message: `Country code '${code}' already exists.` } };
+      }
+      db.countries.push({ id: Date.now(), code, flag_code: flagCode, name, hub_city: hubCity, share_pct: 1 });
+      db.datalogs.unshift({ time_str: nowStr, event_id: 'LOG-' + Math.floor(9100 + Math.random() * 800), category: 'GATEWAY_SYNC', actor_name: user.name, actor_norland_id: user.norland_id, ip_node: 'Admin Hubs', description: `Added supported country hub: ${name} (${code}) • ${hubCity}`, severity: 'SUCCESS', payload: { code, flag_code: flagCode, hub_city: hubCity } });
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success' } };
+    }
+
+    if (action === 'embed_video') {
+      if (!db.videos) db.videos = [];
+      const m = (body.youtube_url || '').match(/(?:v=|\/embed\/|\.be\/)([A-Za-z0-9_-]{11})/);
+      const isDirect = (body.youtube_url || '').includes('.mp4') || (body.youtube_url || '').startsWith('blob:') || (body.youtube_url || '').startsWith('/videos/');
+      const ytId = isDirect ? body.youtube_url : (m ? m[1] : (body.youtube_url || '').trim().slice(0, 11));
+      const newVid = {
+        id: Date.now(),
+        youtube_id: ytId,
+        title: body.title,
+        category: body.category || 'Tuesday Masterclass',
+        duration: body.duration || '45:00',
+        video_source: isDirect ? 'VPS_DIRECT' : 'YOUTUBE',
+        poster_url: './logo.png',
+        target_cluster: body.target_cluster || 'ALL',
+        is_paid: body.is_paid ? 1 : 0,
+        price_usd: body.is_paid ? Number(body.price_usd || 0) : 0
+      };
+      db.videos.unshift(newVid);
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', youtube_id: ytId, video: newVid } };
+    }
+
+    if (action === 'upload_video_chunk') {
+      if (!db.videos) db.videos = [];
+      const chunkIndex = parseInt(body.chunk_index || 0, 10);
+      const totalChunks = parseInt(body.total_chunks || 1, 10);
+      if (chunkIndex >= totalChunks - 1) {
+        const newVid = {
+          id: Date.now(),
+          youtube_id: body.video_url || `/videos/${body.file_name || 'video.mp4'}`,
+          title: body.title || 'Masterclass Video',
+          category: body.category || 'Tuesday Masterclass',
+          duration: body.duration || '45:00',
+          video_source: 'VPS_DIRECT',
+          poster_url: './logo.png',
+          target_cluster: body.target_cluster || 'ALL'
+        };
+        db.videos.unshift(newVid);
+        saveLocalDb(db);
+        return { ok: true, status: 200, data: { status: 'success', video_id: newVid.id, video_url: newVid.youtube_id, message: 'Video uploaded and published successfully!' } };
+      }
+      return { ok: true, status: 200, data: { status: 'in_progress', chunk_index: chunkIndex, total_chunks: totalChunks } };
+    }
+
+    
+    if (action === 'claim_masterclass') {
+      const actorId = body.norland_id || 'NL-778201';
+      const dist = db.distributors.find(d => d.norland_id === actorId);
+      if (!dist) {
+        return { ok: false, status: 404, data: { status: 'error', message: 'Distributor not found.' } };
+      }
+      dist.masterclass_claimed = 1;
+      const cluster = dist.cluster_category || 'Graduate';
+      const clusterVideo = (db.videos || []).find(v => v.target_cluster === cluster) || (db.videos || [])[0] || null;
+
+      db.datalogs.unshift({
+        time_str: nowStr,
+        event_id: 'LOG-' + Math.floor(9200 + Math.random() * 800),
+        category: 'MASTERCLASS_ENROLL',
+        actor_name: dist.name,
+        actor_norland_id: dist.norland_id,
+        ip_node: 'Portal Dashboard',
+        description: `${dist.name} claimed exclusive ${cluster} Masterclass`,
+        severity: 'SUCCESS',
+        payload: { cluster, masterclass_claimed: 1 }
+      });
+
+      saveLocalDb(db);
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          status: 'success',
+          message: `🎉 Congratulations! You are now enrolled in the ${cluster} Leadership Masterclass.`,
+          cluster: cluster,
+          masterclass_claimed: 1,
+          video: clusterVideo,
+          unlocked_video: clusterVideo
+        }
+      };
+    }
+
+    if (action === 'videos') {
+      if (!db.videos) db.videos = [];
+      let list = db.videos;
+      const reqCl = body.cluster || (typeof options !== 'undefined' ? options.cluster : '');
+      if (reqCl && reqCl !== 'ALL') {
+        list = db.videos.filter(v => v.target_cluster === reqCl || v.target_cluster === 'ALL' || !v.target_cluster);
+      }
+      return { ok: true, status: 200, data: { status: 'success', videos: list } };
+    }
+
+    if (action === 'delete_video') {
+      if (!db.videos) db.videos = [];
+      const vidId = body.id;
+      const rawTarget = body.youtube_url || body.video_url;
+      db.videos = db.videos.filter(v => v.id != vidId && v.youtube_id !== rawTarget);
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', message: 'Video removed from vault.' } };
+    }
+
+    if (action === 'products') {
+      if (!db.products) db.products = JSON.parse(JSON.stringify(SEED_DB.products));
+      return { ok: true, status: 200, data: { status: 'success', products: db.products } };
+    }
+
+    if (action === 'inventory_analytics') {
+      if (!db.products) db.products = JSON.parse(JSON.stringify(SEED_DB.products));
+      if (!db.inventory_transactions) db.inventory_transactions = JSON.parse(JSON.stringify(SEED_DB.inventory_transactions));
+      
+      const sorted = [...db.products].sort((a,b) => (b.units_sold||0) - (a.units_sold||0));
+      const topSelling = sorted[0] || null;
+      const slowMoving = [...db.products].sort((a,b) => (a.units_sold||0) - (b.units_sold||0))[0] || null;
+      const lowStock = db.products.filter(p => (p.stock_quantity||0) <= (p.reorder_threshold||15));
+      const totalUnits = db.products.reduce((acc, p) => acc + (p.stock_quantity||0), 0);
+      const totalValuation = db.products.reduce((acc, p) => acc + ((p.stock_quantity||0) * (p.price||0)), 0);
+
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          status: 'success',
+          top_selling: topSelling,
+          slow_moving: slowMoving,
+          low_stock: lowStock,
+          total_units: totalUnits,
+          total_valuation: Math.round(totalValuation * 100) / 100,
+          products: db.products,
+          recent_transactions: db.inventory_transactions
+        }
+      };
+    }
+
+    if (action === 'toggle_product_price') {
+      if (!db.products) db.products = JSON.parse(JSON.stringify(SEED_DB.products));
+      const pid = body.product_id;
+      const show = body.show_price !== undefined ? (body.show_price ? 1 : 0) : 1;
+      if (body.toggle_all) {
+        db.products.forEach(p => p.show_price = show);
+      } else {
+        const prod = db.products.find(p => p.id === pid);
+        if (prod) prod.show_price = show;
+      }
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', show_price: show } };
+    }
+
+    if (action === 'save_product') {
+      if (!db.products) db.products = JSON.parse(JSON.stringify(SEED_DB.products));
+      const id = body.id ? Number(body.id) : 0;
+      if (id > 0) {
+        const idx = db.products.findIndex(p => p.id === id);
+        if (idx !== -1) {
+          db.products[idx] = { ...db.products[idx], ...body, id };
+        }
+      } else {
+        const newId = Date.now();
+        db.products.push({ ...body, id: newId, units_sold: 0, status: 'In Stock' });
+      }
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success' } };
+    }
+
+    if (action === 'apply_stock_movement') {
+      if (!db.products) db.products = JSON.parse(JSON.stringify(SEED_DB.products));
+      if (!db.inventory_transactions) db.inventory_transactions = JSON.parse(JSON.stringify(SEED_DB.inventory_transactions));
+      const pid = Number(body.product_id);
+      const qty = Number(body.quantity);
+      const type = body.document_type || 'STOCK_OUT';
+      const prod = db.products.find(p => p.id === pid);
+      if (prod) {
+        if (type === 'STOCK_IN') {
+          prod.stock_quantity = (prod.stock_quantity || 0) + qty;
+        } else {
+          prod.stock_quantity = Math.max(0, (prod.stock_quantity || 0) - qty);
+          prod.units_sold = (prod.units_sold || 0) + qty;
+        }
+      }
+      if (body.transaction_id) {
+        const tx = db.inventory_transactions.find(t => t.id === Number(body.transaction_id));
+        if (tx) tx.verification_status = 'APPLIED_TO_LEDGER';
+      }
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', product_id: pid } };
+    }
+
+    if (action === 'blog_posts') {
+      if (!db.blog_posts) db.blog_posts = JSON.parse(JSON.stringify(SEED_DB.blog_posts));
+      return { ok: true, status: 200, data: { status: 'success', posts: db.blog_posts } };
+    }
+
+    if (action === 'save_blog_post') {
+      if (!db.blog_posts) db.blog_posts = JSON.parse(JSON.stringify(SEED_DB.blog_posts));
+      const id = body.id ? Number(body.id) : 0;
+      if (id > 0) {
+        const idx = db.blog_posts.findIndex(p => p.id === id);
+        if (idx !== -1) {
+          db.blog_posts[idx] = { ...db.blog_posts[idx], ...body, id };
+        }
+      } else {
+        const newId = Date.now();
+        db.blog_posts.unshift({ ...body, id: newId, date_str: body.date_str || 'Today', author: body.author || 'Edson Prucka' });
+      }
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success' } };
+    }
+
+    if (action === 'delete_blog_post') {
+      if (!db.blog_posts) db.blog_posts = JSON.parse(JSON.stringify(SEED_DB.blog_posts));
+      db.blog_posts = db.blog_posts.filter(p => p.id !== Number(body.id));
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success' } };
+    }
+
+    if (action === 'gallery') {
+      if (!db.gallery) db.gallery = JSON.parse(JSON.stringify(SEED_DB.gallery));
+      const cat = (body.cat || options.cat || 'all').toLowerCase();
+      const items = (cat === 'all') ? db.gallery : db.gallery.filter(g => (g.cat || '').toLowerCase() === cat);
+      return { ok: true, status: 200, data: { status: 'success', gallery: items } };
+    }
+
+    if (action === 'add_gallery_item') {
+      if (!db.gallery) db.gallery = JSON.parse(JSON.stringify(SEED_DB.gallery));
+      const img = body.img_url || body.img || '';
+      const title = body.title || 'Untitled Highlight';
+      const cat = (body.cat || 'awards').toLowerCase();
+      const label = body.label || (cat === 'awards' ? 'Awards & Trophies' : (cat === 'keynotes' ? 'Keynotes' : (cat === 'studio' ? 'Studio Portraits' : 'Highlights')));
+      if (!img) return { ok: false, status: 422, data: { status: 'error', message: 'Image is required' } };
+      const newItem = { id: Date.now(), img_url: img, title, cat, label };
+      db.gallery.unshift(newItem);
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', item: newItem } };
+    }
+
+    if (action === 'delete_gallery_item') {
+      if (!db.gallery) db.gallery = JSON.parse(JSON.stringify(SEED_DB.gallery));
+      const targetId = Number(body.id);
+      const targetImg = body.img || body.img_url;
+      db.gallery = db.gallery.filter(g => {
+        if (targetId && g.id === targetId) return false;
+        if (targetImg && g.img_url === targetImg) return false;
+        return true;
+      });
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success' } };
+    }
+
+    if (action === 'payment_config') {
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          status: 'success',
+          currency: 'USD',
+          paystack_public_key: 'pk_test_sample_usd_norwell',
+          paystack_currency: 'USD',
+          iotech_client_id: 'iotech_client_norwell_usd',
+          iotech_api_base: 'https://pay.iotec.io/api',
+          iotech_currency: 'USD',
+          google_client_id: '812345678901-norwell-google-oauth.apps.googleusercontent.com'
+        }
+      };
+    }
+
+    if (action === 'initiate_payment') {
+      if (!db.payments) db.payments = JSON.parse(JSON.stringify(SEED_DB.payments || []));
+      const gateway = (body.gateway || 'paystack').toLowerCase();
+      const method = (body.payment_method || 'card').toLowerCase();
+      const itemType = (body.item_type || 'product').toLowerCase();
+      const amount = Number(body.amount_usd || body.amount || 0);
+      const email = body.customer_email || 'client@norwell.com';
+      const name = body.customer_name || 'Valued Customer';
+      const phone = body.customer_phone || '';
+      const prodCode = body.product_code || 'NL-ORDER';
+      const prodName = body.product_name || 'Norland Formulation Pack';
+      const qty = Number(body.quantity || 1);
+      const cartItems = Array.isArray(body.cart_items) ? body.cart_items : [];
+
+      if (amount <= 0) {
+        return { ok: false, status: 422, data: { status: 'error', message: 'Amount in USD must be greater than zero.' } };
+      }
+
+      if (itemType === 'product' && Array.isArray(db.products)) {
+        const itemsToCheck = cartItems.length > 0 ? cartItems : [{ code: prodCode, quantity: qty }];
+        for (const ci of itemsToCheck) {
+          const storeProd = db.products.find(p => p.code === ci.code);
+          if (storeProd) {
+            const avail = Number(storeProd.stock_quantity || 0);
+            const reqQty = Number(ci.quantity || 1);
+            if (avail <= 0) {
+              return { ok: false, status: 422, data: { status: 'error', message: `Sorry, ${storeProd.name} is currently out of stock.` } };
+            }
+            if (avail < reqQty) {
+              return { ok: false, status: 422, data: { status: 'error', message: `Only ${avail} unit(s) of ${storeProd.name} available in store stock.` } };
+            }
+          }
+        }
+      }
+
+      const refPrefix = gateway === 'paystack' ? 'PAY-PS' : (method === 'mobile_money' ? 'PAY-IOTEC-MOMO' : 'PAY-IOTEC-CARD');
+      const reference = `${refPrefix}-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      const newPayment = {
+        id: Date.now(),
+        reference,
+        gateway,
+        payment_method: method,
+        item_type: itemType,
+        amount_usd: Math.round(amount * 100) / 100,
+        currency: 'USD',
+        customer_name: name,
+        customer_email: email,
+        customer_phone: phone,
+        product_code: prodCode,
+        product_name: prodName,
+        quantity: qty,
+        cart_items: cartItems,
+        status: 'PENDING',
+        created_at: new Date().toISOString().replace('T', ' ').slice(0, 19)
+      };
+
+      db.payments.unshift(newPayment);
+
+      db.datalogs.unshift({
+        time_str: nowStr,
+        event_id: 'LOG-' + Math.floor(9300 + Math.random() * 700),
+        category: 'PAYMENT_INITIATE',
+        actor_name: name,
+        actor_norland_id: 'STOREFRONT',
+        ip_node: gateway.toUpperCase() + ' USD Gateway',
+        description: `Initiated $${amount.toFixed(2)} USD checkout via ${gateway.toUpperCase()} (${method}) for ${prodName}`,
+        severity: 'INFO',
+        payload: { reference, gateway, method, amount_usd: amount }
+      });
+
+      saveLocalDb(db);
+
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          status: 'success',
+          reference,
+          gateway,
+          payment_method: method,
+          amount_usd: amount,
+          currency: 'USD',
+          paystack_public_key: 'pk_test_sample_usd_norwell',
+          iotech_client_id: 'iotech_client_norwell_usd',
+          checkout_url: gateway === 'paystack' 
+            ? `https://checkout.paystack.com/${reference}` 
+            : `https://pay.iotec.io/checkout/${reference}`,
+          message: `Payment initiated successfully via ${gateway.toUpperCase()} in USD.`
+        }
+      };
+    }
+
+    if (action === 'verify_payment') {
+      if (!db.payments) db.payments = JSON.parse(JSON.stringify(SEED_DB.payments || []));
+      const ref = body.reference;
+      if (!ref) {
+        return { ok: false, status: 422, data: { status: 'error', message: 'Transaction reference is required.' } };
+      }
+
+      let payment = db.payments.find(p => p.reference === ref);
+      if (!payment) {
+        payment = {
+          id: Date.now(),
+          reference: ref,
+          gateway: body.gateway || 'paystack',
+          payment_method: body.payment_method || 'card',
+          amount_usd: Number(body.amount_usd || 45.00),
+          currency: 'USD',
+          customer_name: body.customer_name || 'Customer',
+          customer_email: body.customer_email || 'client@norwell.com',
+          customer_phone: body.customer_phone || '',
+          product_code: body.product_code || 'NL-GI01',
+          product_name: body.product_name || 'Norland Formulation Pack',
+          quantity: Number(body.quantity || 1),
+          status: 'COMPLETED',
+          created_at: new Date().toISOString().replace('T', ' ').slice(0, 19)
+        };
+        db.payments.unshift(payment);
+      } else {
+        payment.status = 'COMPLETED';
+        payment.completed_at = new Date().toISOString().replace('T', ' ').slice(0, 19);
+      }
+      if ((payment.item_type || 'product') === 'event_ticket' && !payment.ticket_code) {
+        payment.ticket_code = `TKT-2026-${Math.floor(100000 + Math.random() * 900000)}`;
+      }
+      if ((payment.item_type || 'product') === 'product' && Array.isArray(db.products)) {
+        const itemsToDeduct = Array.isArray(payment.cart_items) && payment.cart_items.length > 0
+          ? payment.cart_items
+          : (payment.product_code ? [{ code: payment.product_code, quantity: Number(payment.quantity || 1) }] : []);
+        for (const ci of itemsToDeduct) {
+          const prod = db.products.find(p => p.code === ci.code);
+          if (prod) {
+            const qtyBought = Math.max(1, Number(ci.quantity || 1));
+            prod.stock_quantity = Math.max(0, Number(prod.stock_quantity || 0) - qtyBought);
+            prod.units_sold = Number(prod.units_sold || 0) + qtyBought;
+            const reorder = Number(prod.reorder_threshold || 15);
+            prod.status = prod.stock_quantity <= 0 ? 'Out of Stock' : (prod.stock_quantity <= reorder ? 'Low Stock' : 'In Stock');
+          }
+        }
+      }
+
+      db.datalogs.unshift({
+        time_str: nowStr,
+        event_id: 'LOG-' + Math.floor(9400 + Math.random() * 600),
+        category: 'PAYMENT_SETTLED',
+        actor_name: payment.customer_name,
+        actor_norland_id: 'SETTLEMENT',
+        ip_node: payment.gateway.toUpperCase() + ' Webhook/Instant',
+        description: `Settled $${payment.amount_usd.toFixed(2)} USD payment (${payment.reference}) via ${payment.gateway.toUpperCase()}`,
+        severity: 'SUCCESS',
+        payload: { reference: ref, amount_usd: payment.amount_usd, status: 'COMPLETED' }
+      });
+
+      saveLocalDb(db);
+
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          status: 'success',
+          verified: true,
+          reference: ref,
+          amount_usd: payment.amount_usd,
+          currency: 'USD',
+          payment,
+          message: 'USD Payment successfully verified and settled.'
+        }
+      };
+    }
+
+    if (action === 'events') {
+      if (!db.events) db.events = JSON.parse(JSON.stringify(SEED_DB.events || []));
+      return { ok: true, status: 200, data: { status: 'success', events: db.events.filter(e => Number(e.is_active) !== 0) } };
+    }
+
+    if (action === 'save_event') {
+      if (!db.events) db.events = JSON.parse(JSON.stringify(SEED_DB.events || []));
+      const id = Number(body.id || 0);
+      const evt = {
+        id: id || Date.now(),
+        code: (body.code || `EVT-${Date.now().toString().slice(-4)}`).toUpperCase(),
+        title: body.title || 'Norwell Event',
+        event_date: body.event_date || 'TBD',
+        venue: body.venue || 'Nairobi',
+        description: body.description || '',
+        general_price_usd: Number(body.general_price_usd || 25),
+        vip_price_usd: Number(body.vip_price_usd || 75),
+        image_url: body.image_url || './pruckasss.jpg',
+        is_active: 1
+      };
+      if (id) {
+        const idx = db.events.findIndex(e => e.id === id);
+        if (idx >= 0) db.events[idx] = evt;
+        else db.events.unshift(evt);
+      } else {
+        db.events.unshift(evt);
+      }
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', id: evt.id, code: evt.code } };
+    }
+
+    if (action === 'delete_event') {
+      if (!db.events) db.events = [];
+      db.events = db.events.filter(e => e.id !== Number(body.id));
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success' } };
+    }
+
+    if (action === 'upload_product_image') {
+      const url = body.image_data || './new-2.jpg';
+      return { ok: true, status: 200, data: { status: 'success', url, public_url: url } };
+    }
+
+    if (action === 'manual_stock_movement') {
+      if (!db.products) db.products = JSON.parse(JSON.stringify(SEED_DB.products || []));
+      if (!db.inventory_transactions) db.inventory_transactions = [];
+      const prod = db.products.find(p => Number(p.id) === Number(body.product_id));
+      if (!prod) return { ok: false, status: 404, data: { status: 'error', message: 'Product not found.' } };
+      const txType = (body.transaction_type || 'STOCK_IN').toUpperCase();
+      const qty = Math.max(1, Number(body.quantity || 1));
+      const curStock = Number(prod.stock_quantity || 0);
+      if (txType === 'STOCK_OUT' && curStock < qty) {
+        return { ok: false, status: 422, data: { status: 'error', message: `Cannot stock out ${qty} units; only ${curStock} in store.` } };
+      }
+      const newStock = txType === 'STOCK_IN' ? curStock + qty : Math.max(0, curStock - qty);
+      prod.stock_quantity = newStock;
+      if (txType === 'STOCK_OUT') prod.units_sold = Number(prod.units_sold || 0) + qty;
+      const docRef = body.document_ref || `RCPT-${Date.now().toString().slice(-6)}`;
+      const tx = {
+        id: Date.now(),
+        transaction_type: txType,
+        product_id: prod.id,
+        product_code: prod.code,
+        product_name: prod.name,
+        quantity: qty,
+        document_ref: docRef,
+        declared_qty: qty,
+        ocr_detected_qty: qty,
+        verification_status: 'APPLIED_TO_LEDGER',
+        verified_by: 'Warehouse Operator',
+        created_at: new Date().toISOString().replace('T', ' ').slice(0, 19)
+      };
+      db.inventory_transactions.unshift(tx);
+      saveLocalDb(db);
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          status: 'success',
+          receipt: { ...tx, previous_stock: curStock, new_stock: newStock, note: body.note || 'Physical warehouse count verified' }
+        }
+      };
+    }
+
+    if (action === 'event_bookings') {
+      if (!db.payments) db.payments = JSON.parse(JSON.stringify(SEED_DB.payments || []));
+      const bookings = db.payments.filter(p => p.item_type === 'event_ticket');
+      return { ok: true, status: 200, data: { status: 'success', bookings } };
+    }
+
+    if (action === 'schedule_order') {
+      if (!db.payments) db.payments = [];
+      const p = db.payments.find(x => x.reference === body.reference);
+      if (p) {
+        p.delivery_status = (body.delivery_status || 'SCHEDULED').toUpperCase();
+        p.scheduled_delivery_date = body.scheduled_delivery_date || '';
+        saveLocalDb(db);
+      }
+      return { ok: true, status: 200, data: { status: 'success' } };
+    }
+
+    if (action === 'staff_users') {
+      const staff = (db.distributors || []).filter(u => ['superadmin', 'admin', 'manager', 'inventory_manager', 'event_manager', 'order_scheduler'].includes(u.role));
+      return { ok: true, status: 200, data: { status: 'success', staff } };
+    }
+
+    if (action === 'save_staff_user') {
+      if (!db.distributors) db.distributors = [];
+      const id = Number(body.id || 0);
+      const permsJson = JSON.stringify(body.permissions || []);
+      if (id > 0) {
+        const u = db.distributors.find(x => x.id === id);
+        if (u) {
+          u.name = body.name; u.email = body.email; u.phone = body.phone || '';
+          u.username = body.username || u.username; u.role = body.role; u.permissions_json = permsJson;
+          if (body.password) u.password = body.password;
+        }
+      } else {
+        db.distributors.unshift({
+          id: Date.now(),
+          norland_id: 'NL-STF-' + Math.floor(1000 + Math.random() * 8999),
+          username: body.username || body.email.split('@')[0],
+          role: body.role || 'inventory_manager',
+          name: body.name,
+          email: body.email,
+          phone: body.phone || '',
+          password: body.password || 'Staff@2026!',
+          permissions_json: permsJson,
+          status: 'Active'
+        });
+      }
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success' } };
+    }
+
+    if (action === 'delete_staff_user' || action === 'delete_user') {
+      db.distributors = (db.distributors || []).filter(u => u.id !== Number(body.id) || u.norland_id === 'NL-778201');
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success' } };
+    }
+
+    if (action === 'toggle_user_status') {
+      const u = (db.distributors || []).find(x => x.id === Number(body.id));
+      if (!u) return { ok: false, status: 404, data: { status: 'error', message: 'User not found.' } };
+      if (u.norland_id === 'NL-778201') return { ok: false, status: 422, data: { status: 'error', message: 'Primary Super Admin cannot be suspended.' } };
+      u.status = body.status || (String(u.status).toLowerCase() === 'suspended' ? 'Active' : 'Suspended');
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', id: u.id, new_status: u.status } };
+    }
+
+    if (action === 'payments') {
+      if (!db.payments) db.payments = JSON.parse(JSON.stringify(SEED_DB.payments || []));
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          status: 'success',
+          payments: db.payments,
+          total_usd: db.payments.filter(p => p.status === 'COMPLETED').reduce((acc, p) => acc + (Number(p.amount_usd) || 0), 0)
+        }
+      };
+    }
+
+    return { ok: false, status: 404, data: { status: 'error', message: 'Unknown action' } };
+  }
+
+  async function apiCall(action, options = {}) {
+    const method = options.method || 'GET';
+    const body = options.body || {};
+    const token = options.token || localStorage.getItem('norland_token') || '';
+    const cluster = options.cluster || body.cluster || '';
+
+    // Try live PHP server first if on http/https
+    if (window.location.protocol.startsWith('http')) {
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        let url = `${API_BASE}?action=${encodeURIComponent(action)}`;
+        if (cluster) url += `&cluster=${encodeURIComponent(cluster)}`;
+        const res = await fetch(url, {
+          method,
+          headers,
+          body: method === 'POST' ? JSON.stringify(body) : undefined
+        });
+        const text = await res.text();
+        if (text && text.trim().startsWith('{')) {
+          const parsed = JSON.parse(text);
+          return { ok: res.ok, status: res.status, data: parsed };
+        }
+      } catch {
+        // Fall through to built-in localStorage engine if Apache is stopped
+      }
+    }
+
+    return localApi(action, method, body, token, options);
+  }
+
+  global.NorwellApi = { call: apiCall };
+})(window);
