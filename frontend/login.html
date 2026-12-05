@@ -703,9 +703,10 @@
       }
 
       try {
+        const expectedRole = document.getElementById('login-role-layer')?.value || '';
         const { ok, data } = await NorwellApi.call('google_login', {
           method: 'POST',
-          body: { credential: response.credential }
+          body: { credential: response.credential, expected_role: expectedRole }
         });
 
         if (!ok || data.status !== 'success') {
@@ -720,7 +721,8 @@
           localStorage.setItem('norland_registered_name', data.user.name);
         }
 
-        const targetPage = (data.user && data.user.role === 'superadmin') ? './admin.html' : './mockup.html';
+        const staffRoles = ['superadmin', 'admin', 'manager', 'doctor', 'inventory_manager', 'event_manager', 'order_scheduler'];
+        const targetPage = data.redirect || ((data.user && staffRoles.includes((data.user.role || '').toLowerCase())) ? './admin.html' : './mockup.html');
         window.location.href = targetPage;
       } catch (err) {
         showAuthError(err.message);
@@ -736,14 +738,20 @@
 
     // Dynamic Google GIS Client ID Hydration & Button Render
     async function initGoogleOAuthClient() {
-      let clientId = '812345678901-norwell-google-oauth.apps.googleusercontent.com';
+      let clientId = '';
       try {
         const cfgRes = await NorwellApi.call('payment_config');
         if (cfgRes && cfgRes.data && cfgRes.data.google_client_id) {
-          clientId = cfgRes.data.google_client_id;
+          clientId = String(cfgRes.data.google_client_id).trim();
         }
-      } catch (e) {
-        // fallback to default client ID
+      } catch (e) {}
+
+      const wrap = document.getElementById('google-gsi-button-wrap');
+      if (!clientId || clientId.includes('your-google-client-id') || clientId.includes('norwell-google-oauth')) {
+        if (wrap) {
+          wrap.innerHTML = `<div class="w-full py-2.5 px-4 rounded-xl bg-stone-100 border border-stone-200 text-[11px] text-stone-600 text-center">Google Sign-In ready — set <code class="font-mono font-bold">GOOGLE_CLIENT_ID</code> in <code class="font-mono">.env</code> to activate live OAuth button.</div>`;
+        }
+        return;
       }
 
       const gIdOnload = document.getElementById('g_id_onload');

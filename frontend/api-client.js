@@ -1432,6 +1432,69 @@
       };
     }
 
+    if (action === 'registered_emails') {
+      const rows = (db.distributors || []).filter(d => d.email).map(d => ({
+        id: d.id || 0,
+        norland_id: d.norland_id,
+        name: d.name,
+        email: d.email,
+        role: d.role || 'distributor',
+        country: d.country || 'KE',
+        cluster_category: d.cluster_category || 'Graduate',
+        status: d.status || 'Active',
+        created_at: d.created_at || ''
+      }));
+      const sa = (db.distributors || []).find(d => d.role === 'superadmin' || d.norland_id === 'NL-778201');
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          status: 'success',
+          emails: rows,
+          superadmin_email: db._superadmin_report_email || sa?.email || 'edson@norwell.com',
+          last_eat_report_date: db._last_eat_report_date || 'Not sent yet',
+          last_eat_report_status: db._last_eat_report_status || 'Scheduled for 07:00 EAT daily',
+          eat_now: new Date(Date.now() + 3 * 3600000).toISOString().replace('T', ' ').slice(0, 19) + ' EAT',
+          resend_configured: false
+        }
+      };
+    }
+
+    if (action === 'update_superadmin_email') {
+      const em = String(body.email || '').trim();
+      if (!em || !em.includes('@')) return { ok: false, status: 422, data: { status: 'error', message: 'Valid email required.' } };
+      const sa = (db.distributors || []).find(d => d.role === 'superadmin' || d.norland_id === 'NL-778201');
+      if (sa) sa.email = em;
+      db._superadmin_report_email = em;
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', email: em, message: `Super Admin & daily report email updated to ${em}.` } };
+    }
+
+    if (action === 'send_email_campaign') {
+      const targets = (db.distributors || []).filter(d => d.email);
+      db.datalogs.unshift({
+        time_str: nowStr,
+        event_id: 'LOG-' + Math.floor(9100 + Math.random() * 800),
+        category: 'EMAIL_CAMPAIGN',
+        actor_name: 'Super Admin',
+        actor_norland_id: 'NL-778201',
+        ip_node: 'Resend Desk',
+        description: `Simulated '${body.campaign_type || 'announcement'}' campaign "${body.subject}" (${targets.length} recipients)`,
+        severity: 'INFO',
+        payload: body
+      });
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', total_targeted: targets.length, sent_count: targets.length, failed_count: 0, message: `Campaign queued for ${targets.length} registered emails (live Resend sends via PHP).` } };
+    }
+
+    if (action === 'run_daily_eat_report') {
+      const todayEat = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+      db._last_eat_report_date = todayEat;
+      db._last_eat_report_status = `Preview triggered at ${todayEat} EAT`;
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'sent', recipient: db._superadmin_report_email || 'edson@norwell.com', eat_now: todayEat + ' EAT' } };
+    }
+
     return { ok: false, status: 404, data: { status: 'error', message: 'Unknown action' } };
   }
 

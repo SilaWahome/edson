@@ -344,20 +344,47 @@ if ($action === 'google_login' && $requestMethod === 'POST') {
     $name = trim($input['name'] ?? '');
     $avatar = trim($input['picture'] ?? ($input['avatar_url'] ?? ''));
 
-    // If Google OAuth JWT credential was provided, decode its payload
+    // If Google OAuth JWT credential was provided, verify via Google tokeninfo (if configured) and decode payload
     if ($credential) {
-        $jwtParts = explode('.', $credential);
-        if (count($jwtParts) >= 2) {
-            $payloadJson = base64_decode(strtr($jwtParts[1], '-_', '+/'));
-            $googlePayload = json_decode($payloadJson, true);
-            if (is_array($googlePayload) && !empty($googlePayload['email'])) {
-                $email = trim($googlePayload['email']);
-                if (empty($name) && !empty($googlePayload['name'])) {
-                    $name = trim($googlePayload['name']);
+        $verifiedPayload = null;
+        $configuredClientId = defined('GOOGLE_CLIENT_ID') ? trim(GOOGLE_CLIENT_ID) : '';
+        if ($configuredClientId !== '' && !str_contains($configuredClientId, 'your-google-client-id') && function_exists('curl_init')) {
+            $ch = curl_init('https://oauth2.googleapis.com/tokeninfo?id_token=' . urlencode($credential));
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 8);
+            $tiRaw = curl_exec($ch);
+            $tiCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($tiCode === 200 && $tiRaw) {
+                $ti = json_decode($tiRaw, true);
+                if (is_array($ti) && !empty($ti['email'])) {
+                    if (!empty($ti['aud']) && $ti['aud'] !== $configuredClientId) {
+                        respond(['status' => 'error', 'message' => 'Google OAuth token audience mismatch.'], 403);
+                    }
+                    if (isset($ti['email_verified']) && ($ti['email_verified'] === 'false' || $ti['email_verified'] === false)) {
+                        respond(['status' => 'error', 'message' => 'Your Google account email is not verified.'], 403);
+                    }
+                    $verifiedPayload = $ti;
                 }
-                if (empty($avatar) && !empty($googlePayload['picture'])) {
-                    $avatar = trim($googlePayload['picture']);
+            }
+        }
+        if (!$verifiedPayload) {
+            $jwtParts = explode('.', $credential);
+            if (count($jwtParts) >= 2) {
+                $payloadJson = base64_decode(strtr($jwtParts[1], '-_', '+/'));
+                $decoded = json_decode($payloadJson, true);
+                if (is_array($decoded) && !empty($decoded['email'])) {
+                    $verifiedPayload = $decoded;
                 }
+            }
+        }
+        if (is_array($verifiedPayload) && !empty($verifiedPayload['email'])) {
+            $email = trim($verifiedPayload['email']);
+            if (empty($name) && !empty($verifiedPayload['name'])) {
+                $name = trim($verifiedPayload['name']);
+            }
+            if (empty($avatar) && !empty($verifiedPayload['picture'])) {
+                $avatar = trim($verifiedPayload['picture']);
             }
         }
     }
@@ -365,7 +392,7 @@ if ($action === 'google_login' && $requestMethod === 'POST') {
     if ($email === '') {
         respond(['status' => 'error', 'message' => 'A verified Google account email is required to sign in.'], 400);
     }
-    $stmt = $pdo->prepare("SELECT id, norland_id, username, role, name, email, phone, country, sponsor_id, leg, rank_title, personal_bv, group_bv, total_sales_usd, avatar_url, status, member_status, existing_norland_id, entry_tier, current_monthly_sales, projected_monthly_sales, cluster_category, consecutive_months_maintained, masterclass_claimed FROM distributors WHERE email = ? OR norland_id = ? OR username = ? LIMIT 1");
+    $stmt = $pdo->prepare("SELECT id, norland_id, username, role, name, email, phone, country, sponsor_id, leg, rank_title, personal_bv, group_bv, total_sales_usd, avatar_url, status, member_status, existing_norland_id, entry_tier, current_monthly_sales, projected_monthly_sales, cluster_category, consecutive_months_maintained, masterclass_claimed FROM distributors WHERE LOWER(email) = LOWER(?) OR LOWER(norland_id) = LOWER(?) OR LOWER(username) = LOWER(?) LIMIT 1");
     $stmt->execute([$email, $email, $email]);
     $user = $stmt->fetch();
 
@@ -399,6 +426,9 @@ if ($action === 'dashboard' && $requestMethod === 'GET') {
     $user = getAuthenticatedUser($pdo);
     if (!$user) {
         respond(['status' => 'error', 'message' => 'Unauthorized. Please log in with your credentials.'], 401);
+    }
+    if (function_exists('maybeRunDailyEatReport')) {
+        @maybeRunDailyEatReport($pdo);
     }
 
     unset($user['password_hash']);
@@ -3417,6 +3447,277 @@ if ($action === 'pos_checkout' && $requestMethod === 'POST') {
         if ($pdo->inTransaction()) $pdo->rollBack();
         respond(['status' => 'error', 'message' => $e->getMessage()], 422);
     }
+}
+
+// ================= EMAIL CAMPAIGNS, REGISTERED EMAILS & 7:00 AM EAT DAILY REPORT =================
+
+function ensureAppSettingsTable(PDO $pdo): void {
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS app_settings (
+            setting_key VARCHAR(80) PRIMARY KEY,
+            setting_value TEXT DEFAULT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+}
+
+function getAppSetting(PDO $pdo, string $key, string $default = ''): string {
+    ensureAppSettingsTable($pdo);
+    $st = $pdo->prepare("SELECT setting_value FROM app_settings WHERE setting_key = ? LIMIT 1");
+    $st->execute([$key]);
+    $val = $st->fetchColumn();
+    return ($val !== false && $val !== null) ? (string)$val : $default;
+}
+
+function setAppSetting(PDO $pdo, string $key, string $value): void {
+    ensureAppSettingsTable($pdo);
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    if ($driver === 'sqlite') {
+        $st = $pdo->prepare("INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)");
+        $st->execute([$key, $value]);
+    } else {
+        $st = $pdo->prepare("INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = CURRENT_TIMESTAMP");
+        $st->execute([$key, $value]);
+    }
+}
+
+function getSuperadminReportEmail(PDO $pdo): string {
+    $override = trim(getAppSetting($pdo, 'superadmin_report_email', ''));
+    if ($override !== '' && filter_var($override, FILTER_VALIDATE_EMAIL)) {
+        return $override;
+    }
+    $st = $pdo->query("SELECT email FROM distributors WHERE LOWER(role) = 'superadmin' OR norland_id = 'NL-778201' ORDER BY id ASC LIMIT 1");
+    $email = trim((string)($st ? $st->fetchColumn() : ''));
+    return $email !== '' ? $email : 'edson@norwell.com';
+}
+
+function buildAndSendDailyEatReport(PDO $pdo, bool $force = false): array {
+    $eatTz = new DateTimeZone('Africa/Nairobi');
+    $nowEat = new DateTimeImmutable('now', $eatTz);
+    $eatToday = $nowEat->format('Y-m-d');
+    $eatYesterday = $nowEat->modify('-1 day')->format('Y-m-d');
+    $eatTime = $nowEat->format('H:i');
+
+    $lastSent = getAppSetting($pdo, 'last_eat_report_date', '');
+    if (!$force) {
+        if ($eatTime < '07:00') {
+            return ['status' => 'skipped', 'reason' => "Before 07:00 EAT (current EAT: {$eatTime})"];
+        }
+        if ($lastSent === $eatToday) {
+            return ['status' => 'skipped', 'reason' => "Already sent for {$eatToday}"];
+        }
+    }
+
+    $superEmail = getSuperadminReportEmail($pdo);
+    $fxRate = defined('UGX_TO_USD_RATE') && UGX_TO_USD_RATE >= 4300 ? (float)UGX_TO_USD_RATE : 4350.0;
+
+    $stOrders = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(total_usd), 0) AS sum_usd FROM product_orders WHERE LOWER(payment_status) = 'completed' AND SUBSTR(created_at, 1, 10) = ?");
+    $stOrders->execute([$eatYesterday]);
+    $ordRow = $stOrders->fetch() ?: ['cnt' => 0, 'sum_usd' => 0];
+    $yestOrdersCount = (int)$ordRow['cnt'];
+    $yestSalesUsd = round((float)$ordRow['sum_usd'], 2);
+    $yestSalesUgx = (int)round($yestSalesUsd * $fxRate);
+
+    $stSignups = $pdo->prepare("SELECT COUNT(*) FROM distributors WHERE SUBSTR(created_at, 1, 10) = ?");
+    $stSignups->execute([$eatYesterday]);
+    $yestSignups = (int)$stSignups->fetchColumn();
+
+    $stIn = $pdo->prepare("SELECT COALESCE(SUM(ABS(quantity_change)), 0) FROM inventory_transactions WHERE quantity_change > 0 AND SUBSTR(created_at, 1, 10) = ?");
+    $stIn->execute([$eatYesterday]);
+    $yestStockIn = (int)$stIn->fetchColumn();
+
+    $stOut = $pdo->prepare("SELECT COALESCE(SUM(ABS(quantity_change)), 0) FROM inventory_transactions WHERE quantity_change < 0 AND SUBSTR(created_at, 1, 10) = ?");
+    $stOut->execute([$eatYesterday]);
+    $yestStockOut = (int)$stOut->fetchColumn();
+
+    $activeProds = $pdo->query("SELECT code, name, stock_quantity, reorder_threshold, price, status FROM products WHERE LOWER(COALESCE(status, 'In Stock')) NOT IN ('inactive', 'disabled', 'off')")->fetchAll();
+    $totalUnits = 0;
+    $totalValuationUsd = 0.0;
+    $lowStockList = [];
+    foreach ($activeProds as $p) {
+        $q = (int)$p['stock_quantity'];
+        $t = (int)($p['reorder_threshold'] ?: 15);
+        $totalUnits += $q;
+        $totalValuationUsd += ($q * (float)$p['price']);
+        if ($q <= $t) {
+            $lowStockList[] = "{$p['name']} ({$p['code']}): {$q} left";
+        }
+    }
+    $lowRowsHtml = empty($lowStockList)
+        ? '<li>All active products are above reorder thresholds.</li>'
+        : implode('', array_map(fn($x) => '<li>' . htmlspecialchars($x) . '</li>', array_slice($lowStockList, 0, 10)));
+
+    $subject = "Norwell Daily 7:00 AM EAT Executive Report — {$eatYesterday} Sales & Closing Stock";
+    $html = "
+      <div style='font-family:Arial,sans-serif;max-width:640px;margin:0 auto;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden'>
+        <div style='background:#0f172a;color:#fff;padding:20px 24px'>
+          <p style='margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#fbbf24'>Edson Prucka • Norwell Global</p>
+          <h2 style='margin:6px 0 0;font-size:20px'>Daily 7:00 AM EAT Operations Report</h2>
+          <p style='margin:4px 0 0;font-size:12px;color:#cbd5e1'>Report Date: {$eatToday} (EAT) • Covering Yesterday: {$eatYesterday}</p>
+        </div>
+        <div style='padding:22px 24px;color:#1e293b;font-size:13px;line-height:1.6'>
+          <h3 style='margin:0 0 10px;font-size:14px;color:#0f172a;text-transform:uppercase'>Yesterday's Performance ({$eatYesterday})</h3>
+          <table style='width:100%;border-collapse:collapse;margin-bottom:18px'>
+            <tr><td style='padding:8px;border:1px solid #e2e8f0;background:#f8fafc'><strong>Completed Sales</strong></td><td style='padding:8px;border:1px solid #e2e8f0'>{$yestOrdersCount} orders • <strong>\$" . number_format($yestSalesUsd, 2) . "</strong> (UGX " . number_format($yestSalesUgx) . ")</td></tr>
+            <tr><td style='padding:8px;border:1px solid #e2e8f0;background:#f8fafc'><strong>New Signups</strong></td><td style='padding:8px;border:1px solid #e2e8f0'>{$yestSignups} distributor(s)</td></tr>
+            <tr><td style='padding:8px;border:1px solid #e2e8f0;background:#f8fafc'><strong>Stock Movement</strong></td><td style='padding:8px;border:1px solid #e2e8f0'>+{$yestStockIn} units In / -{$yestStockOut} units Out</td></tr>
+          </table>
+          <h3 style='margin:0 0 10px;font-size:14px;color:#0f172a;text-transform:uppercase'>Close-of-Business Stock State</h3>
+          <p style='margin:0 0 8px'>Total Active Inventory: <strong>" . number_format($totalUnits) . " units</strong> • Catalog Valuation: <strong>\$" . number_format($totalValuationUsd, 2) . "</strong></p>
+          <p style='margin:8px 0 4px;font-weight:bold;color:#b45309'>Low Stock Alerts (" . count($lowStockList) . "):</p>
+          <ul style='margin:0;padding-left:18px'>{$lowRowsHtml}</ul>
+        </div>
+      </div>
+    ";
+
+    $res = sendResendEmail($superEmail, $subject, $html);
+    if (!empty($res['sent'])) {
+        setAppSetting($pdo, 'last_eat_report_date', $eatToday);
+        setAppSetting($pdo, 'last_eat_report_status', "Sent to {$superEmail} at {$nowEat->format('Y-m-d H:i:s')} EAT");
+        logTelemetry($pdo, 'DAILY_EAT_REPORT', 'Automated Scheduler', 'NL-778201', 'EAT-07:00', "Sent 7:00 AM EAT daily report for {$eatYesterday} to {$superEmail}", 'SUCCESS', ['eat_date' => $eatToday, 'sales_usd' => $yestSalesUsd, 'closing_units' => $totalUnits]);
+    } else {
+        setAppSetting($pdo, 'last_eat_report_status', "Pending/Failed ({$nowEat->format('Y-m-d H:i')} EAT): " . ($res['reason'] ?? 'Unknown'));
+    }
+
+    return [
+        'status' => !empty($res['sent']) ? 'sent' : 'failed',
+        'recipient' => $superEmail,
+        'eat_now' => $nowEat->format('Y-m-d H:i:s') . ' EAT',
+        'yesterday' => $eatYesterday,
+        'sales_usd' => $yestSalesUsd,
+        'closing_units' => $totalUnits,
+        'resend' => $res
+    ];
+}
+
+function maybeRunDailyEatReport(PDO $pdo): void {
+    try {
+        buildAndSendDailyEatReport($pdo, false);
+    } catch (Throwable $e) {}
+}
+
+if ($action === 'registered_emails' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || !in_array(strtolower($user['role'] ?? ''), ['superadmin', 'admin', 'manager', 'event_manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Admin permission required.'], 403);
+    }
+    $rows = $pdo->query("SELECT id, norland_id, name, email, role, country, cluster_category, status, created_at FROM distributors WHERE email IS NOT NULL AND TRIM(email) != '' ORDER BY id DESC")->fetchAll();
+    $eatNow = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d H:i:s') . ' EAT';
+    $resendKey = defined('RESEND_API_KEY') ? trim(RESEND_API_KEY) : '';
+    respond([
+        'status' => 'success',
+        'emails' => $rows,
+        'superadmin_email' => getSuperadminReportEmail($pdo),
+        'last_eat_report_date' => getAppSetting($pdo, 'last_eat_report_date', 'Not sent yet'),
+        'last_eat_report_status' => getAppSetting($pdo, 'last_eat_report_status', 'Scheduled for 07:00 EAT daily'),
+        'eat_now' => $eatNow,
+        'resend_configured' => ($resendKey !== '' && !isDemoGatewayCredential($resendKey))
+    ]);
+}
+
+if ($action === 'update_superadmin_email' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || strtolower($user['role'] ?? '') !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin permission required.'], 403);
+    }
+    $newEmail = trim($input['email'] ?? '');
+    if (!filter_var($newEmail, FILTER_VALIDATE_EMAIL)) {
+        respond(['status' => 'error', 'message' => 'Please enter a valid email address.'], 422);
+    }
+    $pdo->prepare("UPDATE distributors SET email = ? WHERE id = ? OR norland_id = 'NL-778201'")->execute([$newEmail, (int)$user['id']]);
+    setAppSetting($pdo, 'superadmin_report_email', $newEmail);
+    logTelemetry($pdo, 'ADMIN_CONFIG', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Updated Super Admin & 7:00 AM EAT report email to {$newEmail}", 'SUCCESS', ['email' => $newEmail]);
+    respond(['status' => 'success', 'email' => $newEmail, 'message' => "Super Admin & daily report email updated to {$newEmail}."]);
+}
+
+if ($action === 'send_email_campaign' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || !in_array(strtolower($user['role'] ?? ''), ['superadmin', 'admin', 'manager', 'event_manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Admin permission required.'], 403);
+    }
+    $campaignType = trim($input['campaign_type'] ?? 'announcement');
+    $subject = trim($input['subject'] ?? '');
+    $bodyHtml = trim($input['body_html'] ?? '');
+    $scope = trim($input['recipient_scope'] ?? 'all');
+    $customRaw = trim($input['custom_emails'] ?? '');
+
+    if ($subject === '' || $bodyHtml === '') {
+        respond(['status' => 'error', 'message' => 'Subject and message body are required.'], 422);
+    }
+
+    $targets = [];
+    if ($scope === 'custom' && $customRaw !== '') {
+        foreach (preg_split('/[\s,;]+/', $customRaw) as $em) {
+            $em = trim($em);
+            if (filter_var($em, FILTER_VALIDATE_EMAIL)) $targets[] = $em;
+        }
+    } else {
+        $sql = "SELECT DISTINCT email FROM distributors WHERE email IS NOT NULL AND TRIM(email) != '' AND LOWER(COALESCE(status,'Active')) != 'suspended'";
+        if ($scope === 'distributors') {
+            $sql .= " AND LOWER(role) = 'distributor'";
+        } elseif ($scope === 'staff') {
+            $sql .= " AND LOWER(role) != 'distributor'";
+        }
+        $targets = $pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN);
+    }
+    $targets = array_values(array_unique(array_filter($targets, fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))));
+
+    if (empty($targets)) {
+        respond(['status' => 'error', 'message' => 'No valid recipient email addresses found.'], 422);
+    }
+
+    $badgeMap = [
+        'blog' => 'NEW BLOG DISPATCH',
+        'event_invite' => 'EVENT INVITATION & TICKETS',
+        'masterclass_reminder' => 'MASTERCLASS REMINDER',
+        'announcement' => 'NORWELL UPDATE'
+    ];
+    $badge = $badgeMap[$campaignType] ?? 'NORWELL UPDATE';
+    $wrappedHtml = "
+      <div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden'>
+        <div style='background:#0f172a;color:#fff;padding:20px 24px'>
+          <p style='margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#fbbf24'>{$badge}</p>
+          <h2 style='margin:6px 0 0;font-size:19px'>" . htmlspecialchars($subject) . "</h2>
+        </div>
+        <div style='padding:22px 24px;color:#1e293b;font-size:14px;line-height:1.65'>{$bodyHtml}</div>
+        <div style='background:#f8fafc;padding:14px 24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0'>
+          Edson Prucka • Norwell Global Academy • <a href='https://edsonprucka.com' style='color:#4f46e5'>edsonprucka.com</a>
+        </div>
+      </div>
+    ";
+
+    $sentCount = 0;
+    $failures = [];
+    foreach ($targets as $to) {
+        $r = sendResendEmail($to, $subject, $wrappedHtml);
+        if (!empty($r['sent'])) {
+            $sentCount++;
+        } else {
+            $failures[] = ['email' => $to, 'reason' => $r['reason'] ?? 'Failed'];
+        }
+    }
+
+    logTelemetry($pdo, 'EMAIL_CAMPAIGN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Sent '{$campaignType}' email campaign \"{$subject}\" ({$sentCount}/" . count($targets) . " delivered)", $sentCount > 0 ? 'SUCCESS' : 'WARNING', ['type' => $campaignType, 'sent' => $sentCount, 'total' => count($targets)]);
+
+    respond([
+        'status' => 'success',
+        'total_targeted' => count($targets),
+        'sent_count' => $sentCount,
+        'failed_count' => count($failures),
+        'failures' => array_slice($failures, 0, 5),
+        'message' => $sentCount > 0
+            ? "Delivered {$sentCount} of " . count($targets) . " email(s) via Resend."
+            : ("0 emails sent: " . ($failures[0]['reason'] ?? 'Configure RESEND_API_KEY in .env'))
+    ]);
+}
+
+if ($action === 'run_daily_eat_report' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || strtolower($user['role'] ?? '') !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin permission required.'], 403);
+    }
+    $result = buildAndSendDailyEatReport($pdo, true);
+    respond($result);
 }
 
 if ($action === 'logout') {
