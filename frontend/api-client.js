@@ -6,27 +6,17 @@
 
   const SEED_DB = {
     distributors: [
-      { norland_id: 'NL-778201', username: 'superadmin', role: 'superadmin', name: 'Edson Prucka', email: 'edson@norwell.com', phone: '+254700100100', country: 'KE', password: 'Prucka@2026!', sponsor_id: null, leg: 'ROOT', rank_title: 'Blue Diamond', personal_bv: 4850, group_bv: 148250, total_sales_usd: 42800, income_m1_usd: 4200, income_m2_usd: 4600, income_m3_usd: 5100, avatar_url: './new-2.jpg', status: 'Active', current_monthly_sales: 5200, projected_monthly_sales: 8000, cluster_category: 'High Potential', consecutive_months_maintained: 3, masterclass_claimed: 1 }
+      { norland_id: 'NL-778201', username: 'superadmin', role: 'superadmin', name: 'Edson Prucka', email: 'edson@norwell.com', phone: '+254700100100', country: 'KE', password: 'Prucka@2026!', sponsor_id: null, leg: 'ROOT', rank_title: 'Blue Diamond', personal_bv: 0, group_bv: 0, total_sales_usd: 0, income_m1_usd: 0, income_m2_usd: 0, income_m3_usd: 0, avatar_url: './new-2.jpg', status: 'Active', current_monthly_sales: 0, projected_monthly_sales: 0, cluster_category: 'High Potential', consecutive_months_maintained: 0, masterclass_claimed: 0 }
     ],
-    datalogs: [
-      { time_str: '20:05:14', event_id: 'LOG-9042', category: 'GATEWAY_SYNC', actor_name: 'Norland Core API', actor_norland_id: 'NL-778201', ip_node: '102.89.44.12 [KE-Nairobi]', description: 'Binary leg BV sync completed across 6 country hubs', severity: 'SUCCESS', payload: { trace_id: 'tr_9042_ke', latency_ms: 42, hubs: ['UG', 'KE', 'SSD', 'ZM', 'BI', 'RWA'] } },
-      { time_str: '20:03:41', event_id: 'LOG-9041', category: 'BV_TRANSACTION', actor_name: 'Sarah Ochieng', actor_norland_id: 'NL-44102', ip_node: '41.90.12.88 [KE-Mombasa]', description: 'Silver Diamond renewal pack credited (+1,250 BV)', severity: 'SUCCESS', payload: { order_id: 'ORD-8821', bv_added: 1250, leg: 'LEFT' } },
-      { time_str: '19:59:18', event_id: 'LOG-9040', category: 'DOWNLINE_EVENT', actor_name: 'David Kigozi', actor_norland_id: 'NL-55219', ip_node: '197.157.8.4 [UG-Kampala]', description: 'New distributor enrolled under Kampala Hub', severity: 'INFO', payload: { sponsor_id: 'NL-31908', country: 'UG', placement: 'LEFT' } },
-      { time_str: '19:54:02', event_id: 'LOG-9039', category: 'VIDEO_ACCESS', actor_name: 'Edson Prucka', actor_norland_id: 'NL-778201', ip_node: '102.89.44.12 [KE-Nairobi]', description: 'Embedded YouTube 1080p masterclass (0 MB disk used)', severity: 'INFO', payload: { provider: 'youtube_unlisted', server_storage_bytes: 0 } },
-      { time_str: '19:48:30', event_id: 'LOG-9038', category: 'BV_TRANSACTION', actor_name: 'Amina Uwase', actor_norland_id: 'NL-61044', ip_node: '197.243.18.9 [RWA-Kigali]', description: 'GI Vital & Micro-circulation pack settled (+480 BV)', severity: 'SUCCESS', payload: { country: 'RWA', bv_added: 480, sales_usd: 640 } }
-    ],
-    videos: [
-      { id: 1, youtube_id: 'dQw4w9WgXcQ', title: 'Unlocking Blue & Silver Diamond Velocity', category: 'Tuesday Masterclass', duration: '58:20', target_cluster: 'Graduate', video_source: 'YOUTUBE', is_paid: 1, price_usd: 15.00 },
-      { id: 2, youtube_id: 'M7lc1UVf-VE', title: 'Middle Level Masterclass: Binary Pairing & Team Duplication', category: 'Keynote Highlights', duration: '24:10', target_cluster: 'Middle Level', video_source: 'YOUTUBE', is_paid: 0, price_usd: 0.00 },
-      { id: 3, youtube_id: 'dQw4w9WgXcQ', title: 'High Potential Masterclass: Diamond Leadership & Cross-Border Scaling', category: 'Tuesday Masterclass', duration: '45:15', target_cluster: 'High Potential', video_source: 'YOUTUBE', is_paid: 0, price_usd: 0.00 }
-    ],
+    datalogs: [],
+    videos: [],
     events: [
       { id: 1, code: 'EVT-NBO-2026', title: 'Norwell Regional Leadership Summit 2026', event_date: 'Saturday, 28th Nov 2026', venue: 'Sarit Expo Centre, Nairobi', description: 'Join Edson Prucka and top international guest speakers for an intensive 2-day in-person summit in Nairobi.', general_price_usd: 25.00, vip_price_usd: 75.00, image_url: './pruckasss.jpg', is_active: 1 }
     ],
     site_metrics: {
-      site_subscribers: 1284,
-      site_visitors_today: 418,
-      total_page_views: 18940
+      site_subscribers: 0,
+      site_visitors_today: 0,
+      total_page_views: 0
     },
     countries: [
       { id: 1,  code: 'KE',  flag_code: 'ke', name: 'Kenya',        hub_city: 'Nairobi HQ',        share_pct: 35 },
@@ -361,7 +351,7 @@
           mode: 'local_preview',
           is_superadmin: isSuperAdmin,
           user: safeUser,
-          site_analytics: isSuperAdmin ? { ...db.site_metrics, total_registered_distributors: db.distributors.length } : null,
+          site_analytics: isSuperAdmin ? { ...db.site_metrics, site_subscribers: (db.distributors || []).filter(d => d.email).length, total_registered_distributors: (db.distributors || []).filter(d => (d.role || 'distributor') === 'distributor').length } : null,
           stats: {
             personal_bv: user.personal_bv,
             group_bv: user.group_bv,

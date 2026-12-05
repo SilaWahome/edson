@@ -739,11 +739,12 @@ if ($action === 'dashboard' && $requestMethod === 'GET') {
         foreach ($metricsRows as $r) {
             $metrics[$r['metric_key']] = (int) $r['metric_value'];
         }
-        $totalDist = (int) $pdo->query("SELECT COUNT(*) FROM distributors")->fetchColumn();
+        $totalDist = (int) $pdo->query("SELECT COUNT(*) FROM distributors WHERE LOWER(role) = 'distributor'")->fetchColumn();
+        $realSubscribers = (int) $pdo->query("SELECT COUNT(*) FROM distributors WHERE email IS NOT NULL AND TRIM(email) != ''")->fetchColumn();
         $siteAnalytics = [
-            'site_subscribers' => $metrics['site_subscribers'] ?? 1284,
-            'site_visitors_today' => $metrics['site_visitors_today'] ?? 418,
-            'total_page_views' => $metrics['total_page_views'] ?? 18940,
+            'site_subscribers' => $realSubscribers,
+            'site_visitors_today' => $metrics['site_visitors_today'] ?? 0,
+            'total_page_views' => $metrics['total_page_views'] ?? 0,
             'total_registered_distributors' => $totalDist,
         ];
 

@@ -325,7 +325,7 @@ function seedInitialData(PDO $pdo, string $driver = 'mysql'): void {
         $memberPass = password_hash('password123', PASSWORD_DEFAULT);
 
         $seedUsers = [
-            ['NL-778201', 'superadmin', 'superadmin', 'Edson Prucka', 'edson@norwell.com', '+254700100100', 'KE', $superPass, null, 'ROOT', 'Blue Diamond', 4850, 148250, 42800.00, 4200.00, 4600.00, 5100.00, './new-2.jpg'],
+            ['NL-778201', 'superadmin', 'superadmin', 'Edson Prucka', 'edson@norwell.com', '+254700100100', 'KE', $superPass, null, 'ROOT', 'Blue Diamond', 0, 0, 0.00, 0.00, 0.00, 0.00, './new-2.jpg'],
         ];
 
         $stmt = $pdo->prepare("
@@ -340,22 +340,7 @@ function seedInitialData(PDO $pdo, string $driver = 'mysql'): void {
         $pdo->exec("UPDATE distributors SET username = 'superadmin', role = 'superadmin' WHERE norland_id = 'NL-778201' AND (username IS NULL OR username = '')");
     }
 
-    if ((int) $pdo->query("SELECT COUNT(*) FROM datalogs")->fetchColumn() === 0) {
-        $seedLogs = [
-            ['LOG-9042', 'GATEWAY_SYNC', 'Norland Core API', 'NL-778201', '102.89.44.12 [KE-Nairobi]', 'Binary leg BV sync completed across 6 country hubs', 'SUCCESS', '{"trace_id":"tr_9042_ke","latency_ms":42,"hubs":["UG","KE","SSD","ZM","BI","RWA"]}'],
-            ['LOG-9041', 'BV_TRANSACTION', 'Sarah Ochieng', 'NL-44102', '41.90.12.88 [KE-Mombasa]', 'Silver Diamond renewal pack credited (+1,250 BV)', 'SUCCESS', '{"order_id":"ORD-8821","bv_added":1250,"leg":"LEFT"}'],
-            ['LOG-9040', 'DOWNLINE_EVENT', 'David Kigozi', 'NL-55219', '197.157.8.4 [UG-Kampala]', 'New distributor enrolled under Kampala Hub', 'INFO', '{"sponsor_id":"NL-31908","country":"UG","placement":"LEFT"}'],
-            ['LOG-9039', 'VIDEO_ACCESS', 'Edson Prucka', 'NL-778201', '102.89.44.12 [KE-Nairobi]', 'Embedded YouTube 1080p masterclass (0 MB disk used)', 'INFO', '{"provider":"youtube_unlisted","server_storage_bytes":0}'],
-            ['LOG-9038', 'BV_TRANSACTION', 'Amina Uwase', 'NL-61044', '197.243.18.9 [RWA-Kigali]', 'GI Vital & Micro-circulation pack settled (+480 BV)', 'SUCCESS', '{"country":"RWA","bv_added":480,"sales_usd":640}'],
-        ];
-        $logStmt = $pdo->prepare("
-            INSERT INTO datalogs (event_id, category, actor_name, actor_norland_id, ip_node, description, severity, payload_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ");
-        foreach ($seedLogs as $l) {
-            $logStmt->execute($l);
-        }
-    }
+    // Keep datalogs, videos, events, inventory_transactions, and blog_posts clean (real activity only)
 
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS seed_state (
@@ -374,40 +359,10 @@ function seedInitialData(PDO $pdo, string $driver = 'mysql'): void {
         $st->execute([$key]);
     };
 
-    if (!$hasSeeded('videos')) {
-        if ((int) $pdo->query("SELECT COUNT(*) FROM videos")->fetchColumn() === 0) {
-            $seedVideos = [
-                ['dQw4w9WgXcQ', 'Unlocking Blue & Silver Diamond Velocity', 'Tuesday Masterclass', '58:20', 'Edson Prucka', 1, 15.00],
-                ['M7lc1UVf-VE', 'Nairobi Congress Keynote: Borderless Teams', 'Keynote Highlights', '24:10', 'Edson Prucka', 0, 0.00],
-                ['dQw4w9WgXcQ', '72-Hour Onboarding & Binary Leg Balance', 'Tuesday Masterclass', '45:15', 'Edson Prucka', 0, 0.00],
-            ];
-            $vidStmt = $pdo->prepare("INSERT INTO videos (youtube_id, title, category, duration, added_by, is_paid, price_usd) VALUES (?, ?, ?, ?, ?, ?, ?)");
-            foreach ($seedVideos as $v) {
-                $vidStmt->execute($v);
-            }
-        }
-        $markSeeded('videos');
-    }
-
-    if (!$hasSeeded('events')) {
-        if ((int) $pdo->query("SELECT COUNT(*) FROM events")->fetchColumn() === 0) {
-            $evtStmt = $pdo->prepare("INSERT INTO events (code, title, event_date, venue, description, general_price_usd, vip_price_usd, image_url, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)");
-            $evtStmt->execute([
-                'EVT-NBO-2026',
-                'Norwell Regional Leadership Summit 2026',
-                'Saturday, 28th Nov 2026',
-                'Sarit Expo Centre, Nairobi',
-                'Join Edson Prucka and top international guest speakers for an intensive 2-day in-person summit in Nairobi. Featuring keynote presentations, car awards, diamond recognitions, and private executive roundtables.',
-                25.00,
-                75.00,
-                './pruckasss.jpg'
-            ]);
-        }
-        $markSeeded('events');
-    }
+    // Videos, events, blog_posts, and inventory_transactions start empty until created by staff
 
     if ((int) $pdo->query("SELECT COUNT(*) FROM site_metrics")->fetchColumn() === 0) {
-        $pdo->exec("INSERT INTO site_metrics (metric_key, metric_value) VALUES ('site_subscribers', 1284), ('site_visitors_today', 418), ('total_page_views', 18940)");
+        $pdo->exec("INSERT INTO site_metrics (metric_key, metric_value) VALUES ('site_subscribers', 0), ('site_visitors_today', 0), ('total_page_views', 0)");
     }
 
     $seedCountries = [
@@ -485,63 +440,7 @@ function seedInitialData(PDO $pdo, string $driver = 'mysql'): void {
         $markSeeded('products');
     }
 
-    if ((int) $pdo->query("SELECT COUNT(*) FROM inventory_transactions")->fetchColumn() === 0) {
-        $txStmt = $pdo->prepare("
-            INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ");
-        $txStmt->execute([
-            'STOCK_IN', 1, 'NL-GI01', 'Norland GI Vital Softgel (Cellular Regeneration)', 100, 'WAYBILL-KE-8802', 100, 100, 'VERIFIED_MATCH', 'Edson Prucka',
-            json_encode(['notes' => 'Supplier manifest scanned. Digits confirmed 100 units. Match confidence 99%.', 'match' => true])
-        ]);
-        $txStmt->execute([
-            'STOCK_OUT', 1, 'NL-GI01', 'Norland GI Vital Softgel (Cellular Regeneration)', 16, 'INV-DISPATCH-4091', 16, 16, 'VERIFIED_MATCH', 'Sarah Ochieng',
-            json_encode(['notes' => 'Sales order dispatch voucher confirmed 16 units for Mombasa distributor center.', 'match' => true])
-        ]);
-    }
-
-    if (!$hasSeeded('blog_posts')) {
-        if ((int) $pdo->query("SELECT COUNT(*) FROM blog_posts")->fetchColumn() === 0) {
-            $seedBlogs = [
-                [
-                    'How to Duplicate Your First 10 Leaders Across East Africa in 90 Days',
-                    'Leadership',
-                    'Nov 12, 2026',
-                    '5 min read',
-                    './new-3.jpg',
-                    'Why raw recruiting alone stalls — and how structured Tuesday Masterclasses turn new sign-ups into independent regional builders.',
-                    '<p>Most new distributors focus exclusively on personal enrollments while neglecting structured onboarding. Within the Norwell system across Uganda, Kenya, South Sudan, Zambia, Burundi, and Rwanda, every new partner follows a 72-hour launch checklist:</p><ul><li><strong>Product Experience:</strong> Consuming GI Vital Softgel &amp; Anion Pads to gain conviction.</li><li><strong>Binary Leg Balance:</strong> Identifying 2 key anchor captains for Left and Right legs.</li><li><strong>Weekly Duplication:</strong> Attending Tuesday Masterclasses and regional weekend summits.</li></ul><p>When every distributor duplicates the same simple rhythm, momentum compounds exponentially without burn-out.</p>'
-                ],
-                [
-                    'Cellular Vitality: Positioning Norland Health Solutions Ethically',
-                    'Health Science',
-                    'Nov 04, 2026',
-                    '4 min read',
-                    './new-4.jpg',
-                    'Educating families and executives on preventative gut health, micro-circulation, and long-term cellular resilience.',
-                    '<p>Sustainable network growth is always anchored in genuine product value. Rather than making exaggerated claims, Norwell leaders lead with scientific education — helping busy professionals understand gastrointestinal rejuvenation, immune balance, and daily nutritional support backed by Norland’s certified formulations.</p><blockquote>"Preventative cellular nutrition is the greatest asset an entrepreneur can build."</blockquote><p>Our focus is on root-cause mucosal restoration with GI Vital Softgel, coupled with alkaline mineral balance from Calcium Iron Zinc chewables.</p>'
-                ],
-                [
-                    'The Road to Blue & Silver Diamond: Mindset Shifts for Passive Cashflow',
-                    'Entrepreneurship',
-                    'Oct 26, 2026',
-                    '6 min read',
-                    './silverdiamond.jpg',
-                    'Lessons from the awards stage on consistency, tracking group PV telemetry, and building multi-generational freedom.',
-                    '<p>Every Silver Diamond and Blue Diamond trophy on stage represents months of quiet, consistent execution. By tracking weekly Group PV balance through the Admin portal, mentoring your left and right leg leaders equally, and staying plugged into live summits, ordinary professionals build extraordinary residual income.</p><p>Key principles include:</p><ol><li>Protecting distributor margins through controlled pricing.</li><li>Never leaving a junior leg unmentored.</li><li>Leveraging digital systems to scale beyond borders.</li></ol>'
-                ]
-            ];
-
-            $bStmt = $pdo->prepare("
-                INSERT INTO blog_posts (title, category, date_str, read_time, img_url, excerpt, body_html, author, is_published)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'Edson Prucka', 1)
-            ");
-            foreach ($seedBlogs as $b) {
-                $bStmt->execute($b);
-            }
-        }
-        $markSeeded('blog_posts');
-    }
+    // Blog posts and inventory_transactions start empty (no fake posts or sales)
 
     if (!$hasSeeded('gallery')) {
         if ((int) $pdo->query("SELECT COUNT(*) FROM gallery")->fetchColumn() === 0) {
