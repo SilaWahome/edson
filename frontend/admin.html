@@ -4071,9 +4071,15 @@
       }
 
       // Valuation & total units
-      window._lastInvValuationUsd = Number(data.total_valuation || 0);
       document.getElementById('inv-total-units').textContent = `${data.total_units || 0} Units`;
-      document.getElementById('inv-total-valuation').textContent = window.NorwellCurrency ? NorwellCurrency.format(window._lastInvValuationUsd) : `$${window._lastInvValuationUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+      const valEl = document.getElementById('inv-total-valuation');
+      if (data.financial_restricted || data.total_valuation === null) {
+        window._lastInvValuationUsd = 0;
+        if (valEl) valEl.textContent = 'Restricted (Manager/Admin)';
+      } else {
+        window._lastInvValuationUsd = Number(data.total_valuation || 0);
+        if (valEl) valEl.textContent = window.NorwellCurrency ? NorwellCurrency.format(window._lastInvValuationUsd) : `$${window._lastInvValuationUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+      }
 
       // Global price toggle status
       const allPricesVisible = currentProducts.every(p => Number(p.show_price) === 1);
@@ -6340,17 +6346,19 @@
         const allowed = [];
         if (role === 'doctor') {
           allowed.push('medical');
-        } else if (role === 'receptionist' || role === 'manager') {
-          allowed.push('medical', 'pos', 'inventory', 'payments', 'event-bookings');
+        } else if (role === 'manager') {
+          allowed.push('medical', 'pos', 'inventory', 'payments', 'payroll', 'event-bookings');
+        } else if (role === 'receptionist') {
+          allowed.push('medical', 'pos', 'inventory', 'event-bookings');
         } else if (perms.length > 0) {
           if (perms.includes('medical')) allowed.push('medical');
           if (perms.includes('inventory')) { allowed.push('inventory'); allowed.push('pos'); }
           if (perms.includes('events')) allowed.push('event-bookings');
-          if (perms.includes('orders')) { allowed.push('payments'); if (!allowed.includes('pos')) allowed.push('pos'); }
+          if (perms.includes('orders')) { if (!allowed.includes('pos')) allowed.push('pos'); }
         } else {
           if (role === 'inventory_manager') allowed.push('inventory', 'pos');
           else if (role === 'event_manager') allowed.push('event-bookings');
-          else if (role === 'order_scheduler') allowed.push('payments', 'pos');
+          else if (role === 'order_scheduler') allowed.push('pos');
         }
 
         if (allowed.length === 0) allowed.push('medical');
@@ -6689,11 +6697,17 @@
       window._lastPosData = res.data;
       const fmt = (v) => (window.NorwellCurrency ? NorwellCurrency.format(v) : `$${Number(v || 0).toFixed(2)}`);
       const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-      setTxt('pos-cash-usd', fmt(s.cash_sales_usd || 0));
+      if (res.data.financial_restricted) {
+        setTxt('pos-cash-usd', 'Restricted');
+        setTxt('pos-ewallet-usd', 'Restricted');
+        setTxt('sidebar-pos-variance', 'POS');
+      } else {
+        setTxt('pos-cash-usd', fmt(s.cash_sales_usd || 0));
+        setTxt('pos-ewallet-usd', fmt(s.ewallet_variance_usd || 0));
+        setTxt('sidebar-pos-variance', `${fmt(s.ewallet_variance_usd || 0)} Var`);
+      }
       setTxt('pos-cash-count', `${s.cash_sales_count || 0} cash transactions`);
-      setTxt('pos-ewallet-usd', fmt(s.ewallet_variance_usd || 0));
       setTxt('pos-ewallet-units', `${s.ewallet_units_picked_up || 0} Units`);
-      setTxt('sidebar-pos-variance', `${fmt(s.ewallet_variance_usd || 0)} Var`);
 
       const rows = res.data.recent_pos_sales || [];
       setTxt('pos-ledger-badge', rows.length);

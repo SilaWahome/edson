@@ -160,6 +160,11 @@ function isStaffRole(string $role): bool {
     return in_array(strtolower($role), ['superadmin', 'admin', 'manager', 'receptionist', 'inventory_manager', 'event_manager', 'order_scheduler', 'doctor'], true);
 }
 
+function canViewFinancialData(?array $user): bool {
+    if (!$user) return false;
+    return in_array(strtolower($user['role'] ?? ''), ['superadmin', 'admin', 'manager'], true);
+}
+
 function hasStaffPermission(?array $user, string $perm): bool {
     if (!$user) return false;
     $role = strtolower($user['role'] ?? '');
@@ -1370,13 +1375,15 @@ if ($action === 'inventory_analytics' && $requestMethod === 'GET') {
         $tx['ocr_details'] = json_decode($tx['ocr_details_json'] ?: '{}', true);
     }
 
+    $canViewFin = canViewFinancialData(getAuthenticatedUser($pdo));
     respond([
         'status' => 'success',
         'top_selling' => $topSelling,
         'slow_moving' => $slowMoving,
         'low_stock' => $lowStock,
         'total_units' => $totalUnits,
-        'total_valuation' => round($totalValuation, 2),
+        'total_valuation' => $canViewFin ? round($totalValuation, 2) : null,
+        'financial_restricted' => !$canViewFin,
         'products' => $products,
         'recent_transactions' => $txs
     ]);
@@ -2239,7 +2246,8 @@ if ($action === 'daily_briefing' && $requestMethod === 'GET') {
         'insights' => [
             'yesterday_signups' => $ySignups,
             'today_signups' => $tSignups,
-            'yesterday_sales_usd' => round($ySalesUsd, 2),
+            'yesterday_sales_usd' => canViewFinancialData($user) ? round($ySalesUsd, 2) : null,
+            'financial_restricted' => !canViewFinancialData($user),
             'yesterday_orders_count' => $yOrdersCount,
             'yesterday_consultations' => $yConsults,
             'yesterday_stock_in' => $yStockIn,
@@ -3091,14 +3099,17 @@ if ($action === 'verify_payment' && $requestMethod === 'POST') {
 
 if ($action === 'payments' && $requestMethod === 'GET') {
     $user = getAuthenticatedUser($pdo);
-    if ($user && isStaffRole($user['role'] ?? '')) {
+    if (!$user) {
+        respond(['status' => 'error', 'message' => 'Authentication required.'], 401);
+    }
+    if (canViewFinancialData($user)) {
         $payments = $pdo->query("SELECT * FROM payments ORDER BY id DESC LIMIT 100")->fetchAll();
-    } elseif ($user && !empty($user['email'])) {
+    } elseif (!isStaffRole($user['role'] ?? '') && !empty($user['email'])) {
         $stmt = $pdo->prepare("SELECT * FROM payments WHERE customer_email = ? ORDER BY id DESC LIMIT 50");
         $stmt->execute([$user['email']]);
         $payments = $stmt->fetchAll();
     } else {
-        $payments = $pdo->query("SELECT * FROM payments ORDER BY id DESC LIMIT 20")->fetchAll();
+        respond(['status' => 'error', 'message' => 'Only Super Admin or Manager can access financial payment records.'], 403);
     }
     respond(['status' => 'success', 'payments' => $payments]);
 }
@@ -3776,16 +3787,18 @@ if ($action === 'pos_summary' && $requestMethod === 'GET') {
     }
     unset($row);
 
+    $canViewFin = canViewFinancialData($user);
     respond([
         'status' => 'success',
+        'financial_restricted' => !$canViewFin,
         'summary' => [
-            'cash_sales_usd' => round($cashSalesUsd, 2),
+            'cash_sales_usd' => $canViewFin ? round($cashSalesUsd, 2) : null,
             'cash_sales_count' => $cashCount,
-            'ewallet_variance_usd' => round($ewalletVarianceUsd, 2),
+            'ewallet_variance_usd' => $canViewFin ? round($ewalletVarianceUsd, 2) : null,
             'ewallet_pickups_count' => $ewalletCount,
             'ewallet_units_picked_up' => $ewalletUnits
         ],
-        'recent_pos_sales' => $ewalletRows
+        'recent_pos_sales' => $canViewFin ? $ewalletRows : []
     ]);
 }
 
@@ -4304,8 +4317,8 @@ function calculateStatutoryPayroll(float $baseSalary, float $taxableAllow, float
 
 if ($action === 'payroll_dashboard' && $requestMethod === 'GET') {
     $user = getAuthenticatedUser($pdo);
-    if (!$user || strtolower($user['role'] ?? '') !== 'superadmin') {
-        respond(['status' => 'error', 'message' => 'Super Admin access required for Payroll.'], 403);
+    if (!canViewFinancialData($user)) {
+        respond(['status' => 'error', 'message' => 'Super Admin or Manager access required for Payroll.'], 403);
     }
     ensurePayrollTables($pdo);
     ensureStaffShiftsTable($pdo);
@@ -4336,8 +4349,8 @@ if ($action === 'payroll_dashboard' && $requestMethod === 'GET') {
 
 if ($action === 'save_payroll_profile' && $requestMethod === 'POST') {
     $user = getAuthenticatedUser($pdo);
-    if (!$user || strtolower($user['role'] ?? '') !== 'superadmin') {
-        respond(['status' => 'error', 'message' => 'Super Admin access required.'], 403);
+    if (!canViewFinancialData($user)) {
+        respond(['status' => 'error', 'message' => 'Super Admin or Manager access required.'], 403);
     }
     ensurePayrollTables($pdo);
 
@@ -4374,8 +4387,8 @@ if ($action === 'save_payroll_profile' && $requestMethod === 'POST') {
 
 if ($action === 'generate_payroll_run' && $requestMethod === 'POST') {
     $user = getAuthenticatedUser($pdo);
-    if (!$user || strtolower($user['role'] ?? '') !== 'superadmin') {
-        respond(['status' => 'error', 'message' => 'Super Admin access required.'], 403);
+    if (!canViewFinancialData($user)) {
+        respond(['status' => 'error', 'message' => 'Super Admin or Manager access required.'], 403);
     }
     ensurePayrollTables($pdo);
     ensureStaffShiftsTable($pdo);
