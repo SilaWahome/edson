@@ -741,8 +741,9 @@
       let clientId = '';
       try {
         const cfgRes = await NorwellApi.call('payment_config');
-        if (cfgRes && cfgRes.data && cfgRes.data.google_client_id) {
-          clientId = String(cfgRes.data.google_client_id).trim();
+        const rawCid = cfgRes?.data?.config?.google_client_id || cfgRes?.data?.google_client_id || '';
+        if (rawCid) {
+          clientId = String(rawCid).trim();
         }
       } catch (e) {}
 
