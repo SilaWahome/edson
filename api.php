@@ -3160,10 +3160,16 @@ if ($action === 'save_staff_user' && $requestMethod === 'POST') {
         if ($password === '') {
             respond(['status' => 'error', 'message' => 'Initial password is required for new staff users.'], 422);
         }
-        $chk = $pdo->prepare("SELECT id FROM distributors WHERE email = ? LIMIT 1");
+        $chk = $pdo->prepare("SELECT id, norland_id, name, email, phone, username, role, permissions_json FROM distributors WHERE LOWER(email) = LOWER(?) LIMIT 1");
         $chk->execute([$email]);
-        if ($chk->fetch()) {
-            respond(['status' => 'error', 'message' => 'A user with this email already exists.'], 409);
+        $existingUser = $chk->fetch();
+        if ($existingUser) {
+            respond([
+                'status' => 'error',
+                'duplicate_email' => true,
+                'existing_user' => $existingUser,
+                'message' => "A user with email '{$email}' already exists ({$existingUser['name']} • Role: {$existingUser['role']}). You can update their role/permissions instead."
+            ], 409);
         }
         $nlId = 'NL-STF-' . strtoupper(bin2hex(random_bytes(2)));
         $hash = password_hash($password, PASSWORD_DEFAULT);

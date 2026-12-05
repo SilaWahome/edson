@@ -5933,7 +5933,32 @@
         }
       });
       if (!res.ok || res.data?.status !== 'success') {
-        alert(res.data?.message || 'Could not save staff user.');
+        const ex = res.data?.existing_user;
+        if (ex && ex.id) {
+          const dlg = await openNorwellDialog({
+            badge: 'EXISTING USER FOUND',
+            title: 'Email Already Registered',
+            acceptLabel: 'Load User to Update Role',
+            declineLabel: 'Close',
+            messageHtml: `<p class="text-xs text-slate-600"><strong>${ex.name}</strong> (<span class="font-mono">${ex.email}</span>) is already registered as <strong>${ex.role}</strong> (${ex.norland_id}). Would you like to load this user into the form to update their role &amp; permissions?</p>`
+          });
+          if (dlg.accepted) {
+            document.getElementById('staff-id').value = ex.id;
+            document.getElementById('staff-name').value = ex.name || '';
+            document.getElementById('staff-email').value = ex.email || '';
+            document.getElementById('staff-phone').value = ex.phone || '';
+            document.getElementById('staff-username').value = ex.username || '';
+            showNorwellToast('Existing user loaded. Click Save Staff User to update their role.');
+          }
+        } else {
+          await showExecutiveDialog({
+            title: 'Could Not Save Staff User',
+            message: res.data?.message || 'Could not save staff user.',
+            confirmText: 'Close',
+            variant: 'danger',
+            showCancel: false
+          });
+        }
         return;
       }
       const invEl = document.getElementById('staff-invite-status');
