@@ -326,14 +326,6 @@ function seedInitialData(PDO $pdo, string $driver = 'mysql'): void {
 
         $seedUsers = [
             ['NL-778201', 'superadmin', 'superadmin', 'Edson Prucka', 'edson@norwell.com', '+254700100100', 'KE', $superPass, null, 'ROOT', 'Blue Diamond', 4850, 148250, 42800.00, 4200.00, 4600.00, 5100.00, './new-2.jpg'],
-            ['NL-44102',  'sarah.ochieng', 'distributor', 'Sarah Ochieng', 'sarah@norwell.com', '+254711200300', 'KE', $memberPass, 'NL-778201', 'LEFT', 'Silver Diamond', 2400, 76400, 21400.00, 1800.00, 2100.00, 2400.00, './new-3.jpg'],
-            ['NL-31908',  'bob.lee', 'distributor', 'Bob Lee', 'bob@norwell.com', '+256772300400', 'UG', $memberPass, 'NL-778201', 'RIGHT', 'Gold Leader', 1950, 71850, 19200.00, 1450.00, 1600.00, 1950.00, './new-4.jpg'],
-            ['NL-61044',  'amina.uwase', 'distributor', 'Amina Uwase', 'amina@norwell.com', '+250788400500', 'RWA', $memberPass, 'NL-44102', 'LEFT', 'Silver Diamond', 1600, 42100, 12850.00, 620.00, 710.00, 840.00, './new-3.jpg'],
-            ['NL-51209',  'grace.muthoni', 'distributor', 'Grace Muthoni', 'grace@norwell.com', '+254722500600', 'KE', $memberPass, 'NL-44102', 'RIGHT', 'Emerald Leader', 1200, 31900, 9450.00, 310.00, 340.00, 390.00, './edddsson.jpg'],
-            ['NL-55219',  'david.kigozi', 'distributor', 'David Kigozi', 'david@norwell.com', '+256701600700', 'UG', $memberPass, 'NL-31908', 'LEFT', 'Gold Leader', 1450, 34200, 10200.00, 520.00, 580.00, 640.00, './pruckas.jpg'],
-            ['NL-58912',  'john.deng', 'distributor', 'John Deng', 'john@norwell.com', '+211922700800', 'SSD', $memberPass, 'NL-31908', 'RIGHT', 'Emerald Leader', 1100, 29400, 8750.00, 305.00, 320.00, 350.00, './king.jpg'],
-            ['NL-88301',  'chanda.mwamba', 'distributor', 'Chanda Mwamba', 'chanda@norwell.com', '+260977800900', 'ZM', $memberPass, 'NL-61044', 'LEFT', 'Gold Leader', 950, 24600, 7100.00, 180.00, 220.00, 310.00, './winners.jpg'],
-            ['NL-90124',  'jean.ndayishimiye', 'distributor', 'Jean Ndayishimiye', 'jean@norwell.com', '+257799901000', 'BI', $memberPass, 'NL-55219', 'RIGHT', 'Rising Star', 650, 15900, 4650.00, 120.00, 190.00, 305.00, './pruckasss.jpg'],
         ];
 
         $stmt = $pdo->prepare("

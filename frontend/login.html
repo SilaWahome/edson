@@ -98,6 +98,26 @@
         </button>
       </form>
 
+      <!-- STAFF OTP 2FA VERIFICATION FORM -->
+      <form id="staff-otp-form" class="space-y-4 hidden" novalidate>
+        <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 text-xs space-y-1">
+          <p class="font-bold flex items-center gap-2"><i class="fa-solid fa-shield-halved text-indigo-600"></i> Staff 2-Step Verification</p>
+          <p id="otp-sent-desc" class="text-[11px] text-indigo-800">Enter the 6-digit OTP sent to your registered staff email.</p>
+        </div>
+        <div>
+          <label for="staff-otp-code" class="text-sm text-stone-700 font-medium block mb-1.5">6-Digit OTP Code</label>
+          <input id="staff-otp-code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="000000"
+            class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-center text-xl font-mono font-extrabold tracking-[0.4em] text-stone-900 focus:outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10" />
+        </div>
+        <button type="submit" id="otp-verify-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm py-3.5 rounded-xl transition shadow-sm">
+          Verify OTP &amp; Complete Sign-In
+        </button>
+        <div class="flex items-center justify-between text-xs pt-1">
+          <button type="button" onclick="resendStaffOtp()" class="font-bold text-indigo-600 hover:underline">Resend OTP</button>
+          <button type="button" onclick="cancelStaffOtp()" class="font-semibold text-stone-500 hover:text-stone-800">Back to Sign In</button>
+        </div>
+      </form>
+
       <!-- CREATE ACCOUNT / BECOME A DISTRIBUTOR FORM -->
       <form id="signup-form" data-form class="space-y-4 hidden" novalidate>
         <!-- MEMBER TYPE CLASSIFICATION -->
@@ -377,6 +397,11 @@
             expected_role: expectedRole
           }
         });
+        if (data && (data.otp_required || data.status === 'otp_required')) {
+          showStaffOtpStep(data);
+          b.disabled = false; b.classList.remove('opacity-80', 'cursor-wait'); b.innerHTML = old;
+          return;
+        }
         if (!ok || data.status !== 'success') {
           throw new Error(data.message || 'Invalid credentials');
         }
@@ -710,6 +735,13 @@
           body: { credential: response.credential, expected_role: expectedRole }
         });
 
+        if (data && (data.otp_required || data.status === 'otp_required')) {
+          showStaffOtpStep(data);
+          if (btn) { btn.disabled = false; btn.classList.remove('opacity-80', 'cursor-wait'); }
+          if (label) { label.innerHTML = origText; }
+          return;
+        }
+
         if (!ok || data.status !== 'success') {
           throw new Error(data.message || 'Google OAuth verification was not completed.');
         }
@@ -737,6 +769,78 @@
         }
       }
     }
+
+    let activeOtpToken = '';
+
+    function showStaffOtpStep(data) {
+      activeOtpToken = data.otp_token || '';
+      document.getElementById('signin-form')?.classList.add('hidden');
+      document.getElementById('google-gsi-button-wrap')?.classList.add('hidden');
+      document.getElementById('auth-divider-box')?.classList.add('hidden');
+      const otpForm = document.getElementById('staff-otp-form');
+      otpForm?.classList.remove('hidden');
+      const desc = document.getElementById('otp-sent-desc');
+      if (desc) desc.textContent = data.message || `Enter the 6-digit OTP sent to ${data.masked_email || 'your registered email'}.`;
+      const codeInput = document.getElementById('staff-otp-code');
+      if (codeInput) { codeInput.value = ''; codeInput.focus(); }
+    }
+
+    function cancelStaffOtp() {
+      activeOtpToken = '';
+      hideAuthError();
+      document.getElementById('staff-otp-form')?.classList.add('hidden');
+      document.getElementById('signin-form')?.classList.remove('hidden');
+      document.getElementById('google-gsi-button-wrap')?.classList.remove('hidden');
+      document.getElementById('auth-divider-box')?.classList.remove('hidden');
+    }
+
+    async function resendStaffOtp() {
+      if (!activeOtpToken) return;
+      hideAuthError();
+      try {
+        const { data } = await NorwellApi.call('resend_staff_otp', {
+          method: 'POST',
+          body: { otp_token: activeOtpToken }
+        });
+        if (data && data.otp_token) activeOtpToken = data.otp_token;
+        const desc = document.getElementById('otp-sent-desc');
+        if (desc && data?.message) desc.textContent = data.message;
+      } catch (err) {
+        showAuthError(err.message || 'Could not resend OTP.');
+      }
+    }
+
+    document.getElementById('staff-otp-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAuthError();
+      const otpCode = (document.getElementById('staff-otp-code')?.value || '').trim();
+      const btn = document.getElementById('otp-verify-btn');
+      const old = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = SPIN + 'Verifying OTP...';
+      try {
+        const { ok, data } = await NorwellApi.call('verify_staff_otp', {
+          method: 'POST',
+          body: { otp_token: activeOtpToken, otp_code: otpCode }
+        });
+        if (!ok || data?.status !== 'success') {
+          throw new Error(data?.message || 'Invalid or expired OTP.');
+        }
+        localStorage.setItem('norland_token', data.token);
+        localStorage.setItem('norland_user', JSON.stringify(data.user));
+        if (data.user && data.user.email) {
+          localStorage.setItem('norland_registered_email', data.user.email);
+          localStorage.setItem('norland_registered_name', data.user.name);
+        }
+        const rawTarget = data.redirect || './admin.html';
+        const targetPage = /^\.\/[a-zA-Z0-9_.-]+$/.test(rawTarget) ? rawTarget : './admin.html';
+        window.location.href = targetPage;
+      } catch (err) {
+        showAuthError(err.message);
+        btn.disabled = false;
+        btn.innerHTML = old;
+      }
+    });
 
     // Dynamic Google GIS Client ID Hydration & Button Render
     async function initGoogleOAuthClient() {

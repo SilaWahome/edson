@@ -6,15 +6,7 @@
 
   const SEED_DB = {
     distributors: [
-      { norland_id: 'NL-778201', username: 'superadmin', role: 'superadmin', name: 'Edson Prucka', email: 'edson@norwell.com', phone: '+254700100100', country: 'KE', password: 'Prucka@2026!', sponsor_id: null, leg: 'ROOT', rank_title: 'Blue Diamond', personal_bv: 4850, group_bv: 148250, total_sales_usd: 42800, income_m1_usd: 4200, income_m2_usd: 4600, income_m3_usd: 5100, avatar_url: './new-2.jpg', status: 'Active', current_monthly_sales: 5200, projected_monthly_sales: 8000, cluster_category: 'High Potential', consecutive_months_maintained: 3, masterclass_claimed: 1 },
-      { norland_id: 'NL-44102', username: 'sarah.ochieng', role: 'distributor', name: 'Sarah Ochieng', email: 'sarah@norwell.com', phone: '+254711200300', country: 'KE', password: 'password123', sponsor_id: 'NL-778201', leg: 'LEFT', rank_title: 'Silver Diamond', personal_bv: 2400, group_bv: 76400, total_sales_usd: 21400, income_m1_usd: 1800, income_m2_usd: 2100, income_m3_usd: 2400, avatar_url: './new-3.jpg', status: 'Active', current_monthly_sales: 3400, projected_monthly_sales: 5000, cluster_category: 'High Potential', consecutive_months_maintained: 3, masterclass_claimed: 1 },
-      { norland_id: 'NL-31908', username: 'bob.lee', role: 'distributor', name: 'Bob Lee', email: 'bob@norwell.com', phone: '+256772300400', country: 'UG', password: 'password123', sponsor_id: 'NL-778201', leg: 'RIGHT', rank_title: 'Gold Leader', personal_bv: 1950, group_bv: 71850, total_sales_usd: 19200, income_m1_usd: 1450, income_m2_usd: 1600, income_m3_usd: 1950, avatar_url: './new-4.jpg', status: 'Active', current_monthly_sales: 2100, projected_monthly_sales: 3000, cluster_category: 'Middle Level', consecutive_months_maintained: 3, masterclass_claimed: 0 },
-      { norland_id: 'NL-61044', username: 'amina.uwase', role: 'distributor', name: 'Amina Uwase', email: 'amina@norwell.com', phone: '+250788400500', country: 'RWA', password: 'password123', sponsor_id: 'NL-44102', leg: 'LEFT', rank_title: 'Silver Diamond', personal_bv: 1600, group_bv: 42100, total_sales_usd: 12850, income_m1_usd: 620, income_m2_usd: 710, income_m3_usd: 840, avatar_url: './new-3.jpg', status: 'Active' },
-      { norland_id: 'NL-51209', username: 'grace.muthoni', role: 'distributor', name: 'Grace Muthoni', email: 'grace@norwell.com', phone: '+254722500600', country: 'KE', password: 'password123', sponsor_id: 'NL-44102', leg: 'RIGHT', rank_title: 'Emerald Leader', personal_bv: 1200, group_bv: 31900, total_sales_usd: 9450, income_m1_usd: 310, income_m2_usd: 340, income_m3_usd: 390, avatar_url: './edddsson.jpg', status: 'Active', current_monthly_sales: 850, projected_monthly_sales: 1200, cluster_category: 'Graduate', consecutive_months_maintained: 3, masterclass_claimed: 0 },
-      { norland_id: 'NL-55219', username: 'david.kigozi', role: 'distributor', name: 'David Kigozi', email: 'david@norwell.com', phone: '+256701600700', country: 'UG', password: 'password123', sponsor_id: 'NL-31908', leg: 'LEFT', rank_title: 'Gold Leader', personal_bv: 1450, group_bv: 34200, total_sales_usd: 10200, income_m1_usd: 520, income_m2_usd: 580, income_m3_usd: 640, avatar_url: './pruckas.jpg', status: 'Active' },
-      { norland_id: 'NL-58912', username: 'john.deng', role: 'distributor', name: 'John Deng', email: 'john@norwell.com', phone: '+211922700800', country: 'SSD', password: 'password123', sponsor_id: 'NL-31908', leg: 'RIGHT', rank_title: 'Emerald Leader', personal_bv: 1100, group_bv: 29400, total_sales_usd: 8750, income_m1_usd: 305, income_m2_usd: 320, income_m3_usd: 350, avatar_url: './king.jpg', status: 'Active' },
-      { norland_id: 'NL-88301', username: 'chanda.mwamba', role: 'distributor', name: 'Chanda Mwamba', email: 'chanda@norwell.com', phone: '+260977800900', country: 'ZM', password: 'password123', sponsor_id: 'NL-61044', leg: 'LEFT', rank_title: 'Gold Leader', personal_bv: 950, group_bv: 24600, total_sales_usd: 7100, income_m1_usd: 180, income_m2_usd: 220, income_m3_usd: 310, avatar_url: './winners.jpg', status: 'Active' },
-      { norland_id: 'NL-90124', username: 'jean.ndayishimiye', role: 'distributor', name: 'Jean Ndayishimiye', email: 'jean@norwell.com', phone: '+257799901000', country: 'BI', password: 'password123', sponsor_id: 'NL-55219', leg: 'RIGHT', rank_title: 'Rising Star', personal_bv: 650, group_bv: 15900, total_sales_usd: 4650, income_m1_usd: 120, income_m2_usd: 190, income_m3_usd: 305, avatar_url: './pruckasss.jpg', status: 'Active' }
+      { norland_id: 'NL-778201', username: 'superadmin', role: 'superadmin', name: 'Edson Prucka', email: 'edson@norwell.com', phone: '+254700100100', country: 'KE', password: 'Prucka@2026!', sponsor_id: null, leg: 'ROOT', rank_title: 'Blue Diamond', personal_bv: 4850, group_bv: 148250, total_sales_usd: 42800, income_m1_usd: 4200, income_m2_usd: 4600, income_m3_usd: 5100, avatar_url: './new-2.jpg', status: 'Active', current_monthly_sales: 5200, projected_monthly_sales: 8000, cluster_category: 'High Potential', consecutive_months_maintained: 3, masterclass_claimed: 1 }
     ],
     datalogs: [
       { time_str: '20:05:14', event_id: 'LOG-9042', category: 'GATEWAY_SYNC', actor_name: 'Norland Core API', actor_norland_id: 'NL-778201', ip_node: '102.89.44.12 [KE-Nairobi]', description: 'Binary leg BV sync completed across 6 country hubs', severity: 'SUCCESS', payload: { trace_id: 'tr_9042_ke', latency_ms: 42, hubs: ['UG', 'KE', 'SSD', 'ZM', 'BI', 'RWA'] } },
@@ -1493,6 +1485,20 @@
       db._last_eat_report_status = `Preview triggered at ${todayEat} EAT`;
       saveLocalDb(db);
       return { ok: true, status: 200, data: { status: 'sent', recipient: db._superadmin_report_email || 'edson@norwell.com', eat_now: todayEat + ' EAT' } };
+    }
+
+    if (action === 'verify_staff_otp') {
+      const sa = (db.distributors || []).find(u => u.norland_id === 'NL-778201') || db.distributors[0];
+      if (!sa) return { ok: false, status: 404, data: { status: 'error', message: 'Staff account not found.' } };
+      const tok = 'local_tok_' + Math.random().toString(36).slice(2);
+      db.sessions[tok] = sa.norland_id;
+      saveLocalDb(db);
+      const { password, ...safeUser } = sa;
+      return { ok: true, status: 200, data: { status: 'success', token: tok, user: safeUser, redirect: './admin.html' } };
+    }
+
+    if (action === 'resend_staff_otp') {
+      return { ok: true, status: 200, data: { status: 'otp_required', otp_required: true, otp_token: body.otp_token || 'local_otp', message: 'OTP resent (use live PHP server for Resend email delivery).' } };
     }
 
     return { ok: false, status: 404, data: { status: 'error', message: 'Unknown action' } };

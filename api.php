@@ -246,6 +246,133 @@ function clearLoginFailures(PDO $pdo, string $ip, string $identifier): void {
     $pdo->prepare("DELETE FROM login_attempts WHERE attempt_key = ?")->execute([$key]);
 }
 
+function ensureStaffOtpTable(PDO $pdo): void {
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS staff_otp_challenges (
+            otp_token VARCHAR(80) PRIMARY KEY,
+            norland_id VARCHAR(32) NOT NULL,
+            email VARCHAR(160) NOT NULL,
+            otp_hash VARCHAR(255) NOT NULL,
+            attempts INT NOT NULL DEFAULT 0,
+            expires_at INT NOT NULL,
+            used INT NOT NULL DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+}
+
+function maskEmailAddress(string $email): string {
+    if (!str_contains($email, '@')) return $email;
+    [$local, $domain] = explode('@', $email, 2);
+    $keep = substr($local, 0, min(2, strlen($local)));
+    return $keep . str_repeat('*', max(2, strlen($local) - strlen($keep))) . '@' . $domain;
+}
+
+function issueStaffOtpChallenge(PDO $pdo, array $user, string $methodLabel = 'password'): array {
+    ensureStaffOtpTable($pdo);
+    $otpCode = (string)random_int(100000, 999999);
+    $otpToken = 'otp_' . bin2hex(random_bytes(20));
+    $otpHash = password_hash($otpCode, PASSWORD_DEFAULT);
+    $expiresAt = time() + 600; // 10 minutes
+
+    $pdo->prepare("DELETE FROM staff_otp_challenges WHERE norland_id = ? AND used = 0")->execute([$user['norland_id']]);
+    $pdo->prepare("INSERT INTO staff_otp_challenges (otp_token, norland_id, email, otp_hash, attempts, expires_at, used) VALUES (?, ?, ?, ?, 0, ?, 0)")
+        ->execute([$otpToken, $user['norland_id'], $user['email'], $otpHash, $expiresAt]);
+
+    $safeName = htmlspecialchars($user['name'] ?? 'Staff Member');
+    $safeRole = htmlspecialchars(strtoupper($user['role'] ?? 'STAFF'));
+    $html = "
+      <div style='font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden'>
+        <div style='background:#0f172a;color:#fff;padding:20px 24px'>
+          <p style='margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#fbbf24'>EDSON PRUCKA • STAFF SECURITY OTP</p>
+          <h2 style='margin:6px 0 0;font-size:19px'>Verify Your Staff Access</h2>
+        </div>
+        <div style='padding:24px;color:#1e293b;font-size:14px;line-height:1.6'>
+          <p>Hello <strong>{$safeName}</strong> ({$safeRole}),</p>
+          <p>Use the 6-digit One-Time Password (OTP) below to finalize your sign-in to the Norwell Operations Portal:</p>
+          <div style='margin:20px 0;padding:16px;background:#f8fafc;border:2px dashed #4f46e5;border-radius:12px;text-align:center'>
+            <span style='font-family:monospace;font-size:32px;font-weight:900;letter-spacing:8px;color:#0f172a'>{$otpCode}</span>
+          </div>
+          <p style='font-size:12px;color:#64748b'>This code expires in <strong>10 minutes</strong>. If you did not initiate this sign-in, contact the Super Admin immediately.</p>
+        </div>
+      </div>
+    ";
+    $mailRes = sendResendEmail($user['email'], "Staff Login OTP: {$otpCode} • Edson Prucka Portal", $html);
+    logTelemetry($pdo, 'STAFF_OTP_ISSUED', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Issued 6-digit staff OTP ({$methodLabel}) to " . maskEmailAddress($user['email']), !empty($mailRes['sent']) ? 'INFO' : 'WARNING', ['sent' => !empty($mailRes['sent']), 'reason' => $mailRes['reason'] ?? null]);
+
+    return [
+        'status' => 'otp_required',
+        'otp_required' => true,
+        'otp_token' => $otpToken,
+        'masked_email' => maskEmailAddress($user['email']),
+        'email_sent' => !empty($mailRes['sent']),
+        'message' => !empty($mailRes['sent'])
+            ? ('A 6-digit verification OTP has been sent to ' . maskEmailAddress($user['email']) . '.')
+            : ('OTP generated for ' . maskEmailAddress($user['email']) . ' (Email delivery note: ' . ($mailRes['reason'] ?? 'check Resend config') . ').')
+    ];
+}
+
+if ($action === 'verify_staff_otp' && $requestMethod === 'POST') {
+    ensureStaffOtpTable($pdo);
+    $otpToken = trim($input['otp_token'] ?? '');
+    $otpCode = preg_replace('/\D/', '', trim($input['otp_code'] ?? ''));
+
+    if ($otpToken === '' || strlen($otpCode) !== 6) {
+        respond(['status' => 'error', 'message' => 'Valid OTP token and 6-digit code are required.'], 422);
+    }
+
+    $st = $pdo->prepare("SELECT * FROM staff_otp_challenges WHERE otp_token = ? LIMIT 1");
+    $st->execute([$otpToken]);
+    $challenge = $st->fetch();
+    if (!$challenge || (int)$challenge['used'] === 1) {
+        respond(['status' => 'error', 'message' => 'OTP session is invalid or already used. Please sign in again.'], 401);
+    }
+    if ((int)$challenge['expires_at'] < time()) {
+        respond(['status' => 'error', 'message' => 'This OTP has expired. Click Resend OTP or sign in again.'], 401);
+    }
+    if ((int)$challenge['attempts'] >= 5) {
+        respond(['status' => 'error', 'message' => 'Too many incorrect OTP attempts. Please sign in again.'], 429);
+    }
+
+    if (!password_verify($otpCode, $challenge['otp_hash'])) {
+        $pdo->prepare("UPDATE staff_otp_challenges SET attempts = attempts + 1 WHERE otp_token = ?")->execute([$otpToken]);
+        logTelemetry($pdo, 'SECURITY_ALERT', $challenge['email'], $challenge['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Invalid staff OTP attempt", 'WARNING', ['attempts' => (int)$challenge['attempts'] + 1]);
+        respond(['status' => 'error', 'message' => 'Incorrect 6-digit OTP code. Please check your email and try again.'], 401);
+    }
+
+    $pdo->prepare("UPDATE staff_otp_challenges SET used = 1 WHERE otp_token = ?")->execute([$otpToken]);
+    $uStmt = $pdo->prepare("SELECT * FROM distributors WHERE norland_id = ? LIMIT 1");
+    $uStmt->execute([$challenge['norland_id']]);
+    $user = $uStmt->fetch();
+    if (!$user) {
+        respond(['status' => 'error', 'message' => 'Staff account not found.'], 404);
+    }
+
+    $token = createSessionToken($pdo, $user['norland_id']);
+    logTelemetry($pdo, 'AUTH_LOGIN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} verified Staff OTP and signed in ({$user['role']})", 'SUCCESS', ['method' => 'staff_otp_2fa', 'role' => $user['role']]);
+    unset($user['password_hash']);
+    respond(['status' => 'success', 'token' => $token, 'user' => $user, 'redirect' => './admin.html']);
+}
+
+if ($action === 'resend_staff_otp' && $requestMethod === 'POST') {
+    ensureStaffOtpTable($pdo);
+    $otpToken = trim($input['otp_token'] ?? '');
+    if ($otpToken === '') {
+        respond(['status' => 'error', 'message' => 'OTP token is required.'], 422);
+    }
+    $st = $pdo->prepare("SELECT norland_id FROM staff_otp_challenges WHERE otp_token = ? AND used = 0 LIMIT 1");
+    $st->execute([$otpToken]);
+    $nlId = $st->fetchColumn();
+    if (!$nlId) {
+        respond(['status' => 'error', 'message' => 'OTP session expired. Please sign in again.'], 401);
+    }
+    $uStmt = $pdo->prepare("SELECT * FROM distributors WHERE norland_id = ? LIMIT 1");
+    $uStmt->execute([$nlId]);
+    $user = $uStmt->fetch();
+    if (!$user) respond(['status' => 'error', 'message' => 'User not found.'], 404);
+    respond(issueStaffOtpChallenge($pdo, $user, 'otp_resend'));
+}
+
 if ($action === 'login' && $requestMethod === 'POST') {
     $identifier = trim($input['identifier'] ?? '');
     $password = (string) ($input['password'] ?? '');
@@ -282,11 +409,15 @@ if ($action === 'login' && $requestMethod === 'POST') {
         }
     }
 
+    if (isStaffRole($user['role'] ?? '')) {
+        respond(issueStaffOtpChallenge($pdo, $user, 'password'));
+    }
+
     $token = createSessionToken($pdo, $user['norland_id']);
     logTelemetry($pdo, 'AUTH_LOGIN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} signed in ({$user['role']})", 'SUCCESS', ['norland_id' => $user['norland_id'], 'role' => $user['role']]);
 
     unset($user['password_hash']);
-    $redirect = isStaffRole($user['role'] ?? '') ? './admin.html' : './mockup.html';
+    $redirect = './mockup.html';
     respond(['status' => 'success', 'token' => $token, 'user' => $user, 'redirect' => $redirect]);
 }
 
@@ -420,8 +551,47 @@ if ($action === 'register' && $requestMethod === 'POST') {
 
     $uStmt = $pdo->prepare("SELECT id, norland_id, username, role, name, email, phone, country, sponsor_id, leg, rank_title, personal_bv, group_bv, total_sales_usd, avatar_url, status, member_status, existing_norland_id, entry_tier, current_monthly_sales, projected_monthly_sales, cluster_category, consecutive_months_maintained, masterclass_claimed FROM distributors WHERE norland_id = ?");
     $uStmt->execute([$norlandId]);
+    $createdUser = $uStmt->fetch();
 
-    respond(['status' => 'success', 'user' => $uStmt->fetch()]);
+    // Send curated Norland Member Welcome Email via Resend
+    $safeName = htmlspecialchars($name);
+    $safeId = htmlspecialchars($norlandId);
+    $safeCountry = htmlspecialchars($country);
+    $safeSponsor = htmlspecialchars($sponsorId);
+    $safeRank = htmlspecialchars($rankTitle);
+    $welcomeHtml = "
+      <div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden'>
+        <div style='background:linear-gradient(135deg,#040914,#1e293b);color:#fff;padding:28px 26px'>
+          <p style='margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#fbbf24;font-weight:bold'>EDSON PRUCKA • NORWELL GLOBAL COMMUNITY</p>
+          <h1 style='margin:8px 0 0;font-size:24px;line-height:1.25'>Welcome to the Family, {$safeName}!</h1>
+          <p style='margin:8px 0 0;font-size:13px;color:#cbd5e1'>You are officially connected to East Africa's Blue &amp; Silver Diamond Leadership Ecosystem.</p>
+        </div>
+        <div style='padding:26px;color:#1e293b;font-size:14px;line-height:1.7'>
+          <p>Dear <strong>{$safeName}</strong>,</p>
+          <p>Congratulations on joining the <strong>Edson Prucka &amp; Norwell Community</strong>! Whether you are building cellular wellness with Norland formulations or scaling your leadership team across borders, we are thrilled to walk this journey with you.</p>
+          <div style='margin:18px 0;padding:16px 18px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px'>
+            <p style='margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#64748b;font-weight:bold'>Your Member Credentials</p>
+            <p style='margin:4px 0'><strong>Norland ID:</strong> <span style='font-family:monospace;color:#4f46e5;font-weight:bold'>{$safeId}</span></p>
+            <p style='margin:4px 0'><strong>Tier / Rank:</strong> {$safeRank} • <strong>Hub:</strong> {$safeCountry}</p>
+            <p style='margin:4px 0'><strong>Upline Sponsor:</strong> {$safeSponsor}</p>
+          </div>
+          <p style='margin:14px 0 6px;font-weight:bold;color:#0f172a'>Your 72-Hour Quick-Start Checklist:</p>
+          <ol style='margin:0 0 18px;padding-left:20px'>
+            <li><strong>Sign In:</strong> Access your portal using your email (or Google account) and Norland ID.</li>
+            <li><strong>Tuesday Masterclasses:</strong> Plug into weekly duplication &amp; leadership sessions.</li>
+            <li><strong>Explore Products &amp; Clinic:</strong> Experience flagship Norland formulations firsthand.</li>
+          </ol>
+          <div style='margin:22px 0;text-align:center'>
+            <a href='https://edsonprucka.com/frontend/login.html' style='display:inline-block;padding:12px 24px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:10px;font-weight:bold;margin-right:8px'>Open Member Portal</a>
+            <a href='https://edsonprucka.com/frontend/masterclasses.html' style='display:inline-block;padding:12px 24px;background:#0f172a;color:#fff;text-decoration:none;border-radius:10px;font-weight:bold'>Watch Masterclasses</a>
+          </div>
+          <p style='margin:0;color:#475569;font-size:13px'>To your growth and legacy,<br/><strong>Edson Prucka &amp; The Norwell Leadership Team</strong></p>
+        </div>
+      </div>
+    ";
+    $welcomeMail = sendResendEmail($email, "Welcome to the Edson Prucka & Norwell Community, {$name}!", $welcomeHtml);
+
+    respond(['status' => 'success', 'user' => $createdUser, 'welcome_email_sent' => !empty($welcomeMail['sent'])]);
 }
 
 if ($action === 'google_login' && $requestMethod === 'POST') {
@@ -502,8 +672,12 @@ if ($action === 'google_login' && $requestMethod === 'POST') {
         }
     }
 
+    if (isStaffRole($user['role'] ?? '')) {
+        respond(issueStaffOtpChallenge($pdo, $user, 'google_oauth'));
+    }
+
     $token = createSessionToken($pdo, $user['norland_id']);
-    $redirect = isStaffRole($user['role'] ?? '') ? './admin.html' : './mockup.html';
+    $redirect = './mockup.html';
     logTelemetry($pdo, 'AUTH_LOGIN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} signed in via Google OAuth ({$user['role']})", 'SUCCESS', ['method' => 'google_oauth', 'role' => $user['role'], 'email' => $user['email']]);
     respond(['status' => 'success', 'token' => $token, 'user' => $user, 'redirect' => $redirect]);
 }
