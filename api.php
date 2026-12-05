@@ -1594,7 +1594,13 @@ if ($action === 'save_blog_post' && $requestMethod === 'POST') {
     }
 
     logTelemetry($pdo, 'BLOG_PUBLISH', $author, null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Saved blog post: \"$title\"", 'SUCCESS', ['post_id' => $postId]);
-    respond(['status' => 'success', 'post_id' => $postId]);
+    $emailSummary = null;
+    if ($id === 0) {
+        $safeTitle = htmlspecialchars($title);
+        $safeExcerpt = htmlspecialchars($excerpt ?: 'Read the latest leadership and health science dispatch from Edson Prucka.');
+        $emailSummary = broadcastImmediateResendEmail($pdo, 'blog', "New Blog: {$title}", "<p>Hello Partner,</p><p>A new article has just been published on Edson Prucka Academy:</p><h3 style='margin:12px 0 6px;color:#0f172a'>{$safeTitle}</h3><p>{$safeExcerpt}</p><p><a href='https://edsonprucka.com/frontend/blog.html' style='display:inline-block;padding:10px 18px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold'>Read Full Article</a></p>");
+    }
+    respond(['status' => 'success', 'post_id' => $postId, 'email_dispatch' => $emailSummary]);
 }
 
 if ($action === 'delete_blog_post' && $requestMethod === 'POST') {
@@ -1733,6 +1739,11 @@ if ($action === 'save_event' && $requestMethod === 'POST') {
         $stmt = $pdo->prepare("INSERT INTO events (code, title, event_date, venue, description, general_price_usd, vip_price_usd, image_url, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)");
         $stmt->execute([$code, $title, $eventDate, $venue, $description, $generalPrice, $vipPrice, $imageUrl]);
         $id = (int)$pdo->lastInsertId();
+        $safeTitle = htmlspecialchars($title);
+        $safeDate = htmlspecialchars($eventDate);
+        $safeVenue = htmlspecialchars($venue);
+        $safeDesc = htmlspecialchars($description ?: 'Reserve your General or VIP pass now.');
+        broadcastImmediateResendEmail($pdo, 'event_invite', "You're Invited: {$title} ({$eventDate})", "<p>Hello Partner,</p><p>You are invited to our upcoming Norwell event:</p><p><strong>{$safeTitle}</strong><br/>Date: {$safeDate}<br/>Venue: {$safeVenue}</p><p>{$safeDesc}</p><p><a href='https://edsonprucka.com/frontend/index.html#events' style='display:inline-block;padding:10px 18px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold'>Book Your Pass</a></p>");
     }
     respond(['status' => 'success', 'id' => $id, 'code' => $code]);
 }
@@ -2183,6 +2194,65 @@ function sendResendEmail(string $to, string $subject, string $html): array {
         return ['sent' => true, 'id' => $parsed['id']];
     }
     return ['sent' => false, 'reason' => $parsed['message'] ?? ('HTTP ' . $httpCode)];
+}
+
+function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $subject, string $bodyHtml, string $scope = 'all', string $customRaw = ''): array {
+    $targets = [];
+    if ($scope === 'custom' && $customRaw !== '') {
+        foreach (preg_split('/[\s,;]+/', $customRaw) as $em) {
+            $em = trim($em);
+            if (filter_var($em, FILTER_VALIDATE_EMAIL)) $targets[] = $em;
+        }
+    } else {
+        $sql = "SELECT DISTINCT email FROM distributors WHERE email IS NOT NULL AND TRIM(email) != '' AND LOWER(COALESCE(status,'Active')) != 'suspended'";
+        if ($scope === 'distributors') {
+            $sql .= " AND LOWER(role) = 'distributor'";
+        } elseif ($scope === 'staff') {
+            $sql .= " AND LOWER(role) != 'distributor'";
+        }
+        $targets = $pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN);
+    }
+    $targets = array_values(array_unique(array_filter($targets, fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))));
+    if (empty($targets)) {
+        return ['total_targeted' => 0, 'sent_count' => 0, 'failed_count' => 0, 'failures' => [['reason' => 'No valid recipient emails found.']]];
+    }
+
+    $badgeMap = [
+        'blog' => 'NEW BLOG DISPATCH',
+        'event_invite' => 'EVENT INVITATION & TICKETS',
+        'masterclass_reminder' => 'MASTERCLASS REMINDER',
+        'announcement' => 'NORWELL UPDATE'
+    ];
+    $badge = $badgeMap[$campaignType] ?? 'NORWELL UPDATE';
+    $wrappedHtml = "
+      <div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden'>
+        <div style='background:#0f172a;color:#fff;padding:20px 24px'>
+          <p style='margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#fbbf24'>{$badge}</p>
+          <h2 style='margin:6px 0 0;font-size:19px'>" . htmlspecialchars($subject) . "</h2>
+        </div>
+        <div style='padding:22px 24px;color:#1e293b;font-size:14px;line-height:1.65'>{$bodyHtml}</div>
+        <div style='background:#f8fafc;padding:14px 24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0'>
+          Edson Prucka • Norwell Global Academy • <a href='https://edsonprucka.com' style='color:#4f46e5'>edsonprucka.com</a>
+        </div>
+      </div>
+    ";
+
+    $sentCount = 0;
+    $failures = [];
+    foreach ($targets as $to) {
+        $r = sendResendEmail($to, $subject, $wrappedHtml);
+        if (!empty($r['sent'])) {
+            $sentCount++;
+        } else {
+            $failures[] = ['email' => $to, 'reason' => $r['reason'] ?? 'Failed'];
+        }
+    }
+    return [
+        'total_targeted' => count($targets),
+        'sent_count' => $sentCount,
+        'failed_count' => count($failures),
+        'failures' => array_slice($failures, 0, 5)
+    ];
 }
 
 function getLatestUsdUgxRate(bool $forceRefresh = false): array {
@@ -3759,68 +3829,25 @@ if ($action === 'send_email_campaign' && $requestMethod === 'POST') {
         respond(['status' => 'error', 'message' => 'Subject and message body are required.'], 422);
     }
 
-    $targets = [];
-    if ($scope === 'custom' && $customRaw !== '') {
-        foreach (preg_split('/[\s,;]+/', $customRaw) as $em) {
-            $em = trim($em);
-            if (filter_var($em, FILTER_VALIDATE_EMAIL)) $targets[] = $em;
-        }
-    } else {
-        $sql = "SELECT DISTINCT email FROM distributors WHERE email IS NOT NULL AND TRIM(email) != '' AND LOWER(COALESCE(status,'Active')) != 'suspended'";
-        if ($scope === 'distributors') {
-            $sql .= " AND LOWER(role) = 'distributor'";
-        } elseif ($scope === 'staff') {
-            $sql .= " AND LOWER(role) != 'distributor'";
-        }
-        $targets = $pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN);
-    }
-    $targets = array_values(array_unique(array_filter($targets, fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))));
+    $dispatch = broadcastImmediateResendEmail($pdo, $campaignType, $subject, $bodyHtml, $scope, $customRaw);
+    $sentCount = (int)($dispatch['sent_count'] ?? 0);
+    $totalTargeted = (int)($dispatch['total_targeted'] ?? 0);
+    $failures = $dispatch['failures'] ?? [];
 
-    if (empty($targets)) {
+    if ($totalTargeted === 0) {
         respond(['status' => 'error', 'message' => 'No valid recipient email addresses found.'], 422);
     }
 
-    $badgeMap = [
-        'blog' => 'NEW BLOG DISPATCH',
-        'event_invite' => 'EVENT INVITATION & TICKETS',
-        'masterclass_reminder' => 'MASTERCLASS REMINDER',
-        'announcement' => 'NORWELL UPDATE'
-    ];
-    $badge = $badgeMap[$campaignType] ?? 'NORWELL UPDATE';
-    $wrappedHtml = "
-      <div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden'>
-        <div style='background:#0f172a;color:#fff;padding:20px 24px'>
-          <p style='margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#fbbf24'>{$badge}</p>
-          <h2 style='margin:6px 0 0;font-size:19px'>" . htmlspecialchars($subject) . "</h2>
-        </div>
-        <div style='padding:22px 24px;color:#1e293b;font-size:14px;line-height:1.65'>{$bodyHtml}</div>
-        <div style='background:#f8fafc;padding:14px 24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0'>
-          Edson Prucka • Norwell Global Academy • <a href='https://edsonprucka.com' style='color:#4f46e5'>edsonprucka.com</a>
-        </div>
-      </div>
-    ";
-
-    $sentCount = 0;
-    $failures = [];
-    foreach ($targets as $to) {
-        $r = sendResendEmail($to, $subject, $wrappedHtml);
-        if (!empty($r['sent'])) {
-            $sentCount++;
-        } else {
-            $failures[] = ['email' => $to, 'reason' => $r['reason'] ?? 'Failed'];
-        }
-    }
-
-    logTelemetry($pdo, 'EMAIL_CAMPAIGN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Sent '{$campaignType}' email campaign \"{$subject}\" ({$sentCount}/" . count($targets) . " delivered)", $sentCount > 0 ? 'SUCCESS' : 'WARNING', ['type' => $campaignType, 'sent' => $sentCount, 'total' => count($targets)]);
+    logTelemetry($pdo, 'EMAIL_CAMPAIGN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Sent '{$campaignType}' email campaign \"{$subject}\" ({$sentCount}/{$totalTargeted} delivered)", $sentCount > 0 ? 'SUCCESS' : 'WARNING', ['type' => $campaignType, 'sent' => $sentCount, 'total' => $totalTargeted]);
 
     respond([
         'status' => 'success',
-        'total_targeted' => count($targets),
+        'total_targeted' => $totalTargeted,
         'sent_count' => $sentCount,
         'failed_count' => count($failures),
-        'failures' => array_slice($failures, 0, 5),
+        'failures' => $failures,
         'message' => $sentCount > 0
-            ? "Delivered {$sentCount} of " . count($targets) . " email(s) via Resend."
+            ? "Delivered {$sentCount} of {$totalTargeted} email(s) immediately via Resend."
             : ("0 emails sent: " . ($failures[0]['reason'] ?? 'Configure RESEND_API_KEY in .env'))
     ]);
 }
