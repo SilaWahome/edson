@@ -1505,6 +1505,55 @@
       return { ok: true, status: 200, data: { status: 'success', fee_ugx: Number(body.fee_ugx || 250000), new_status: 'CHECKED_IN' } };
     }
 
+    if (action === 'shift_checkout') {
+      const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' EAT';
+      db.datalogs.unshift({
+        time_str: nowStr,
+        event_id: 'LOG-' + Math.floor(9100 + Math.random() * 800),
+        category: 'SHIFT_CHECKOUT',
+        actor_name: 'Staff Member',
+        actor_norland_id: 'NL-STAFF',
+        ip_node: 'Operations Desk',
+        description: `Ended shift at ${stamp}`,
+        severity: 'INFO',
+        payload: { checked_out_at: stamp }
+      });
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', shift: { checked_out_at: stamp, duration_minutes: 480 }, message: 'Shift ended.' } };
+    }
+
+    if (action === 'payroll_dashboard') {
+      const staff = (db.distributors || []).filter(d => (d.role || 'distributor') !== 'distributor');
+      return { ok: true, status: 200, data: { status: 'success', staff_members: staff, profiles: db._payroll_profiles || [], runs: db._payroll_runs || [], active_run_id: (db._payroll_runs?.[0]?.id || 0), run_items: db._payroll_items || [], shifts: db._staff_shifts || [] } };
+    }
+
+    if (action === 'save_payroll_profile') {
+      if (!db._payroll_profiles) db._payroll_profiles = [];
+      const idx = db._payroll_profiles.findIndex(p => p.norland_id === body.norland_id);
+      const prof = { norland_id: body.norland_id, staff_name: body.staff_name || body.norland_id, role: body.role || 'staff', country_code: body.country_code || 'UG', currency_code: body.country_code === 'KE' ? 'KES' : 'UGX', base_salary: Number(body.base_salary || 0), taxable_allowances: Number(body.taxable_allowances || 0), non_taxable_allowances: Number(body.non_taxable_allowances || 0), apply_paye: 1, apply_nssf: 1, bank_name: body.bank_name || '', bank_account: body.bank_account || '' };
+      if (idx >= 0) db._payroll_profiles[idx] = prof; else db._payroll_profiles.push(prof);
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', message: 'Payroll profile saved.' } };
+    }
+
+    if (action === 'generate_payroll_run') {
+      const profs = db._payroll_profiles || [];
+      if (!profs.length) return { ok: false, status: 422, data: { status: 'error', message: 'Add at least one payroll profile first.' } };
+      const runId = Date.now();
+      const items = profs.map(p => {
+        const gross = Number(p.base_salary) + Number(p.taxable_allowances) + Number(p.non_taxable_allowances) + Number(body.default_bonus || 0);
+        const nssf = Math.round(gross * 0.05);
+        const paye = gross > 235000 ? Math.round((gross - 235000) * 0.2) : 0;
+        const net = Math.max(0, gross - nssf - paye - Number(body.default_deduction || 0));
+        return { run_id: runId, norland_id: p.norland_id, staff_name: p.staff_name, role: p.role, base_salary: p.base_salary, allowances: Number(p.taxable_allowances) + Number(p.non_taxable_allowances), bonuses: Number(body.default_bonus || 0), gross_pay: gross, nssf_employee: nssf, paye_tax: paye, other_deductions: Number(body.default_deduction || 0), net_pay: net, shift_hours: 160, status: 'APPROVED' };
+      });
+      const totNet = items.reduce((s, x) => s + x.net_pay, 0);
+      db._payroll_runs = [{ id: runId, run_code: 'PR-' + (body.period_label || '2026-12'), period_label: body.period_label || '2026-12', currency_code: profs[0].currency_code || 'UGX', total_gross: items.reduce((s, x) => s + x.gross_pay, 0), total_paye: items.reduce((s, x) => s + x.paye_tax, 0), total_nssf: items.reduce((s, x) => s + x.nssf_employee, 0), total_net: totNet, status: 'FINALIZED' }, ...(db._payroll_runs || [])];
+      db._payroll_items = items;
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', run_id: runId, total_net: totNet } };
+    }
+
     if (action === 'verify_staff_otp') {
       const sa = (db.distributors || []).find(u => u.norland_id === 'NL-778201') || db.distributors[0];
       if (!sa) return { ok: false, status: 404, data: { status: 'error', message: 'Staff account not found.' } };

@@ -220,6 +220,10 @@
                 <span class="flex items-center gap-2.5"><i class="fas fa-hospital w-4 text-center text-emerald-600"></i> Hospital &amp; Clinic</span>
                 <span id="sidebar-medical-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 font-mono">0 Rx</span>
               </button>
+              <button id="nav-tab-payroll" onclick="switchTab('payroll', this)" class="superadmin-only hidden nav-tab w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                <span class="flex items-center gap-2.5"><i class="fas fa-money-check-dollar w-4 text-center text-indigo-600"></i> Payroll &amp; Shifts</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 font-mono">PAY</span>
+              </button>
             </div>
           </div>
 
@@ -270,7 +274,7 @@
                 <span class="flex items-center gap-2.5"><i class="fas fa-external-link-alt w-4 text-center text-emerald-500"></i> Norland Portal Login</span>
                 <i class="fas fa-arrow-up-right-from-square text-[10px] text-slate-400"></i>
               </a>
-              <a href="./login.html" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition">
+              <a href="./login.html" onclick="handleStaffSignOut(event)" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition">
                 <i class="fas fa-sign-out-alt w-4 text-center"></i> Sign Out
               </a>
             </div>
@@ -317,11 +321,17 @@
             <span id="admin-fx-badge" class="hidden sm:inline px-2 text-[10px] font-bold text-emerald-700" title="Daily USD/UGX Rate">1 USD = 3,700 UGX</span>
           </div>
 
-          <!-- Shift Check-In Activation Button -->
-          <button type="button" id="shift-checkin-btn" onclick="performShiftCheckin()" class="hidden px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black uppercase tracking-wider shadow-sm transition flex items-center gap-1.5">
-            <i class="fas fa-clock"></i>
-            <span>Check In &amp; Start Shift</span>
-          </button>
+          <!-- Shift Check-In / End Shift Activation Controls -->
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="shift-checkin-btn" onclick="performShiftCheckin()" class="hidden px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black uppercase tracking-wider shadow-sm transition flex items-center gap-1.5">
+              <i class="fas fa-clock"></i>
+              <span>Check In &amp; Start Shift</span>
+            </button>
+            <button type="button" id="shift-checkout-btn" onclick="performShiftCheckout()" class="hidden px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black uppercase tracking-wider shadow-sm transition flex items-center gap-1.5">
+              <i class="fas fa-right-from-bracket"></i>
+              <span>End Shift</span>
+            </button>
+          </div>
 
           <!-- Gateway Status Pill -->
           <div class="hidden xl:flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 text-emerald-700 text-[10px] font-bold">
@@ -1933,6 +1943,151 @@
           </div>
         </section>
 
+        <!-- ================= TAB: SUPER ADMIN PAYROLL & SHIFTS (RETAILSTORE MODEL) ================= -->
+        <section id="tab-payroll" class="tab-panel hidden space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[10px] font-extrabold uppercase text-slate-400">Latest Run Gross Pay</p>
+              <p id="pr-kpi-gross" class="text-xl font-black text-slate-900 mt-1">—</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[10px] font-extrabold uppercase text-slate-400">PAYE Tax Withheld</p>
+              <p id="pr-kpi-paye" class="text-xl font-black text-rose-600 mt-1">—</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[10px] font-extrabold uppercase text-slate-400">NSSF Employee</p>
+              <p id="pr-kpi-nssf" class="text-xl font-black text-amber-600 mt-1">—</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <p class="text-[10px] font-extrabold uppercase text-slate-400">Net Disbursement</p>
+              <p id="pr-kpi-net" class="text-xl font-black text-emerald-600 mt-1">—</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Staff Salary Profile -->
+            <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase">Retailstore Statutory Engine</span>
+                <h2 class="text-base font-extrabold text-slate-900 mt-1">Staff Payroll Profile</h2>
+              </div>
+              <form onsubmit="savePayrollProfile(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Staff Member</label>
+                  <select id="pr-staff-select" required class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Tax Jurisdiction</label>
+                  <select id="pr-country" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
+                    <option value="UG">Uganda (UGX • URA PAYE + 5% NSSF)</option>
+                    <option value="KE">Kenya (KES • KRA PAYE + NSSF + SHIF + AHL)</option>
+                    <option value="US">International (USD • Flat 10% + 5% SS)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Base Monthly Salary</label>
+                  <input id="pr-base-salary" type="number" min="0" step="0.01" required placeholder="e.g. 1500000" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Taxable Allowances</label>
+                  <input id="pr-tax-allow" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Non-Taxable Allowances</label>
+                  <input id="pr-nontax-allow" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Bank / Mobile Money</label>
+                  <input id="pr-bank-name" type="text" placeholder="e.g. Stanbic / MTN MoMo" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Account / Wallet Number</label>
+                  <input id="pr-bank-account" type="text" placeholder="Account or Phone" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div class="sm:col-span-2">
+                  <button type="submit" class="w-full min-h-[42px] py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-extrabold uppercase tracking-wider">Save Payroll Profile</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Generate Payroll Run -->
+            <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase">Monthly Batch Run</span>
+                <h2 class="text-base font-extrabold text-slate-900 mt-1">Run &amp; Export Payroll</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Automatically computes Gross Pay, NSSF, PAYE, Net Pay, and totals Shift Hours from Check-In/Out logs.</p>
+              </div>
+              <form onsubmit="generatePayrollRun(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Pay Period</label>
+                  <input id="pr-period" type="month" required class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Default Bonus</label>
+                  <input id="pr-bonus" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Other Deduction</label>
+                  <input id="pr-deduction" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div class="sm:col-span-3 flex flex-wrap gap-2">
+                  <button type="submit" class="flex-1 min-h-[42px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold uppercase tracking-wider">Generate Payroll Run</button>
+                  <button type="button" onclick="exportPayrollCsv()" class="min-h-[42px] px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center gap-1.5"><i class="fas fa-file-csv"></i> Export CSV</button>
+                  <button type="button" onclick="exportShiftsCsv()" class="min-h-[42px] px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center gap-1.5"><i class="fas fa-clock"></i> Export Shifts CSV</button>
+                </div>
+              </form>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">View Previous Payroll Run</label>
+                <select id="pr-runs-select" onchange="loadPayrollData(this.value)" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"></select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Payroll Items Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+            <h3 class="text-sm font-extrabold text-slate-900">Payroll Breakdown</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="py-2.5 px-3">Staff</th>
+                    <th class="py-2.5 px-3">Role</th>
+                    <th class="py-2.5 px-3 text-right">Base Salary</th>
+                    <th class="py-2.5 px-3 text-right">Allowances</th>
+                    <th class="py-2.5 px-3 text-right">Gross Pay</th>
+                    <th class="py-2.5 px-3 text-right">NSSF</th>
+                    <th class="py-2.5 px-3 text-right">PAYE</th>
+                    <th class="py-2.5 px-3 text-right">Net Pay</th>
+                    <th class="py-2.5 px-3 text-center">Shift Hrs</th>
+                  </tr>
+                </thead>
+                <tbody id="payroll-items-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Staff Shifts Attendance Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+            <h3 class="text-sm font-extrabold text-slate-900">Staff Shift Check-In / Check-Out Log</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="py-2.5 px-3">Staff</th>
+                    <th class="py-2.5 px-3">Role</th>
+                    <th class="py-2.5 px-3">Date</th>
+                    <th class="py-2.5 px-3">Checked In</th>
+                    <th class="py-2.5 px-3">Checked Out</th>
+                    <th class="py-2.5 px-3 text-center">Duration</th>
+                    <th class="py-2.5 px-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="payroll-shifts-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
       </main>
     </div>
   </div>
@@ -2614,7 +2769,8 @@
       'staff-users': 'Staff Users & Role-Based Access Control',
       medical: 'Norland Hospital & Clinic • Consultations, Appointments, Diagnosis & Pharmacy',
       pos: 'Manager POS Terminal • Cash Sales & Norland E-Wallet Stock Variance',
-      emails: 'Email Center, Registered Emails & 7:00 AM EAT Reports'
+      emails: 'Email Center, Registered Emails & 7:00 AM EAT Reports',
+      payroll: 'Super Admin Payroll & Staff Shift Attendance'
     };
 
     const tabBreadcrumbGroups = {
@@ -2627,6 +2783,7 @@
       pos: 'Commerce & Operations',
       payments: 'Commerce & Operations',
       medical: 'Commerce & Operations',
+      payroll: 'Commerce & Operations',
       emails: 'Content, Events & Email',
       'event-bookings': 'Content, Events & Email',
       vault: 'Content, Events & Email',
@@ -2668,6 +2825,7 @@
       if (tabId === 'medical') loadClinicData();
       if (tabId === 'pos') loadPosData();
       if (tabId === 'emails') loadEmailCenterData();
+      if (tabId === 'payroll') loadPayrollData();
       toggleSidebar(false);
     }
 
@@ -2725,7 +2883,13 @@
     }
 
     function hydrateDashboard(data) {
-      const { is_superadmin, site_analytics, user, stats, top_performers, tier_summary, downlines, binary_tree, datalogs, videos, countries } = data;
+      const { is_superadmin, site_analytics, user, active_shift, stats, top_performers, tier_summary, downlines, binary_tree, datalogs, videos, countries } = data;
+      if (active_shift && active_shift.status === 'ACTIVE') {
+        localStorage.setItem(getShiftStorageKey(), active_shift.checked_in_at || 'active');
+      } else if (active_shift === null) {
+        localStorage.removeItem(getShiftStorageKey());
+      }
+      updateShiftCheckinUI();
 
       // Update dynamic country lookup maps & render Supported Country Hubs
       if (Array.isArray(countries)) {
@@ -6072,11 +6236,13 @@
 
     function updateShiftCheckinUI() {
       const btn = document.getElementById('shift-checkin-btn');
+      const endBtn = document.getElementById('shift-checkout-btn');
       if (!btn) return;
       const u = JSON.parse(localStorage.getItem('norland_user') || '{}');
       const role = (u.role || '').toLowerCase();
       if (!role || role === 'superadmin' || role === 'admin') {
         btn.classList.add('hidden');
+        endBtn?.classList.add('hidden');
         return;
       }
       btn.classList.remove('hidden');
@@ -6085,11 +6251,43 @@
         btn.className = 'px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-default';
         btn.innerHTML = '<i class="fas fa-circle-check"></i><span>Shift Active</span>';
         btn.disabled = true;
+        endBtn?.classList.remove('hidden');
       } else {
         btn.className = 'px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black uppercase tracking-wider shadow-sm transition flex items-center gap-1.5 animate-pulse';
         btn.innerHTML = '<i class="fas fa-clock"></i><span>Check In &amp; Start Shift</span>';
         btn.disabled = false;
+        endBtn?.classList.add('hidden');
       }
+    }
+
+    async function performShiftCheckout() {
+      const dlg = await openNorwellDialog({
+        badge: 'END SHIFT',
+        title: 'End Your Current Shift?',
+        requireInput: true,
+        inputLabel: 'Handover / Closing Note (Optional)',
+        inputPlaceholder: 'e.g. Cash reconciled, leaving office',
+        acceptLabel: 'End Shift & Check Out',
+        declineLabel: 'Stay Active',
+        messageHtml: '<p class="text-xs text-slate-600">Ending your shift records your checkout time &amp; total hours for Payroll and DataLog Explorer.</p>'
+      });
+      if (!dlg.accepted) return;
+      const res = await NorwellApi.call('shift_checkout', { method: 'POST', token: getToken(), body: { notes: dlg.inputValue } });
+      localStorage.removeItem(getShiftStorageKey());
+      updateShiftCheckinUI();
+      showNorwellToast(res.data?.message || 'Shift ended successfully.');
+      await loadDailyBriefing();
+    }
+
+    async function handleStaffSignOut(e) {
+      e.preventDefault();
+      const token = getToken();
+      try {
+        await NorwellApi.call('logout', { method: 'POST', token });
+      } catch {}
+      localStorage.removeItem(getShiftStorageKey());
+      localStorage.removeItem('norland_token');
+      window.location.href = './login.html';
     }
 
     async function performShiftCheckin() {
@@ -7184,6 +7382,158 @@
         btn.disabled = false;
         btn.innerHTML = old;
       }
+    }
+
+    let _payrollItemsCache = [];
+    let _payrollShiftsCache = [];
+    let _payrollCurrency = 'UGX';
+
+    async function loadPayrollData(runId = '') {
+      const periodInput = document.getElementById('pr-period');
+      if (periodInput && !periodInput.value) periodInput.value = new Date().toISOString().slice(0, 7);
+
+      const res = await NorwellApi.call('payroll_dashboard', {
+        token: getToken(),
+        query: runId ? { run_id: runId } : undefined
+      });
+      if (!res.ok || res.data?.status !== 'success') return;
+
+      const staffSel = document.getElementById('pr-staff-select');
+      if (staffSel) {
+        const members = res.data.staff_members || [];
+        staffSel.innerHTML = members.map(m => `<option value="${m.norland_id}">${m.name} (${m.role}) — ${m.norland_id}</option>`).join('');
+      }
+
+      const runs = res.data.runs || [];
+      const runsSel = document.getElementById('pr-runs-select');
+      if (runsSel) {
+        runsSel.innerHTML = runs.length === 0
+          ? '<option value="">No payroll runs generated yet</option>'
+          : runs.map(r => `<option value="${r.id}" ${Number(r.id) === Number(res.data.active_run_id) ? 'selected' : ''}>${r.run_code} • ${r.period_label} (${r.currency_code} ${Number(r.total_net || 0).toLocaleString()})</option>`).join('');
+      }
+
+      const activeRun = runs.find(r => Number(r.id) === Number(res.data.active_run_id)) || runs[0];
+      _payrollCurrency = activeRun?.currency_code || 'UGX';
+      const fmtP = (v) => `${_payrollCurrency} ${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+
+      document.getElementById('pr-kpi-gross').textContent = activeRun ? fmtP(activeRun.total_gross) : '—';
+      document.getElementById('pr-kpi-paye').textContent = activeRun ? fmtP(activeRun.total_paye) : '—';
+      document.getElementById('pr-kpi-nssf').textContent = activeRun ? fmtP(activeRun.total_nssf) : '—';
+      document.getElementById('pr-kpi-net').textContent = activeRun ? fmtP(activeRun.total_net) : '—';
+
+      _payrollItemsCache = res.data.run_items || [];
+      const itemsBody = document.getElementById('payroll-items-tbody');
+      if (itemsBody) {
+        itemsBody.innerHTML = _payrollItemsCache.length === 0
+          ? '<tr><td colspan="9" class="py-6 text-center text-slate-400">Save staff salary profiles and click "Generate Payroll Run".</td></tr>'
+          : _payrollItemsCache.map(it => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 font-bold text-slate-900">${it.staff_name}</td>
+              <td class="py-2.5 px-3 uppercase text-[10px] font-bold text-slate-500">${it.role}</td>
+              <td class="py-2.5 px-3 text-right font-mono">${fmtP(it.base_salary)}</td>
+              <td class="py-2.5 px-3 text-right font-mono">${fmtP(it.allowances)}</td>
+              <td class="py-2.5 px-3 text-right font-mono font-bold">${fmtP(it.gross_pay)}</td>
+              <td class="py-2.5 px-3 text-right font-mono text-amber-700">${fmtP(it.nssf_employee)}</td>
+              <td class="py-2.5 px-3 text-right font-mono text-rose-600">${fmtP(it.paye_tax)}</td>
+              <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-700">${fmtP(it.net_pay)}</td>
+              <td class="py-2.5 px-3 text-center font-mono">${Number(it.shift_hours || 0).toFixed(1)}h</td>
+            </tr>
+          `).join('');
+      }
+
+      _payrollShiftsCache = res.data.shifts || [];
+      const shiftsBody = document.getElementById('payroll-shifts-tbody');
+      if (shiftsBody) {
+        shiftsBody.innerHTML = _payrollShiftsCache.length === 0
+          ? '<tr><td colspan="7" class="py-6 text-center text-slate-400">No staff shifts recorded yet.</td></tr>'
+          : _payrollShiftsCache.map(s => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 font-bold text-slate-900">${s.staff_name}</td>
+              <td class="py-2.5 px-3 uppercase text-[10px] font-bold text-slate-500">${s.role}</td>
+              <td class="py-2.5 px-3 font-mono">${s.shift_date}</td>
+              <td class="py-2.5 px-3 font-mono text-[11px]">${s.checked_in_at}</td>
+              <td class="py-2.5 px-3 font-mono text-[11px]">${s.checked_out_at || '—'}</td>
+              <td class="py-2.5 px-3 text-center font-mono">${s.duration_minutes ? s.duration_minutes + ' min' : 'Active'}</td>
+              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'ACTIVE' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">${s.status}</span></td>
+            </tr>
+          `).join('');
+      }
+    }
+
+    async function savePayrollProfile(e) {
+      e.preventDefault();
+      const sel = document.getElementById('pr-staff-select');
+      const res = await NorwellApi.call('save_payroll_profile', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          norland_id: sel.value,
+          staff_name: sel.options[sel.selectedIndex]?.text?.split(' (')[0] || '',
+          country_code: document.getElementById('pr-country').value,
+          base_salary: Number(document.getElementById('pr-base-salary').value || 0),
+          taxable_allowances: Number(document.getElementById('pr-tax-allow').value || 0),
+          non_taxable_allowances: Number(document.getElementById('pr-nontax-allow').value || 0),
+          bank_name: document.getElementById('pr-bank-name').value.trim(),
+          bank_account: document.getElementById('pr-bank-account').value.trim()
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not save payroll profile.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Payroll profile saved!');
+      await loadPayrollData();
+    }
+
+    async function generatePayrollRun(e) {
+      e.preventDefault();
+      const res = await NorwellApi.call('generate_payroll_run', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          period_label: document.getElementById('pr-period').value,
+          default_bonus: Number(document.getElementById('pr-bonus').value || 0),
+          default_deduction: Number(document.getElementById('pr-deduction').value || 0)
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not generate payroll run.', 'error');
+        return;
+      }
+      showNorwellToast(`Payroll Run ${res.data.run_code || ''} finalized!`);
+      await loadPayrollData(res.data.run_id);
+    }
+
+    function downloadCsvFile(filename, headers, rows) {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportPayrollCsv() {
+      if (!_payrollItemsCache.length) { showNorwellToast('Generate a payroll run first.', 'error'); return; }
+      downloadCsvFile(
+        `norwell_payroll_${document.getElementById('pr-period')?.value || 'export'}.csv`,
+        ['Norland ID', 'Staff Name', 'Role', 'Currency', 'Base Salary', 'Allowances', 'Bonuses', 'Gross Pay', 'NSSF Employee', 'PAYE Tax', 'Other Deductions', 'Net Pay', 'Shift Hours'],
+        _payrollItemsCache.map(it => [it.norland_id, it.staff_name, it.role, _payrollCurrency, it.base_salary, it.allowances, it.bonuses, it.gross_pay, it.nssf_employee, it.paye_tax, it.other_deductions, it.net_pay, it.shift_hours])
+      );
+    }
+
+    function exportShiftsCsv() {
+      if (!_payrollShiftsCache.length) { showNorwellToast('No shift logs to export yet.', 'error'); return; }
+      downloadCsvFile(
+        `norwell_staff_shifts_${new Date().toISOString().slice(0, 10)}.csv`,
+        ['Norland ID', 'Staff Name', 'Role', 'Date', 'Checked In', 'Checked Out', 'Duration (min)', 'Status', 'Notes'],
+        _payrollShiftsCache.map(s => [s.norland_id, s.staff_name, s.role, s.shift_date, s.checked_in_at, s.checked_out_at || '', s.duration_minutes || 0, s.status, s.notes || ''])
+      );
     }
 
     initChart();

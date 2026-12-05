@@ -760,11 +760,16 @@ if ($action === 'dashboard' && $requestMethod === 'GET') {
 
     $videos = $pdo->query("SELECT * FROM videos ORDER BY id DESC")->fetchAll();
     $countries = $pdo->query("SELECT * FROM countries ORDER BY share_pct DESC, id ASC")->fetchAll();
+    ensureStaffShiftsTable($pdo);
+    $shActStmt = $pdo->prepare("SELECT * FROM staff_shifts WHERE norland_id = ? AND status = 'ACTIVE' ORDER BY id DESC LIMIT 1");
+    $shActStmt->execute([$user['norland_id']]);
+    $activeShift = $shActStmt->fetch() ?: null;
 
     respond([
         'status' => 'success',
         'is_superadmin' => $isSuperAdmin,
         'user' => $user,
+        'active_shift' => $activeShift,
         'site_analytics' => $siteAnalytics,
         'stats' => [
             'personal_bv' => (int) $user['personal_bv'],
@@ -3489,18 +3494,85 @@ if ($action === 'collect_clinic_fee' && $requestMethod === 'POST') {
     respond(['status' => 'success', 'id' => $id, 'fee_ugx' => $feeUgx, 'fee_usd' => $feeUsd, 'new_status' => $newStatus]);
 }
 
+function ensureStaffShiftsTable(PDO $pdo): void {
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $autoInc = ($driver === 'sqlite') ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT AUTO_INCREMENT PRIMARY KEY';
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS staff_shifts (
+            id {$autoInc},
+            norland_id VARCHAR(32) NOT NULL,
+            staff_name VARCHAR(120) NOT NULL,
+            role VARCHAR(32) NOT NULL,
+            shift_date VARCHAR(16) NOT NULL,
+            checked_in_at VARCHAR(40) NOT NULL,
+            checked_out_at VARCHAR(40) DEFAULT NULL,
+            duration_minutes INT DEFAULT 0,
+            notes TEXT DEFAULT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+}
+
+function endActiveShiftForUser(PDO $pdo, array $user, string $notes = ''): ?array {
+    ensureStaffShiftsTable($pdo);
+    $st = $pdo->prepare("SELECT * FROM staff_shifts WHERE norland_id = ? AND status = 'ACTIVE' ORDER BY id DESC LIMIT 1");
+    $st->execute([$user['norland_id']]);
+    $active = $st->fetch();
+    if (!$active) return null;
+
+    $eatTz = new DateTimeZone('Africa/Nairobi');
+    $nowEat = new DateTimeImmutable('now', $eatTz);
+    $outStamp = $nowEat->format('Y-m-d H:i:s') . ' EAT';
+    $inRaw = str_replace(' EAT', '', (string)$active['checked_in_at']);
+    $inTime = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $inRaw, $eatTz) ?: $nowEat;
+    $mins = max(1, (int)round(($nowEat->getTimestamp() - $inTime->getTimestamp()) / 60));
+
+    $pdo->prepare("UPDATE staff_shifts SET checked_out_at = ?, duration_minutes = ?, notes = ?, status = 'COMPLETED' WHERE id = ?")
+        ->execute([$outStamp, $mins, $notes !== '' ? $notes : ($active['notes'] ?? ''), (int)$active['id']]);
+
+    logTelemetry($pdo, 'SHIFT_CHECKOUT', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} ({$user['role']}) ended shift at {$outStamp} ({$mins} mins)" . ($notes !== '' ? " • {$notes}" : ""), 'INFO', ['shift_id' => (int)$active['id'], 'duration_minutes' => $mins]);
+
+    $active['checked_out_at'] = $outStamp;
+    $active['duration_minutes'] = $mins;
+    $active['status'] = 'COMPLETED';
+    return $active;
+}
+
 if ($action === 'shift_checkin' && $requestMethod === 'POST') {
     $user = getAuthenticatedUser($pdo);
     if (!$user || !isStaffRole($user['role'] ?? '')) {
         respond(['status' => 'error', 'message' => 'Staff authentication required.'], 403);
     }
+    ensureStaffShiftsTable($pdo);
+    // Close any lingering active shift before starting a fresh one
+    endActiveShiftForUser($pdo, $user, 'Auto-closed on new shift check-in');
+
     $eatNow = new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi'));
     $today = $eatNow->format('Y-m-d');
-    $key = 'shift_checkin_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $user['norland_id']) . '_' . $today;
     $stamp = $eatNow->format('Y-m-d H:i:s') . ' EAT';
+    $key = 'shift_checkin_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $user['norland_id']) . '_' . $today;
     setAppSetting($pdo, $key, $stamp);
-    logTelemetry($pdo, 'SHIFT_CHECKIN', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} ({$user['role']}) checked in & started shift at {$stamp}", 'SUCCESS', ['role' => $user['role'], 'checked_in_at' => $stamp]);
-    respond(['status' => 'success', 'checked_in_at' => $stamp, 'date' => $today]);
+
+    $pdo->prepare("INSERT INTO staff_shifts (norland_id, staff_name, role, shift_date, checked_in_at, status) VALUES (?, ?, ?, ?, ?, 'ACTIVE')")
+        ->execute([$user['norland_id'], $user['name'], $user['role'], $today, $stamp]);
+    $shiftId = (int)$pdo->lastInsertId();
+
+    logTelemetry($pdo, 'SHIFT_CHECKIN', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} ({$user['role']}) checked in & started shift at {$stamp}", 'SUCCESS', ['shift_id' => $shiftId, 'role' => $user['role'], 'checked_in_at' => $stamp]);
+    respond(['status' => 'success', 'shift_id' => $shiftId, 'checked_in_at' => $stamp, 'date' => $today, 'status_label' => 'ACTIVE']);
+}
+
+if ($action === 'shift_checkout' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || !isStaffRole($user['role'] ?? '')) {
+        respond(['status' => 'error', 'message' => 'Staff authentication required.'], 403);
+    }
+    $notes = trim($input['notes'] ?? '');
+    $ended = endActiveShiftForUser($pdo, $user, $notes);
+    if (!$ended) {
+        respond(['status' => 'error', 'message' => 'No active shift found to end.'], 404);
+    }
+    respond(['status' => 'success', 'shift' => $ended, 'message' => "Shift ended ({$ended['duration_minutes']} mins recorded)."]);
 }
 
 if ($action === 'submit_consultation' && $requestMethod === 'POST') {
@@ -4096,8 +4168,281 @@ if ($action === 'run_daily_eat_report' && $requestMethod === 'POST') {
     respond($result);
 }
 
+// ================= SUPER ADMIN PAYROLL MODULE (RETAILSTORE MODEL + CSV EXPORT) =================
+
+function ensurePayrollTables(PDO $pdo): void {
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $autoInc = ($driver === 'sqlite') ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT AUTO_INCREMENT PRIMARY KEY';
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS payroll_profiles (
+            id {$autoInc},
+            norland_id VARCHAR(32) NOT NULL UNIQUE,
+            staff_name VARCHAR(120) NOT NULL,
+            role VARCHAR(32) NOT NULL,
+            country_code VARCHAR(8) NOT NULL DEFAULT 'UG',
+            currency_code VARCHAR(8) NOT NULL DEFAULT 'UGX',
+            pay_type VARCHAR(24) NOT NULL DEFAULT 'salaried',
+            base_salary DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            taxable_allowances DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            non_taxable_allowances DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            apply_paye INT NOT NULL DEFAULT 1,
+            apply_nssf INT NOT NULL DEFAULT 1,
+            bank_name VARCHAR(120) DEFAULT '',
+            bank_account VARCHAR(80) DEFAULT '',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS payroll_runs (
+            id {$autoInc},
+            run_code VARCHAR(40) NOT NULL UNIQUE,
+            period_label VARCHAR(40) NOT NULL,
+            country_code VARCHAR(8) NOT NULL DEFAULT 'UG',
+            currency_code VARCHAR(8) NOT NULL DEFAULT 'UGX',
+            status VARCHAR(24) NOT NULL DEFAULT 'FINALIZED',
+            total_gross DECIMAL(16,2) NOT NULL DEFAULT 0.00,
+            total_paye DECIMAL(16,2) NOT NULL DEFAULT 0.00,
+            total_nssf DECIMAL(16,2) NOT NULL DEFAULT 0.00,
+            total_deductions DECIMAL(16,2) NOT NULL DEFAULT 0.00,
+            total_net DECIMAL(16,2) NOT NULL DEFAULT 0.00,
+            created_by VARCHAR(120) NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS payroll_run_items (
+            id {$autoInc},
+            run_id INT NOT NULL,
+            norland_id VARCHAR(32) NOT NULL,
+            staff_name VARCHAR(120) NOT NULL,
+            role VARCHAR(32) NOT NULL,
+            base_salary DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            allowances DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            bonuses DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            gross_pay DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            nssf_employee DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            nssf_employer DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            paye_tax DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            other_deductions DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            net_pay DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            shift_hours DECIMAL(8,2) NOT NULL DEFAULT 0.00,
+            status VARCHAR(24) NOT NULL DEFAULT 'APPROVED'
+        )
+    ");
+}
+
+function calculateStatutoryPayroll(float $baseSalary, float $taxableAllow, float $nonTaxableAllow, float $bonuses, float $otherDed, string $countryCode = 'UG', bool $applyPaye = true, bool $applyNssf = true): array {
+    $cc = strtoupper(trim($countryCode ?: 'UG'));
+    $taxableGross = max(0.0, $baseSalary + $taxableAllow + $bonuses);
+    $grossPay = round($taxableGross + max(0.0, $nonTaxableAllow), 2);
+
+    $nssfEmp = 0.0;
+    $nssfEmpr = 0.0;
+    $paye = 0.0;
+
+    if ($cc === 'KE') {
+        if ($applyNssf && $taxableGross > 0) {
+            $t1 = min($taxableGross, 9000.0) * 0.06;
+            $t2 = max(0.0, min($taxableGross, 108000.0) - 9000.0) * 0.06;
+            $nssfEmp = round($t1 + $t2, 2);
+            $nssfEmpr = $nssfEmp;
+        }
+        $taxableAfterNssf = max(0.0, $taxableGross - $nssfEmp);
+        if ($applyPaye && $taxableAfterNssf > 0) {
+            $tax = min($taxableAfterNssf, 24000.0) * 0.10;
+            if ($taxableAfterNssf > 24000.0) $tax += min($taxableAfterNssf - 24000.0, 8333.0) * 0.25;
+            if ($taxableAfterNssf > 32333.0) $tax += min($taxableAfterNssf - 32333.0, 467667.0) * 0.30;
+            if ($taxableAfterNssf > 500000.0) $tax += min($taxableAfterNssf - 500000.0, 300000.0) * 0.325;
+            if ($taxableAfterNssf > 800000.0) $tax += ($taxableAfterNssf - 800000.0) * 0.35;
+            $paye = round(max(0.0, $tax - 2400.0), 2);
+        }
+        $shif = round(max(300.0, $taxableGross * 0.0275), 2);
+        $ahl = round($taxableGross * 0.015, 2);
+        $otherDed = round($otherDed + $shif + $ahl, 2);
+    } elseif ($cc === 'UG') {
+        if ($applyNssf && $taxableGross > 0) {
+            $nssfEmp = round($taxableGross * 0.05, 2);
+            $nssfEmpr = round($taxableGross * 0.10, 2);
+        }
+        // URA Monthly PAYE Bands (UGX)
+        if ($applyPaye && $taxableGross > 235000.0) {
+            if ($taxableGross <= 335000.0) {
+                $paye = ($taxableGross - 235000.0) * 0.10;
+            } elseif ($taxableGross <= 410000.0) {
+                $paye = 10000.0 + ($taxableGross - 335000.0) * 0.20;
+            } else {
+                $paye = 25000.0 + ($taxableGross - 410000.0) * 0.30;
+                if ($taxableGross > 10000000.0) {
+                    $paye += ($taxableGross - 10000000.0) * 0.10;
+                }
+            }
+            $paye = round($paye, 2);
+        }
+    } else {
+        if ($applyNssf && $taxableGross > 0) {
+            $nssfEmp = round($taxableGross * 0.05, 2);
+            $nssfEmpr = round($taxableGross * 0.10, 2);
+        }
+        if ($applyPaye && $taxableGross > 0) {
+            $paye = round($taxableGross * 0.10, 2);
+        }
+    }
+
+    $totalDeductions = round($nssfEmp + $paye + max(0.0, $otherDed), 2);
+    $netPay = round(max(0.0, $grossPay - $totalDeductions), 2);
+
+    return [
+        'gross_pay' => $grossPay,
+        'nssf_employee' => $nssfEmp,
+        'nssf_employer' => $nssfEmpr,
+        'paye_tax' => $paye,
+        'other_deductions' => round(max(0.0, $otherDed), 2),
+        'total_deductions' => $totalDeductions,
+        'net_pay' => $netPay
+    ];
+}
+
+if ($action === 'payroll_dashboard' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || strtolower($user['role'] ?? '') !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin access required for Payroll.'], 403);
+    }
+    ensurePayrollTables($pdo);
+    ensureStaffShiftsTable($pdo);
+
+    $staffRows = $pdo->query("SELECT norland_id, name, role, email, country FROM distributors WHERE LOWER(role) != 'distributor' ORDER BY id ASC")->fetchAll();
+    $profiles = $pdo->query("SELECT * FROM payroll_profiles ORDER BY id ASC")->fetchAll();
+    $runs = $pdo->query("SELECT * FROM payroll_runs ORDER BY id DESC LIMIT 20")->fetchAll();
+
+    $runId = isset($_GET['run_id']) ? (int)$_GET['run_id'] : (!empty($runs) ? (int)$runs[0]['id'] : 0);
+    $runItems = [];
+    if ($runId > 0) {
+        $st = $pdo->prepare("SELECT * FROM payroll_run_items WHERE run_id = ? ORDER BY id ASC");
+        $st->execute([$runId]);
+        $runItems = $st->fetchAll();
+    }
+    $shifts = $pdo->query("SELECT * FROM staff_shifts ORDER BY id DESC LIMIT 40")->fetchAll();
+
+    respond([
+        'status' => 'success',
+        'staff_members' => $staffRows,
+        'profiles' => $profiles,
+        'runs' => $runs,
+        'active_run_id' => $runId,
+        'run_items' => $runItems,
+        'shifts' => $shifts
+    ]);
+}
+
+if ($action === 'save_payroll_profile' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || strtolower($user['role'] ?? '') !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin access required.'], 403);
+    }
+    ensurePayrollTables($pdo);
+
+    $nlId = trim($input['norland_id'] ?? '');
+    if ($nlId === '') respond(['status' => 'error', 'message' => 'Select a staff member.'], 422);
+
+    $stU = $pdo->prepare("SELECT norland_id, name, role FROM distributors WHERE norland_id = ? LIMIT 1");
+    $stU->execute([$nlId]);
+    $staff = $stU->fetch();
+    if (!$staff) respond(['status' => 'error', 'message' => 'Staff member not found.'], 404);
+
+    $cc = strtoupper(trim($input['country_code'] ?? 'UG'));
+    $curr = $cc === 'KE' ? 'KES' : ($cc === 'US' ? 'USD' : 'UGX');
+    $baseSalary = max(0.0, (float)($input['base_salary'] ?? 0));
+    $taxAllow = max(0.0, (float)($input['taxable_allowances'] ?? 0));
+    $nonTaxAllow = max(0.0, (float)($input['non_taxable_allowances'] ?? 0));
+    $applyPaye = !isset($input['apply_paye']) || !empty($input['apply_paye']) ? 1 : 0;
+    $applyNssf = !isset($input['apply_nssf']) || !empty($input['apply_nssf']) ? 1 : 0;
+    $bankName = trim($input['bank_name'] ?? '');
+    $bankAcc = trim($input['bank_account'] ?? '');
+
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    if ($driver === 'sqlite') {
+        $pdo->prepare("INSERT OR REPLACE INTO payroll_profiles (norland_id, staff_name, role, country_code, currency_code, pay_type, base_salary, taxable_allowances, non_taxable_allowances, apply_paye, apply_nssf, bank_name, bank_account, updated_at) VALUES (?, ?, ?, ?, ?, 'salaried', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)")
+            ->execute([$staff['norland_id'], $staff['name'], $staff['role'], $cc, $curr, $baseSalary, $taxAllow, $nonTaxAllow, $applyPaye, $applyNssf, $bankName, $bankAcc]);
+    } else {
+        $pdo->prepare("INSERT INTO payroll_profiles (norland_id, staff_name, role, country_code, currency_code, pay_type, base_salary, taxable_allowances, non_taxable_allowances, apply_paye, apply_nssf, bank_name, bank_account, updated_at) VALUES (?, ?, ?, ?, ?, 'salaried', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE staff_name=VALUES(staff_name), role=VALUES(role), country_code=VALUES(country_code), currency_code=VALUES(currency_code), base_salary=VALUES(base_salary), taxable_allowances=VALUES(taxable_allowances), non_taxable_allowances=VALUES(non_taxable_allowances), apply_paye=VALUES(apply_paye), apply_nssf=VALUES(apply_nssf), bank_name=VALUES(bank_name), bank_account=VALUES(bank_account), updated_at=CURRENT_TIMESTAMP")
+            ->execute([$staff['norland_id'], $staff['name'], $staff['role'], $cc, $curr, $baseSalary, $taxAllow, $nonTaxAllow, $applyPaye, $applyNssf, $bankName, $bankAcc]);
+    }
+
+    logTelemetry($pdo, 'PAYROLL_PROFILE', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Saved payroll profile for {$staff['name']} ({$curr} " . number_format($baseSalary, 2) . ")", 'SUCCESS', ['norland_id' => $nlId, 'base_salary' => $baseSalary, 'currency' => $curr]);
+    respond(['status' => 'success', 'message' => "Payroll profile saved for {$staff['name']}."]);
+}
+
+if ($action === 'generate_payroll_run' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || strtolower($user['role'] ?? '') !== 'superadmin') {
+        respond(['status' => 'error', 'message' => 'Super Admin access required.'], 403);
+    }
+    ensurePayrollTables($pdo);
+    ensureStaffShiftsTable($pdo);
+
+    $period = trim($input['period_label'] ?? date('Y-m'));
+    $bonusesDefault = max(0.0, (float)($input['default_bonus'] ?? 0));
+    $dedDefault = max(0.0, (float)($input['default_deduction'] ?? 0));
+    $profiles = $pdo->query("SELECT * FROM payroll_profiles ORDER BY id ASC")->fetchAll();
+    if (empty($profiles)) {
+        respond(['status' => 'error', 'message' => 'Add at least one staff payroll profile first.'], 422);
+    }
+
+    $runCode = 'PR-' . strtoupper(preg_replace('/[^A-Z0-9]/', '', $period)) . '-' . strtoupper(bin2hex(random_bytes(2)));
+    $cc = $profiles[0]['country_code'] ?? 'UG';
+    $curr = $profiles[0]['currency_code'] ?? 'UGX';
+
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare("INSERT INTO payroll_runs (run_code, period_label, country_code, currency_code, status, created_by) VALUES (?, ?, ?, ?, 'FINALIZED', ?)")
+            ->execute([$runCode, $period, $cc, $curr, $user['name']]);
+        $runId = (int)$pdo->lastInsertId();
+
+        $totGross = 0.0; $totPaye = 0.0; $totNssf = 0.0; $totDed = 0.0; $totNet = 0.0;
+        $shStmt = $pdo->prepare("SELECT COALESCE(SUM(duration_minutes), 0) FROM staff_shifts WHERE norland_id = ? AND shift_date LIKE ?");
+        $insItem = $pdo->prepare("INSERT INTO payroll_run_items (run_id, norland_id, staff_name, role, base_salary, allowances, bonuses, gross_pay, nssf_employee, nssf_employer, paye_tax, other_deductions, net_pay, shift_hours, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED')");
+
+        foreach ($profiles as $pr) {
+            $shStmt->execute([$pr['norland_id'], $period . '%']);
+            $shiftHours = round(((int)$shStmt->fetchColumn()) / 60.0, 2);
+
+            $base = (float)$pr['base_salary'];
+            $taxAllow = (float)$pr['taxable_allowances'];
+            $nonTaxAllow = (float)$pr['non_taxable_allowances'];
+            $calc = calculateStatutoryPayroll($base, $taxAllow, $nonTaxAllow, $bonusesDefault, $dedDefault, $pr['country_code'] ?? 'UG', (bool)$pr['apply_paye'], (bool)$pr['apply_nssf']);
+
+            $insItem->execute([
+                $runId, $pr['norland_id'], $pr['staff_name'], $pr['role'],
+                $base, round($taxAllow + $nonTaxAllow, 2), $bonusesDefault,
+                $calc['gross_pay'], $calc['nssf_employee'], $calc['nssf_employer'],
+                $calc['paye_tax'], $calc['other_deductions'], $calc['net_pay'], $shiftHours
+            ]);
+
+            $totGross += $calc['gross_pay'];
+            $totPaye += $calc['paye_tax'];
+            $totNssf += $calc['nssf_employee'];
+            $totDed += $calc['total_deductions'];
+            $totNet += $calc['net_pay'];
+        }
+
+        $pdo->prepare("UPDATE payroll_runs SET total_gross = ?, total_paye = ?, total_nssf = ?, total_deductions = ?, total_net = ? WHERE id = ?")
+            ->execute([round($totGross, 2), round($totPaye, 2), round($totNssf, 2), round($totDed, 2), round($totNet, 2), $runId]);
+        $pdo->commit();
+
+        logTelemetry($pdo, 'PAYROLL_RUN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Generated Payroll Run {$runCode} ({$period}) • Net: {$curr} " . number_format($totNet, 2), 'SUCCESS', ['run_id' => $runId, 'run_code' => $runCode, 'total_net' => $totNet]);
+        respond(['status' => 'success', 'run_id' => $runId, 'run_code' => $runCode, 'total_net' => round($totNet, 2), 'currency' => $curr]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        respond(['status' => 'error', 'message' => $e->getMessage()], 500);
+    }
+}
+
 if ($action === 'logout') {
     $token = getBearerToken();
+    $u = getAuthenticatedUser($pdo);
+    if ($u && isStaffRole($u['role'] ?? '')) {
+        @endActiveShiftForUser($pdo, $u, 'Auto-ended on Sign Out');
+    }
     if ($token) {
         $stmt = $pdo->prepare("DELETE FROM user_sessions WHERE token = ?");
         $stmt->execute([$token]);
