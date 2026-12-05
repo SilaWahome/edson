@@ -1,4 +1,17 @@
-# Norwell Platform Apache Configuration
+# Norwell Platform Apache / LiteSpeed Configuration
+Options -Indexes
+
+# Block direct HTTP access to sensitive files, dotfiles, databases, and CLI scripts
+<FilesMatch "^(\.env|\.git|config\.php|db_setup\.php|cron_daily_report\.php|composer\.json|.*\.sqlite3?|.*\.py|.*\.log)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
 <IfModule mod_php.c>
     php_value upload_max_filesize 2048M
     php_value post_max_size 2048M
@@ -15,14 +28,21 @@
     php_value max_input_time 600
 </IfModule>
 
-# Enable Byte-Range Seeking for HTML5 Videos
+# HTTP Security Headers & Byte-Range Seeking
 <IfModule mod_headers.c>
     Header set Accept-Ranges bytes
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-XSS-Protection "1; mode=block"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
 </IfModule>
 
-# Internal route mapping for uploaded videos & posters
+# Internal route mapping for uploaded videos & posters + block .git/.env directories
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteRule ^\.git - [F,L]
+    RewriteRule ^\.env - [F,L]
     RewriteRule ^videos/(.*)$ uploads/videos/final/$1 [L,QSA]
     RewriteRule ^video-posters/(.*)$ uploads/videos/posters/$1 [L,QSA]
 </IfModule>

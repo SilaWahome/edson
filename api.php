@@ -6,7 +6,16 @@ ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+if ($origin !== '' && preg_match('#^https?://(localhost|127\.0\.0\.1|([a-z0-9-]+\.)*edsonprucka\.com)(:\d+)?$#i', $origin)) {
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Vary: Origin');
+}
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 
@@ -33,7 +42,7 @@ register_shutdown_function(function () {
             ob_clean();
         }
         http_response_code(500);
-        echo json_encode(['status' => 'error', 'message' => 'Server error: ' . $err['message']]);
+        echo json_encode(['status' => 'error', 'message' => 'Internal server error occurred.']);
     }
 });
 
@@ -165,22 +174,99 @@ function hasStaffPermission(?array $user, string $perm): bool {
 
 // ================= ROUTER =================
 
+function sanitizeSafeUrl(string $url): string {
+    $clean = trim($url);
+    if ($clean === '') return '';
+    if (preg_match('/^\s*(javascript|vbscript|data\s*:\s*text\/html)/i', $clean)) {
+        return '';
+    }
+    return $clean;
+}
+
+function sanitizeRichHtml(string $html): string {
+    $clean = preg_replace('/<\s*(script|iframe|object|embed|form)\b[^>]*>.*?<\s*\/\s*\1\s*>/is', '', $html);
+    $clean = preg_replace('/<\s*(script|iframe|object|embed|meta|link|base)\b[^>]*\/?>/is', '', $clean);
+    $clean = preg_replace('/\son[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/is', '', $clean);
+    $clean = preg_replace('/(href|src)\s*=\s*(["\'])\s*(?:javascript|vbscript|data\s*:\s*text\/html):.*?\2/is', '$1="#"', $clean);
+    return $clean;
+}
+
+function ensureLoginAttemptsTable(PDO $pdo): void {
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS login_attempts (
+            attempt_key VARCHAR(120) PRIMARY KEY,
+            fail_count INT NOT NULL DEFAULT 0,
+            first_failed_at INT NOT NULL DEFAULT 0,
+            locked_until INT NOT NULL DEFAULT 0
+        )
+    ");
+}
+
+function checkLoginRateLimit(PDO $pdo, string $ip, string $identifier): void {
+    ensureLoginAttemptsTable($pdo);
+    $key = hash('sha256', $ip . '|' . strtolower(trim($identifier)));
+    $st = $pdo->prepare("SELECT fail_count, first_failed_at, locked_until FROM login_attempts WHERE attempt_key = ? LIMIT 1");
+    $st->execute([$key]);
+    $row = $st->fetch();
+    $now = time();
+    if ($row && (int)$row['locked_until'] > $now) {
+        $mins = max(1, (int)ceil(((int)$row['locked_until'] - $now) / 60));
+        respond(['status' => 'error', 'message' => "Too many failed login attempts. Please try again in {$mins} minute(s)."], 429);
+    }
+}
+
+function recordLoginFailure(PDO $pdo, string $ip, string $identifier): void {
+    ensureLoginAttemptsTable($pdo);
+    $key = hash('sha256', $ip . '|' . strtolower(trim($identifier)));
+    $now = time();
+    $st = $pdo->prepare("SELECT fail_count, first_failed_at FROM login_attempts WHERE attempt_key = ? LIMIT 1");
+    $st->execute([$key]);
+    $row = $st->fetch();
+    $count = 1;
+    $first = $now;
+    if ($row && ($now - (int)$row['first_failed_at']) <= 600) {
+        $count = (int)$row['fail_count'] + 1;
+        $first = (int)$row['first_failed_at'];
+    }
+    $lockedUntil = ($count >= 8) ? ($now + 900) : 0;
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    if ($driver === 'sqlite') {
+        $pdo->prepare("INSERT OR REPLACE INTO login_attempts (attempt_key, fail_count, first_failed_at, locked_until) VALUES (?, ?, ?, ?)")->execute([$key, $count, $first, $lockedUntil]);
+    } else {
+        $pdo->prepare("INSERT INTO login_attempts (attempt_key, fail_count, first_failed_at, locked_until) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE fail_count=VALUES(fail_count), first_failed_at=VALUES(first_failed_at), locked_until=VALUES(locked_until)")->execute([$key, $count, $first, $lockedUntil]);
+    }
+    if ($lockedUntil > 0) {
+        logTelemetry($pdo, 'SECURITY_ALERT', $identifier ?: 'Unknown', null, $ip, "Locked login for 15m after {$count} failed attempts", 'WARNING', ['ip' => $ip, 'identifier' => $identifier]);
+    }
+}
+
+function clearLoginFailures(PDO $pdo, string $ip, string $identifier): void {
+    ensureLoginAttemptsTable($pdo);
+    $key = hash('sha256', $ip . '|' . strtolower(trim($identifier)));
+    $pdo->prepare("DELETE FROM login_attempts WHERE attempt_key = ?")->execute([$key]);
+}
+
 if ($action === 'login' && $requestMethod === 'POST') {
     $identifier = trim($input['identifier'] ?? '');
     $password = (string) ($input['password'] ?? '');
+    $clientIp = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 
     if ($identifier === '' || $password === '') {
         respond(['status' => 'error', 'message' => 'Please enter your username / Norland ID and password.'], 422);
     }
 
-    $stmt = $pdo->prepare("SELECT * FROM distributors WHERE norland_id = ? OR email = ? OR username = ? LIMIT 1");
+    checkLoginRateLimit($pdo, $clientIp, $identifier);
+
+    $stmt = $pdo->prepare("SELECT * FROM distributors WHERE LOWER(norland_id) = LOWER(?) OR LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?) LIMIT 1");
     $stmt->execute([$identifier, $identifier, $identifier]);
     $user = $stmt->fetch();
 
     if (!$user || !password_verify($password, $user['password_hash'])) {
-        logTelemetry($pdo, 'AUTH_LOGIN', $identifier, null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Failed login attempt for '$identifier'", 'WARNING', ['identifier' => $identifier]);
+        recordLoginFailure($pdo, $clientIp, $identifier);
+        logTelemetry($pdo, 'AUTH_LOGIN', $identifier, null, $clientIp, "Failed login attempt for '$identifier'", 'WARNING', ['identifier' => $identifier]);
         respond(['status' => 'error', 'message' => 'Invalid username, Norland ID, or password.'], 401);
     }
+    clearLoginFailures($pdo, $clientIp, $identifier);
 
     if (strtolower($user['status'] ?? 'Active') === 'suspended') {
         respond(['status' => 'error', 'message' => 'Your account has been suspended. Please contact the Super Admin.'], 403);
@@ -1472,15 +1558,19 @@ if ($action === 'blog_posts' && $requestMethod === 'GET') {
 }
 
 if ($action === 'save_blog_post' && $requestMethod === 'POST') {
+    $authUser = getAuthenticatedUser($pdo);
+    if (!$authUser || !isStaffRole($authUser['role'] ?? '')) {
+        respond(['status' => 'error', 'message' => 'Staff authentication required.'], 403);
+    }
     $id = isset($input['id']) ? (int)$input['id'] : 0;
-    $title = trim($input['title'] ?? '');
-    $category = trim($input['category'] ?? 'Leadership');
-    $excerpt = trim($input['excerpt'] ?? '');
-    $bodyHtml = trim($input['body_html'] ?? '');
-    $imgUrl = trim($input['img_url'] ?? './new-3.jpg');
-    $readTime = trim($input['read_time'] ?? '5 min read');
-    $author = trim($input['author'] ?? 'Edson Prucka');
-    $dateStr = trim($input['date_str'] ?? date('M d, Y'));
+    $title = strip_tags(trim($input['title'] ?? ''));
+    $category = strip_tags(trim($input['category'] ?? 'Leadership'));
+    $excerpt = strip_tags(trim($input['excerpt'] ?? ''));
+    $bodyHtml = sanitizeRichHtml(trim($input['body_html'] ?? ''));
+    $imgUrl = sanitizeSafeUrl(trim($input['img_url'] ?? './new-3.jpg')) ?: './new-3.jpg';
+    $readTime = strip_tags(trim($input['read_time'] ?? '5 min read'));
+    $author = strip_tags(trim($input['author'] ?? 'Edson Prucka'));
+    $dateStr = strip_tags(trim($input['date_str'] ?? date('M d, Y')));
 
     if ($title === '') {
         respond(['status' => 'error', 'message' => 'Article title is required.'], 422);
@@ -1528,10 +1618,14 @@ if ($action === 'gallery' && $requestMethod === 'GET') {
 }
 
 if ($action === 'add_gallery_item' && $requestMethod === 'POST') {
-    $imgUrl = trim($input['img_url'] ?? ($input['img'] ?? ''));
-    $title = trim($input['title'] ?? '');
-    $cat = trim($input['cat'] ?? 'awards');
-    $label = trim($input['label'] ?? 'Awards & Trophies');
+    $authUser = getAuthenticatedUser($pdo);
+    if (!$authUser || !isStaffRole($authUser['role'] ?? '')) {
+        respond(['status' => 'error', 'message' => 'Staff authentication required.'], 403);
+    }
+    $imgUrl = sanitizeSafeUrl(trim($input['img_url'] ?? ($input['img'] ?? '')));
+    $title = strip_tags(trim($input['title'] ?? ''));
+    $cat = strip_tags(trim($input['cat'] ?? 'awards'));
+    $label = strip_tags(trim($input['label'] ?? 'Awards & Trophies'));
 
     if ($imgUrl === '' || $title === '') {
         respond(['status' => 'error', 'message' => 'Image URL and Title are required.'], 422);
@@ -1889,20 +1983,40 @@ if ($action === 'daily_briefing' && $requestMethod === 'GET') {
     $today = date('Y-m-d');
     $yesterday = date('Y-m-d', strtotime('-1 day'));
 
-    // Yesterday's metrics
-    $ySignups = (int)$pdo->query("SELECT COUNT(*) FROM distributors WHERE DATE(created_at) = '{$yesterday}'")->fetchColumn();
-    $tSignups = (int)$pdo->query("SELECT COUNT(*) FROM distributors WHERE DATE(created_at) = '{$today}'")->fetchColumn();
-    $ySalesUsd = (float)$pdo->query("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE status = 'COMPLETED' AND DATE(created_at) = '{$yesterday}'")->fetchColumn();
-    $yOrdersCount = (int)$pdo->query("SELECT COUNT(*) FROM payments WHERE status = 'COMPLETED' AND DATE(created_at) = '{$yesterday}'")->fetchColumn();
-    $yConsults = (int)$pdo->query("SELECT COUNT(*) FROM medical_consultations WHERE DATE(created_at) = '{$yesterday}'")->fetchColumn();
+    $stYSig = $pdo->prepare("SELECT COUNT(*) FROM distributors WHERE DATE(created_at) = ?");
+    $stYSig->execute([$yesterday]);
+    $ySignups = (int)$stYSig->fetchColumn();
 
-    $yStockIn = (int)$pdo->query("SELECT COALESCE(SUM(quantity), 0) FROM inventory_transactions WHERE transaction_type = 'STOCK_IN' AND DATE(created_at) = '{$yesterday}'")->fetchColumn();
-    $yStockOut = (int)$pdo->query("SELECT COALESCE(SUM(quantity), 0) FROM inventory_transactions WHERE transaction_type = 'STOCK_OUT' AND DATE(created_at) = '{$yesterday}'")->fetchColumn();
+    $stTSig = $pdo->prepare("SELECT COUNT(*) FROM distributors WHERE DATE(created_at) = ?");
+    $stTSig->execute([$today]);
+    $tSignups = (int)$stTSig->fetchColumn();
+
+    $stYSales = $pdo->prepare("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE status = 'COMPLETED' AND DATE(created_at) = ?");
+    $stYSales->execute([$yesterday]);
+    $ySalesUsd = (float)$stYSales->fetchColumn();
+
+    $stYOrd = $pdo->prepare("SELECT COUNT(*) FROM payments WHERE status = 'COMPLETED' AND DATE(created_at) = ?");
+    $stYOrd->execute([$yesterday]);
+    $yOrdersCount = (int)$stYOrd->fetchColumn();
+
+    $stYCons = $pdo->prepare("SELECT COUNT(*) FROM medical_consultations WHERE DATE(created_at) = ?");
+    $stYCons->execute([$yesterday]);
+    $yConsults = (int)$stYCons->fetchColumn();
+
+    $stYIn = $pdo->prepare("SELECT COALESCE(SUM(quantity), 0) FROM inventory_transactions WHERE transaction_type = 'STOCK_IN' AND DATE(created_at) = ?");
+    $stYIn->execute([$yesterday]);
+    $yStockIn = (int)$stYIn->fetchColumn();
+
+    $stYOut = $pdo->prepare("SELECT COALESCE(SUM(quantity), 0) FROM inventory_transactions WHERE transaction_type = 'STOCK_OUT' AND DATE(created_at) = ?");
+    $stYOut->execute([$yesterday]);
+    $yStockOut = (int)$stYOut->fetchColumn();
 
     $totalUnitsNow = (int)$pdo->query("SELECT COALESCE(SUM(stock_quantity), 0) FROM products")->fetchColumn();
     $lowStockCount = (int)$pdo->query("SELECT COUNT(*) FROM products WHERE stock_quantity <= reorder_threshold")->fetchColumn();
     $pendingRxCount = (int)$pdo->query("SELECT COUNT(*) FROM medical_prescriptions WHERE status = 'PENDING_DISPENSE'")->fetchColumn();
-    $todayAptsCount = (int)$pdo->query("SELECT COUNT(*) FROM medical_appointments WHERE scheduled_at LIKE '{$today}%' OR status IN ('SCHEDULED','CHECKED_IN')")->fetchColumn();
+    $stApts = $pdo->prepare("SELECT COUNT(*) FROM medical_appointments WHERE scheduled_at LIKE ? OR status IN ('SCHEDULED','CHECKED_IN')");
+    $stApts->execute([$today . '%']);
+    $todayAptsCount = (int)$stApts->fetchColumn();
 
     // Check if Morning or Evening stock verification already completed today
     $mornRef = "VERIFY-AM-{$today}";

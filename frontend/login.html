@@ -387,7 +387,8 @@
           localStorage.setItem('norland_registered_name', data.user.name);
         }
         const staffRoles = ['superadmin', 'admin', 'manager', 'doctor', 'inventory_manager', 'event_manager', 'order_scheduler'];
-        const targetPage = data.redirect || ((data.user && staffRoles.includes((data.user.role || '').toLowerCase())) ? './admin.html' : './mockup.html');
+        const rawTarget = data.redirect || ((data.user && staffRoles.includes((data.user.role || '').toLowerCase())) ? './admin.html' : './mockup.html');
+        const targetPage = /^\.\/[a-zA-Z0-9_.-]+$/.test(rawTarget) ? rawTarget : './mockup.html';
         window.location.href = targetPage;
       } catch (err) {
         showAuthError(err.message);
@@ -722,7 +723,8 @@
         }
 
         const staffRoles = ['superadmin', 'admin', 'manager', 'doctor', 'inventory_manager', 'event_manager', 'order_scheduler'];
-        const targetPage = data.redirect || ((data.user && staffRoles.includes((data.user.role || '').toLowerCase())) ? './admin.html' : './mockup.html');
+        const rawTarget = data.redirect || ((data.user && staffRoles.includes((data.user.role || '').toLowerCase())) ? './admin.html' : './mockup.html');
+        const targetPage = /^\.\/[a-zA-Z0-9_.-]+$/.test(rawTarget) ? rawTarget : './mockup.html';
         window.location.href = targetPage;
       } catch (err) {
         showAuthError(err.message);

@@ -18,6 +18,7 @@ function getDbConnection(): PDO {
         $pdo = new PDO($dsnNoDb, APP_DB_USER, APP_DB_PASS, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
             PDO::ATTR_TIMEOUT => 2,
         ]);
         $dbName = APP_DB_NAME;
@@ -30,6 +31,7 @@ function getDbConnection(): PDO {
         $pdo = new PDO("sqlite:" . $sqlitePath, null, null, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
         ]);
     }
 
