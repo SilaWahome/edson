@@ -56,7 +56,7 @@ define('IOTECH_CURRENCY', getEnvValue('IOTECH_CURRENCY', 'USD'));
 
 // Resend Email Settings (Event Ticket Delivery)
 define('RESEND_API_KEY', getEnvValue('RESEND_API_KEY', ''));
-define('RESEND_FROM_EMAIL', getEnvValue('RESEND_FROM_EMAIL', 'Norwell Global <tickets@norwell.com>'));
+define('RESEND_FROM_EMAIL', getEnvValue('RESEND_FROM_EMAIL', 'Edson Prucka <info@edsonprucka.com>'));
 
 // Store Delivery & WhatsApp Order Routing
 define('UG_DELIVERY_FEE_UGX', (int)getEnvValue('UG_DELIVERY_FEE_UGX', '10000'));

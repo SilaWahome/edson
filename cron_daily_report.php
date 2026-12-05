@@ -16,7 +16,7 @@ $pdo = getDbConnection();
 
 function sendResendEmailCron(string $to, string $subject, string $html): array {
     $apiKey = defined('RESEND_API_KEY') ? trim(RESEND_API_KEY) : '';
-    $from = defined('RESEND_FROM_EMAIL') ? trim(RESEND_FROM_EMAIL) : 'Norwell Global <tickets@norwell.com>';
+    $from = defined('RESEND_FROM_EMAIL') ? trim(RESEND_FROM_EMAIL) : 'Edson Prucka <info@edsonprucka.com>';
     if ($apiKey === '' || str_contains(strtolower($apiKey), 'norwell') || str_contains(strtolower($apiKey), 'placeholder')) {
         return ['sent' => false, 'reason' => 'Resend API key not configured'];
     }
