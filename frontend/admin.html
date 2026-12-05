@@ -110,16 +110,31 @@
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
-      body:has(#stock-receipt-modal:not(.hidden)) > *:not(#stock-receipt-modal) {
+      body:has(#stock-receipt-modal:not(.hidden)) > *:not(#stock-receipt-modal),
+      body:has(#stockin-print-modal:not(.hidden)) > *:not(#stockin-print-modal) {
         display: none !important;
       }
-      #stock-receipt-modal {
+      #stock-receipt-modal,
+      #stockin-print-modal {
         position: static !important;
         background: transparent !important;
         padding: 0 !important;
         display: block !important;
+        inset: auto !important;
+        overflow: visible !important;
       }
-      #stock-receipt-modal .no-print {
+      #stockin-print-sheet {
+        max-width: 100% !important;
+        width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #stock-receipt-modal .no-print,
+      #stockin-print-modal .print\:hidden {
         display: none !important;
       }
     }
@@ -6517,10 +6532,17 @@
       if (inv && d) inv.value = d;
     }
 
+    function isProductEnabled(p) {
+      if (!p) return false;
+      const st = String(p.status || '').trim().toLowerCase();
+      if (st === 'inactive' || st === 'disabled' || st === 'off') return false;
+      return Number(p.show_price ?? 1) === 1;
+    }
+
     function addStockInRow() {
       const wrap = document.getElementById('si-items-list');
       if (!wrap) return;
-      const opts = '<option value="">Select Product...</option>' + (currentProducts || []).map(p =>
+      const opts = '<option value="">Select Product...</option>' + (currentProducts || []).filter(isProductEnabled).map(p =>
         `<option value="${p.id}">${p.code} — ${p.name} (Current: ${p.stock_quantity})</option>`
       ).join('');
       const row = document.createElement('div');
@@ -6557,9 +6579,9 @@
           };
         }).filter(Boolean);
 
-        // If no incoming items were picked yet, populate the full current store & e-commerce stock for physical verification
+        // If no incoming items were picked yet, populate active/enabled store & e-commerce stock for physical verification
         if (items.length === 0 && Array.isArray(currentProducts) && currentProducts.length > 0) {
-          items = currentProducts.map(p => ({
+          items = currentProducts.filter(isProductEnabled).map(p => ({
             code: p.code,
             name: p.name,
             previous_stock: Number(p.stock_quantity || 0),
