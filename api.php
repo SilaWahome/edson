@@ -1005,6 +1005,12 @@ if ($action === 'delete_video' && $requestMethod === 'POST') {
 if ($action === 'products' && $requestMethod === 'GET') {
     $isPublic = isset($_GET['public']) && $_GET['public'] === '1';
     $products = $pdo->query("SELECT * FROM products ORDER BY units_sold DESC, id ASC")->fetchAll();
+    if ($isPublic) {
+        $products = array_values(array_filter($products, function ($p) {
+            $st = strtolower(trim((string)($p['status'] ?? '')));
+            return !in_array($st, ['inactive', 'disabled', 'off'], true);
+        }));
+    }
 
     foreach ($products as &$p) {
         $orig = (float) $p['original_price'];
@@ -1154,6 +1160,26 @@ if ($action === 'toggle_product_price' && $requestMethod === 'POST') {
     }
 
     respond(['status' => 'success', 'show_price' => $show]);
+}
+
+if ($action === 'toggle_product_status' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || !in_array(strtolower($user['role'] ?? ''), ['superadmin', 'admin', 'manager', 'inventory_manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Admin or Manager permission required.'], 403);
+    }
+
+    $productId = isset($input['product_id']) ? (int)$input['product_id'] : 0;
+    $isActive = !isset($input['is_active']) || (int)$input['is_active'] === 1;
+    $newStatus = $isActive ? 'In Stock' : 'Inactive';
+
+    if ($productId <= 0) {
+        respond(['status' => 'error', 'message' => 'Valid product_id is required.'], 422);
+    }
+
+    $pdo->prepare("UPDATE products SET status = ? WHERE id = ?")->execute([$newStatus, $productId]);
+    logTelemetry($pdo, 'CATALOG_CONFIG', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Set product #{$productId} availability to " . ($isActive ? 'ON (Active)' : 'OFF (Unavailable)'), 'INFO', ['product_id' => $productId, 'status' => $newStatus]);
+
+    respond(['status' => 'success', 'product_id' => $productId, 'product_status' => $newStatus, 'is_active' => $isActive ? 1 : 0]);
 }
 
 if ($action === 'ocr_process_document' && $requestMethod === 'POST') {

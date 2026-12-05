@@ -882,6 +882,7 @@
                     <th class="py-3.5 px-4">Pricing &amp; BV</th>
                     <th class="py-3.5 px-4">Store Balance (Open / +Add / -Out)</th>
                     <th class="py-3.5 px-4 text-center">Online Sold</th>
+                    <th class="py-3.5 px-4 text-center">Available</th>
                     <th class="py-3.5 px-4 text-center">Show Price</th>
                     <th class="py-3.5 px-4 text-right">Actions</th>
                   </tr>
@@ -3810,7 +3811,7 @@
       }
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No matching products found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">No matching products found.</td></tr>`;
         return;
       }
 
@@ -3822,6 +3823,7 @@
         const thresh = Number(p.reorder_threshold) || 15;
         const sold = Number(p.units_sold) || 0;
         const showPrice = Number(p.show_price) === 1;
+        const isAvailable = isProductEnabled(p);
 
         let stockBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">In Stock (${stock})</span>`;
         if (stock <= 0) {
@@ -3835,7 +3837,7 @@
         const isBalanced = (openVal + addVal - sold) === stock;
 
         return `
-          <tr class="hover:bg-slate-50/80 transition">
+          <tr class="hover:bg-slate-50/80 transition ${isAvailable ? '' : 'opacity-60 bg-slate-50/80'}">
             <td data-label="Product" class="py-4 px-4">
               <div class="flex items-center gap-3">
                 <img src="${p.image_url || './new-2.jpg'}" alt="${p.name}" class="w-11 h-11 rounded-xl object-contain bg-slate-100 border border-slate-200 p-1 flex-shrink-0" />
@@ -3879,6 +3881,13 @@
             <td data-label="Online Sold" class="py-4 px-4 text-center">
               <span class="font-extrabold text-slate-900 text-xs">${sold}</span>
               <span class="text-[10px] text-slate-400 block">units</span>
+            </td>
+            <td data-label="Available" class="py-4 px-4 text-center">
+              <label class="relative inline-flex items-center cursor-pointer" title="Turn product ON or OFF across Store, POS & Print Sheets">
+                <input type="checkbox" ${isAvailable ? 'checked' : ''} onchange="toggleSingleProductStatus(${p.id}, this.checked)" class="sr-only peer">
+                <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+              </label>
+              <span class="block text-[9px] font-black mt-0.5 ${isAvailable ? 'text-indigo-700' : 'text-slate-400'}">${isAvailable ? 'ON' : 'OFF'}</span>
             </td>
             <td data-label="Show Price" class="py-4 px-4 text-center">
               <label class="relative inline-flex items-center cursor-pointer" title="Toggle public price display">
@@ -4161,6 +4170,21 @@
       if (ok) {
         await loadInventoryData();
       }
+    }
+
+    async function toggleSingleProductStatus(productId, isChecked) {
+      const token = getToken();
+      const res = await NorwellApi.call('toggle_product_status', {
+        method: 'POST',
+        token,
+        body: { product_id: productId, is_active: isChecked ? 1 : 0 }
+      });
+      if (!res.ok || res.data?.status === 'error') {
+        showNorwellToast(res.data?.message || 'Could not update product availability.', 'error');
+      } else {
+        showNorwellToast(`Product turned ${isChecked ? 'ON (Available)' : 'OFF (Hidden from Store & Print)'}.`);
+      }
+      await loadInventoryData();
     }
 
     async function toggleSingleProductPrice(productId, isChecked) {
@@ -6219,7 +6243,7 @@
       const wrap = document.getElementById('pos-product-picker');
       if (!wrap) return;
       const q = (document.getElementById('pos-search-input')?.value || '').trim().toLowerCase();
-      const list = (currentProducts || []).filter(p => !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q));
+      const list = (currentProducts || []).filter(p => isProductEnabled(p) && (!q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)));
       wrap.innerHTML = list.map(p => `
         <button type="button" onclick="addToPosCart(${p.id})" ${Number(p.stock_quantity) <= 0 ? 'disabled' : ''} class="text-left p-3 rounded-xl border border-slate-200 hover:border-emerald-500 transition flex items-center justify-between gap-2 ${Number(p.stock_quantity) <= 0 ? 'opacity-45 cursor-not-allowed' : ''}">
           <div class="min-w-0">
@@ -6535,8 +6559,7 @@
     function isProductEnabled(p) {
       if (!p) return false;
       const st = String(p.status || '').trim().toLowerCase();
-      if (st === 'inactive' || st === 'disabled' || st === 'off') return false;
-      return Number(p.show_price ?? 1) === 1;
+      return !['inactive', 'disabled', 'off'].includes(st);
     }
 
     function addStockInRow() {

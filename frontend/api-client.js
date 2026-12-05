@@ -555,7 +555,11 @@
 
     if (action === 'products') {
       if (!db.products) db.products = JSON.parse(JSON.stringify(SEED_DB.products));
-      return { ok: true, status: 200, data: { status: 'success', products: db.products } };
+      const isPub = (options?.query?.public === '1' || String(body?.public || '') === '1');
+      const list = isPub
+        ? db.products.filter(p => !['inactive', 'disabled', 'off'].includes(String(p.status || '').trim().toLowerCase()))
+        : db.products;
+      return { ok: true, status: 200, data: { status: 'success', products: list } };
     }
 
     if (action === 'inventory_analytics') {
@@ -597,6 +601,17 @@
       }
       saveLocalDb(db);
       return { ok: true, status: 200, data: { status: 'success', show_price: show } };
+    }
+
+    if (action === 'toggle_product_status') {
+      if (!db.products) db.products = JSON.parse(JSON.stringify(SEED_DB.products));
+      const pid = Number(body.product_id || 0);
+      const isActive = body.is_active === undefined ? true : Boolean(Number(body.is_active));
+      const newStatus = isActive ? 'In Stock' : 'Inactive';
+      const prod = db.products.find(p => Number(p.id) === pid);
+      if (prod) prod.status = newStatus;
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', product_id: pid, product_status: newStatus, is_active: isActive ? 1 : 0 } };
     }
 
     if (action === 'save_product') {
