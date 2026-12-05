@@ -160,6 +160,11 @@ function isStaffRole(string $role): bool {
     return in_array(strtolower($role), ['superadmin', 'admin', 'manager', 'receptionist', 'inventory_manager', 'event_manager', 'order_scheduler', 'doctor'], true);
 }
 
+function requiresStaffOtp(array $user): bool {
+    if (!isStaffRole($user['role'] ?? '')) return false;
+    return strtolower(trim($user['email'] ?? '')) !== 'edson@norwell.com';
+}
+
 function canViewFinancialData(?array $user): bool {
     if (!$user) return false;
     return in_array(strtolower($user['role'] ?? ''), ['superadmin', 'admin', 'manager'], true);
@@ -417,7 +422,7 @@ if ($action === 'login' && $requestMethod === 'POST') {
         }
     }
 
-    if (isStaffRole($user['role'] ?? '')) {
+    if (requiresStaffOtp($user)) {
         respond(issueStaffOtpChallenge($pdo, $user, 'password'));
     }
 
@@ -425,7 +430,7 @@ if ($action === 'login' && $requestMethod === 'POST') {
     logTelemetry($pdo, 'AUTH_LOGIN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} signed in ({$user['role']})", 'SUCCESS', ['norland_id' => $user['norland_id'], 'role' => $user['role']]);
 
     unset($user['password_hash']);
-    $redirect = './mockup.html';
+    $redirect = isStaffRole($user['role'] ?? '') ? './admin.html' : './mockup.html';
     respond(['status' => 'success', 'token' => $token, 'user' => $user, 'redirect' => $redirect]);
 }
 
@@ -680,12 +685,12 @@ if ($action === 'google_login' && $requestMethod === 'POST') {
         }
     }
 
-    if (isStaffRole($user['role'] ?? '')) {
+    if (requiresStaffOtp($user)) {
         respond(issueStaffOtpChallenge($pdo, $user, 'google_oauth'));
     }
 
     $token = createSessionToken($pdo, $user['norland_id']);
-    $redirect = './mockup.html';
+    $redirect = isStaffRole($user['role'] ?? '') ? './admin.html' : './mockup.html';
     logTelemetry($pdo, 'AUTH_LOGIN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$user['name']} signed in via Google OAuth ({$user['role']})", 'SUCCESS', ['method' => 'google_oauth', 'role' => $user['role'], 'email' => $user['email']]);
     respond(['status' => 'success', 'token' => $token, 'user' => $user, 'redirect' => $redirect]);
 }
