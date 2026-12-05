@@ -1418,32 +1418,12 @@
             </p>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label
-              class="min-h-[60px] p-3.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 hover:border-emerald-500 cursor-pointer flex items-center justify-between gap-3 transition touch-manipulation">
-              <div class="flex items-center gap-2.5">
-                <input type="radio" name="consult_tier" value="GENERAL" data-price="20" checked
-                  class="w-4 h-4 text-emerald-600" />
-                <div>
-                  <span class="text-xs font-black text-slate-900 block">General Doctor Consultation</span>
-                  <span class="text-[10px] text-slate-500">Clinical exam &amp; diagnosis</span>
-                </div>
-              </div>
-              <span class="text-sm font-black text-emerald-700">$20 <span class="text-[10px]">USD</span></span>
-            </label>
-            <label
-              class="min-h-[60px] p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-emerald-500 cursor-pointer flex items-center justify-between gap-3 transition touch-manipulation">
-              <div class="flex items-center gap-2.5">
-                <input type="radio" name="consult_tier" value="SPECIALIST" data-price="45"
-                  class="w-4 h-4 text-emerald-600" />
-                <div>
-                  <span class="text-xs font-black text-slate-900 block">Specialist + Bio-Scan</span>
-                  <span class="text-[10px] text-slate-500">Full non-linear checkup</span>
-                </div>
-              </div>
-              <span class="text-sm font-black text-slate-900">$45 <span
-                  class="text-[10px] text-slate-500">USD</span></span>
-            </label>
+          <div class="p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-black text-slate-900 block">Consultation + Full Checkup</span>
+              <span class="text-[10px] text-slate-600">Clinical exam, diagnosis &amp; full bio-scan checkup</span>
+            </div>
+            <span class="text-base font-black text-emerald-700">UGX 250,000</span>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3510,19 +3490,17 @@
     fetchPublicEvents();
 
     function openConsultationCheckout() {
-      const selected = document.querySelector('input[name="consult_tier"]:checked');
-      const tier = selected?.value || 'GENERAL';
-      const price = Number(selected?.dataset?.price || (tier === 'SPECIALIST' ? 45 : 20));
+      const fx = (window.NorwellCurrency && typeof NorwellCurrency.getFxRate === 'function') ? NorwellCurrency.getFxRate() : 4350;
+      const price = Number((250000 / (fx || 4350)).toFixed(4));
       const dtInput = document.getElementById('consult-datetime-input')?.value?.trim() || '';
-      const reasonInput = document.getElementById('consult-reason-input')?.value?.trim() || 'General Medical Consultation';
-      const label = tier === 'SPECIALIST' ? 'Specialist + Bio-Scan Consultation' : 'General Doctor Consultation';
+      const reasonInput = document.getElementById('consult-reason-input')?.value?.trim() || 'Consultation + Full Checkup';
       populateAndOpenCheckout({
-        code: `CONSULT-${tier}`,
-        name: label,
+        code: 'CONSULT-FULL',
+        name: 'Consultation + Full Checkup',
         price: price,
         bv: 0,
         image_url: './new-2.jpg'
-      }, 'consultation', { tier, scheduled_at: dtInput.replace('T', ' '), reason: reasonInput });
+      }, 'consultation', { tier: 'FULL', scheduled_at: dtInput.replace('T', ' '), reason: reasonInput });
     }
 
     function openEventTicketCheckout(eventCode, eventTitle, idx = 0, genPrice = 25, vipPrice = 75) {

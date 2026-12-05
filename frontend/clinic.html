@@ -49,27 +49,12 @@
         </div>
 
         <form id="clinic-booking-form" onsubmit="submitClinicBooking(event)" class="space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label class="min-h-[60px] p-3.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 hover:border-emerald-500 cursor-pointer flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5">
-                <input type="radio" name="cl_tier" value="GENERAL" data-usd="20" checked onchange="syncClinicPrices()" class="w-4 h-4 text-emerald-600" />
-                <div>
-                  <span class="text-xs font-black text-slate-900 block">General Doctor Consultation</span>
-                  <span class="text-[10px] text-slate-500">Clinical exam &amp; diagnosis</span>
-                </div>
-              </div>
-              <span id="cl-price-general" class="text-sm font-black text-emerald-700">$20.00</span>
-            </label>
-            <label class="min-h-[60px] p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-emerald-500 cursor-pointer flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5">
-                <input type="radio" name="cl_tier" value="SPECIALIST" data-usd="45" onchange="syncClinicPrices()" class="w-4 h-4 text-emerald-600" />
-                <div>
-                  <span class="text-xs font-black text-slate-900 block">Specialist + Bio-Scan</span>
-                  <span class="text-[10px] text-slate-500">Full non-linear checkup</span>
-                </div>
-              </div>
-              <span id="cl-price-specialist" class="text-sm font-black text-slate-900">$45.00</span>
-            </label>
+          <div class="p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-black text-slate-900 block">Consultation + Full Checkup</span>
+              <span class="text-[10px] text-slate-600">Clinical exam, diagnosis &amp; full bio-scan checkup</span>
+            </div>
+            <span id="cl-price-full" class="text-base font-black text-emerald-700">UGX 250,000</span>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -153,11 +138,14 @@
       if (bUsd) bUsd.className = cur === 'USD' ? 'px-3 py-1.5 rounded-full bg-white text-slate-950 transition' : 'px-3 py-1.5 rounded-full text-slate-300 hover:text-white transition';
       if (bUgx) bUgx.className = cur === 'UGX' ? 'px-3 py-1.5 rounded-full bg-amber-400 text-slate-950 transition' : 'px-3 py-1.5 rounded-full text-slate-300 hover:text-white transition';
 
-      const fmt = (u) => (window.NorwellCurrency ? NorwellCurrency.format(u) : `$${u.toFixed(2)}`);
-      document.getElementById('cl-price-general').textContent = fmt(20);
-      document.getElementById('cl-price-specialist').textContent = fmt(45);
-      const sel = document.querySelector('input[name="cl_tier"]:checked');
-      const usd = Number(sel?.dataset?.usd || 20);
+      const consultUsd = () => {
+        const fx = (window.NorwellCurrency && typeof NorwellCurrency.getFxRate === 'function') ? NorwellCurrency.getFxRate() : 4350;
+        return 250000 / (fx || 4350);
+      };
+      const fmt = (u) => (window.NorwellCurrency ? NorwellCurrency.format(u) : `UGX 250,000`);
+      const usd = consultUsd();
+      const priceEl = document.getElementById('cl-price-full');
+      if (priceEl) priceEl.textContent = fmt(usd);
       document.getElementById('cl-submit-btn').textContent = `Pay ${fmt(usd)} & Book Consultation`;
     }
 
@@ -175,9 +163,8 @@
       btn.textContent = 'Contacting Payment Gateway...';
 
       try {
-        const sel = document.querySelector('input[name="cl_tier"]:checked');
-        const tier = sel?.value || 'GENERAL';
-        const usd = Number(sel?.dataset?.usd || 20);
+        const fx = (window.NorwellCurrency && typeof NorwellCurrency.getFxRate === 'function') ? NorwellCurrency.getFxRate() : 4350;
+        const usd = Number((250000 / (fx || 4350)).toFixed(4));
         const gwVal = document.querySelector('input[name="cl_gw"]:checked')?.value || 'iotech_momo';
         const gateway = gwVal.startsWith('iotech') ? 'iotech' : 'paystack';
         const method = gwVal === 'iotech_momo' ? 'mobile_money' : 'card';
@@ -192,8 +179,8 @@
             customer_name: document.getElementById('cl-name').value.trim(),
             customer_email: document.getElementById('cl-email').value.trim(),
             customer_phone: document.getElementById('cl-phone').value.trim(),
-            product_code: `CONSULT-${tier}`,
-            product_name: tier === 'SPECIALIST' ? 'Specialist + Bio-Scan Consultation' : 'General Doctor Consultation',
+            product_code: 'CONSULT-FULL',
+            product_name: 'Consultation + Full Checkup',
             quantity: 1,
             scheduled_at: document.getElementById('cl-datetime').value.replace('T', ' '),
             reason: document.getElementById('cl-reason').value.trim() || 'Medical Consultation'
