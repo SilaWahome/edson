@@ -4568,6 +4568,8 @@ function ensureBillsPayableTable(PDO $pdo): void {
             category VARCHAR(60) NOT NULL DEFAULT 'Utilities',
             amount_ugx BIGINT NOT NULL DEFAULT 0,
             due_day INT NOT NULL DEFAULT 1,
+            next_due_date VARCHAR(20) DEFAULT NULL,
+            period_months INT NOT NULL DEFAULT 1,
             remind_days_before INT NOT NULL DEFAULT 3,
             last_reminded_date VARCHAR(20) DEFAULT NULL,
             last_paid_month VARCHAR(10) DEFAULT NULL,
@@ -4576,6 +4578,8 @@ function ensureBillsPayableTable(PDO $pdo): void {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ");
+    try { $pdo->exec("ALTER TABLE bills_payable ADD COLUMN next_due_date VARCHAR(20) DEFAULT NULL"); } catch (Throwable $e) {}
+    try { $pdo->exec("ALTER TABLE bills_payable ADD COLUMN period_months INT NOT NULL DEFAULT 1"); } catch (Throwable $e) {}
 }
 
 function callWhatsAppBot(string $method, string $path, ?array $body = null): array {
@@ -4658,17 +4662,28 @@ function buildCobWhatsAppReportText(PDO $pdo, string $dateYmd = ''): string {
     ensureBillsPayableTable($pdo);
     $curMonth = $nowEat->format('Y-m');
     $curDay = (int)$nowEat->format('j');
-    $bills = $pdo->query("SELECT * FROM bills_payable WHERE status = 'ACTIVE' ORDER BY due_day ASC")->fetchAll();
+    $bills = $pdo->query("SELECT * FROM bills_payable WHERE status = 'ACTIVE' ORDER BY next_due_date ASC, due_day ASC")->fetchAll();
     $dueLines = [];
     foreach ($bills as $b) {
-        if (($b['last_paid_month'] ?? '') === $curMonth) continue;
-        $dueDay = max(1, min(31, (int)$b['due_day']));
         $remBefore = max(0, (int)$b['remind_days_before']);
-        $diff = $dueDay - $curDay;
-        if ($diff <= $remBefore) {
-            $tag = $diff < 0 ? 'OVERDUE' : ($diff === 0 ? 'DUE TODAY' : "Due in {$diff}d");
-            $amt = number_format((int)$b['amount_ugx']);
-            $dueLines[] = "• *{$b['title']}* ({$b['category']}): UGX {$amt} — _{$tag} (Day {$dueDay})_";
+        $amt = number_format((int)$b['amount_ugx']);
+        $nextDue = trim((string)($b['next_due_date'] ?? ''));
+        $periodM = max(1, (int)($b['period_months'] ?? 1));
+        if ($nextDue !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $nextDue)) {
+            $dueDt = new DateTimeImmutable($nextDue, $eatTz);
+            $diff = (int)$nowEat->setTime(0, 0)->diff($dueDt)->format('%r%a');
+            if ($diff <= $remBefore) {
+                $tag = $diff < 0 ? 'OVERDUE' : ($diff === 0 ? 'DUE TODAY' : "Due in {$diff}d");
+                $dueLines[] = "• *{$b['title']}* ({$b['category']} • {$periodM}mo): UGX {$amt} — _{$tag} ({$nextDue})_";
+            }
+        } else {
+            if (($b['last_paid_month'] ?? '') === $curMonth) continue;
+            $dueDay = max(1, min(31, (int)$b['due_day']));
+            $diff = $dueDay - $curDay;
+            if ($diff <= $remBefore) {
+                $tag = $diff < 0 ? 'OVERDUE' : ($diff === 0 ? 'DUE TODAY' : "Due in {$diff}d");
+                $dueLines[] = "• *{$b['title']}* ({$b['category']}): UGX {$amt} — _{$tag} (Day {$dueDay})_";
+            }
         }
     }
 
@@ -4805,17 +4820,20 @@ if ($action === 'save_bill_payable' && $requestMethod === 'POST') {
     $title = trim($input['title'] ?? '');
     $category = trim($input['category'] ?? 'Utilities') ?: 'Utilities';
     $amountUgx = max(0, (int)($input['amount_ugx'] ?? 0));
-    $dueDay = max(1, min(31, (int)($input['due_day'] ?? 1)));
-    $remDays = max(0, min(15, (int)($input['remind_days_before'] ?? 3)));
+    $nextDueDate = trim($input['next_due_date'] ?? '');
+    if ($nextDueDate !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $nextDueDate)) $nextDueDate = '';
+    $periodMonths = max(1, min(60, (int)($input['period_months'] ?? 1)));
+    $dueDay = $nextDueDate !== '' ? (int)substr($nextDueDate, 8, 2) : max(1, min(31, (int)($input['due_day'] ?? 1)));
+    $remDays = max(0, min(30, (int)($input['remind_days_before'] ?? 3)));
     $notes = trim($input['notes'] ?? '');
     if ($title === '') respond(['status' => 'error', 'message' => 'Bill title is required (e.g. Office Rent).'], 422);
 
     if ($id > 0) {
-        $pdo->prepare("UPDATE bills_payable SET title = ?, category = ?, amount_ugx = ?, due_day = ?, remind_days_before = ?, notes = ? WHERE id = ?")
-            ->execute([$title, $category, $amountUgx, $dueDay, $remDays, $notes, $id]);
+        $pdo->prepare("UPDATE bills_payable SET title = ?, category = ?, amount_ugx = ?, due_day = ?, next_due_date = ?, period_months = ?, remind_days_before = ?, notes = ? WHERE id = ?")
+            ->execute([$title, $category, $amountUgx, $dueDay, $nextDueDate ?: null, $periodMonths, $remDays, $notes, $id]);
     } else {
-        $pdo->prepare("INSERT INTO bills_payable (title, category, amount_ugx, due_day, remind_days_before, notes, status) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE')")
-            ->execute([$title, $category, $amountUgx, $dueDay, $remDays, $notes]);
+        $pdo->prepare("INSERT INTO bills_payable (title, category, amount_ugx, due_day, next_due_date, period_months, remind_days_before, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')")
+            ->execute([$title, $category, $amountUgx, $dueDay, $nextDueDate ?: null, $periodMonths, $remDays, $notes]);
     }
     respond(['status' => 'success', 'message' => "Bill '{$title}' saved."]);
 }
@@ -4825,7 +4843,18 @@ if ($action === 'mark_bill_paid' && $requestMethod === 'POST') {
     if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
     ensureBillsPayableTable($pdo);
     $id = (int)($input['id'] ?? 0);
-    $curMonth = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m');
+    $eatTz = new DateTimeZone('Africa/Nairobi');
+    $curMonth = (new DateTimeImmutable('now', $eatTz))->format('Y-m');
+    $stB = $pdo->prepare("SELECT next_due_date, period_months FROM bills_payable WHERE id = ? LIMIT 1");
+    $stB->execute([$id]);
+    $bill = $stB->fetch();
+    $nextDue = trim((string)($bill['next_due_date'] ?? ''));
+    $periodM = max(1, (int)($bill['period_months'] ?? 1));
+    if ($nextDue !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $nextDue)) {
+        $newDue = (new DateTimeImmutable($nextDue, $eatTz))->modify("+{$periodM} months")->format('Y-m-d');
+        $pdo->prepare("UPDATE bills_payable SET last_paid_month = ?, next_due_date = ? WHERE id = ?")->execute([$curMonth, $newDue, $id]);
+        respond(['status' => 'success', 'message' => "Marked paid! Next due date advanced +{$periodM} month(s) to {$newDue}."]);
+    }
     $pdo->prepare("UPDATE bills_payable SET last_paid_month = ? WHERE id = ?")->execute([$curMonth, $id]);
     respond(['status' => 'success', 'message' => "Marked bill paid for {$curMonth}."]);
 }

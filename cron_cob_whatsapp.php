@@ -100,16 +100,27 @@ $dueLines = [];
 try {
     $curMonth = $nowEat->format('Y-m');
     $curDay = (int)$nowEat->format('j');
-    $bills = $pdo->query("SELECT * FROM bills_payable WHERE status = 'ACTIVE' ORDER BY due_day ASC")->fetchAll();
+    $bills = $pdo->query("SELECT * FROM bills_payable WHERE status = 'ACTIVE' ORDER BY next_due_date ASC, due_day ASC")->fetchAll();
     foreach ($bills as $b) {
-        if (($b['last_paid_month'] ?? '') === $curMonth) continue;
-        $dueDay = max(1, min(31, (int)$b['due_day']));
         $remBefore = max(0, (int)$b['remind_days_before']);
-        $diff = $dueDay - $curDay;
-        if ($diff <= $remBefore) {
-            $tag = $diff < 0 ? 'OVERDUE' : ($diff === 0 ? 'DUE TODAY' : "Due in {$diff}d");
-            $amt = number_format((int)$b['amount_ugx']);
-            $dueLines[] = "• *{$b['title']}* ({$b['category']}): UGX {$amt} — _{$tag} (Day {$dueDay})_";
+        $amt = number_format((int)$b['amount_ugx']);
+        $nextDue = trim((string)($b['next_due_date'] ?? ''));
+        $periodM = max(1, (int)($b['period_months'] ?? 1));
+        if ($nextDue !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $nextDue)) {
+            $dueDt = new DateTimeImmutable($nextDue, $eatTz);
+            $diff = (int)$nowEat->setTime(0, 0)->diff($dueDt)->format('%r%a');
+            if ($diff <= $remBefore) {
+                $tag = $diff < 0 ? 'OVERDUE' : ($diff === 0 ? 'DUE TODAY' : "Due in {$diff}d");
+                $dueLines[] = "• *{$b['title']}* ({$b['category']} • {$periodM}mo): UGX {$amt} — _{$tag} ({$nextDue})_";
+            }
+        } else {
+            if (($b['last_paid_month'] ?? '') === $curMonth) continue;
+            $dueDay = max(1, min(31, (int)$b['due_day']));
+            $diff = $dueDay - $curDay;
+            if ($diff <= $remBefore) {
+                $tag = $diff < 0 ? 'OVERDUE' : ($diff === 0 ? 'DUE TODAY' : "Due in {$diff}d");
+                $dueLines[] = "• *{$b['title']}* ({$b['category']}): UGX {$amt} — _{$tag} (Day {$dueDay})_";
+            }
         }
     }
 } catch (Throwable $e) {

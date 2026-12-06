@@ -57,10 +57,16 @@ async function startSocket() {
   try {
     if (!fs.existsSync(AUTH_DIR)) fs.mkdirSync(AUTH_DIR, { recursive: true });
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-    const { version } = await fetchLatestBaileysVersion();
+    let version;
+    try {
+      const latest = await fetchLatestBaileysVersion();
+      version = latest.version;
+    } catch {
+      version = undefined;
+    }
 
     sock = makeWASocket({
-      version,
+      ...(version ? { version } : {}),
       auth: state,
       logger: pino({ level: 'silent' }),
       printQRInTerminal: true,

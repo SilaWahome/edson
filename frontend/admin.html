@@ -2098,15 +2098,19 @@
                 <input id="bill-amount" type="number" min="0" required placeholder="1500000" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
               </div>
               <div class="sm:col-span-2">
-                <label class="block text-[11px] font-bold text-slate-700 mb-1">Due Day (1-31)</label>
-                <input id="bill-due-day" type="number" min="1" max="31" value="1" required class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Next Due Date (Calendar)</label>
+                <input id="bill-next-due-date" type="date" class="w-full min-h-[40px] px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
               </div>
               <div class="sm:col-span-1">
-                <label class="block text-[11px] font-bold text-slate-700 mb-1">Remind</label>
-                <input id="bill-remind-days" type="number" min="0" max="15" value="3" title="Days before due date" class="w-full min-h-[40px] px-2 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+                <label class="block text-[11px] font-bold text-slate-700 mb-1" title="Months covered per payment (e.g. 7 for 7 months rent)">Months</label>
+                <input id="bill-period-months" type="number" min="1" max="60" value="1" title="e.g. 7 for 7 months rent" class="w-full min-h-[40px] px-2 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
               </div>
-              <div class="sm:col-span-2">
-                <button type="submit" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black transition">+ Add Bill</button>
+              <div class="sm:col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Warn (d)</label>
+                <input id="bill-remind-days" type="number" min="0" max="30" value="3" title="Days before due date" class="w-full min-h-[40px] px-2 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+              </div>
+              <div class="sm:col-span-1">
+                <button type="submit" class="w-full min-h-[40px] px-2 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black transition">+ Add</button>
               </div>
             </form>
             <div class="overflow-x-auto">
@@ -7738,7 +7742,12 @@
         }
       } else {
         if (badge) { badge.textContent = String(bot.state || 'CONNECTING').toUpperCase(); badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-indigo-100 text-indigo-700'; }
-        if (qrBox) qrBox.innerHTML = `<i class="fas fa-spinner fa-spin text-2xl text-indigo-500 mb-2"></i><p class="text-xs text-slate-600">Generating WhatsApp QR session...</p>`;
+        if (qrBox) qrBox.innerHTML = `<i class="fas fa-spinner fa-spin text-2xl text-indigo-500 mb-2"></i><p class="text-xs text-slate-600">Generating WhatsApp QR session...</p>${bot.last_error ? `<p class="text-[11px] text-rose-600 mt-1">${bot.last_error}</p>` : ''}`;
+        if (!_waPollTimer) {
+          _waPollTimer = setInterval(() => {
+            if (!document.getElementById('tab-whatsapp')?.classList.contains('hidden')) loadWhatsAppBotStatus();
+          }, 3500);
+        }
       }
 
       const grpEl = document.getElementById('wa-group-label');
@@ -7812,22 +7821,27 @@
         tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">No bills configured yet. Add Rent, Internet, or Utilities above.</td></tr>';
         return;
       }
-      const curMonth = new Date().toISOString().slice(0, 7);
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const curMonth = todayStr.slice(0, 7);
       tbody.innerHTML = bills.map(b => {
-        const paid = b.last_paid_month === curMonth;
+        const hasCal = Boolean(b.next_due_date);
+        const paid = hasCal ? (b.next_due_date > todayStr && b.last_paid_month === curMonth) : (b.last_paid_month === curMonth);
+        const dueLabel = hasCal
+          ? `${b.next_due_date} <span class="text-[10px] text-indigo-600">(${b.period_months || 1}mo • -${b.remind_days_before}d warn)</span>`
+          : `Day ${b.due_day} <span class="text-[10px] text-slate-400">(-${b.remind_days_before}d warn)</span>`;
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-2.5 px-3 font-bold text-slate-900">${b.title}</td>
             <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">${b.category}</span></td>
             <td class="py-2.5 px-3 font-mono font-bold text-slate-800">UGX ${Number(b.amount_ugx || 0).toLocaleString()}</td>
-            <td class="py-2.5 px-3 font-mono text-slate-600">Day ${b.due_day} <span class="text-[10px] text-slate-400">(-${b.remind_days_before}d warn)</span></td>
+            <td class="py-2.5 px-3 font-mono text-slate-600">${dueLabel}</td>
             <td class="py-2.5 px-3">
               ${paid
-                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">PAID THIS MONTH</span>'
-                : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">DUE / REMINDING</span>'}
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">PAID / CURRENT</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">UPCOMING / DUE</span>'}
             </td>
             <td class="py-2.5 px-3 text-right space-x-1">
-              ${paid ? '' : `<button type="button" onclick="markBillPaid(${b.id})" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold">Mark Paid</button>`}
+              <button type="button" onclick="markBillPaid(${b.id})" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold">Mark Paid</button>
               <button type="button" onclick="deleteBillPayable(${b.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
             </td>
           </tr>
@@ -7837,6 +7851,7 @@
 
     async function saveBillPayable(e) {
       e.preventDefault();
+      const nextDueDate = document.getElementById('bill-next-due-date')?.value || '';
       const res = await NorwellApi.call('save_bill_payable', {
         method: 'POST',
         token: getToken(),
@@ -7844,7 +7859,9 @@
           title: document.getElementById('bill-title').value.trim(),
           category: document.getElementById('bill-category').value,
           amount_ugx: Number(document.getElementById('bill-amount').value || 0),
-          due_day: Number(document.getElementById('bill-due-day').value || 1),
+          next_due_date: nextDueDate,
+          period_months: Number(document.getElementById('bill-period-months')?.value || 1),
+          due_day: nextDueDate ? Number(nextDueDate.slice(8, 10)) : 1,
           remind_days_before: Number(document.getElementById('bill-remind-days').value || 3)
         }
       });
