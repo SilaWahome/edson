@@ -4758,7 +4758,95 @@ function getNorwellWaGuideText(): string {
         . "• *bills* — Bills payable status & due dates\n"
         . "• *masterclasses* — Upcoming masterclasses & events\n"
         . "• *cob* — Full Close-of-Business report right now\n"
+        . "• *docs* — System manual & visual guide links\n"
+        . "• *how to add stock* — Step-by-step guides (try _how to clinic_, _how to bills_, _how to email_, _how to pos_)\n"
         . "• *help* — Show this guide again";
+}
+
+function getNorwellWaDocsReply(string $rawText): string {
+    $q = strtolower($rawText);
+    $viewsUrl = 'https://edsonprucka.com/docs/views.html';
+    $docUrl = 'https://edsonprucka.com/docs/SYSTEM_DOCUMENTATION.md';
+
+    if (preg_match('/\b(stock|inventory|product|restock|opening)\b/', $q)) {
+        return "📦 *HOW TO ADD OR ADJUST STOCK*\n"
+            . "--------------------------------\n"
+            . "*Option A — Right Here on WhatsApp (even if lights/power are out):*\n"
+            . "1. Type *products* to view all product codes.\n"
+            . "2. Type *addstock CODE QTY [note]*\n"
+            . "   _Example: addstock NL-01 20 Restock_\n"
+            . "3. To deduct stock, type *stockout CODE QTY [note]*.\n"
+            . "4. Norwell updates store balance & logs to DataLogs automatically.\n\n"
+            . "*Option B — On the Admin Portal:*\n"
+            . "1. Sign in at edsonprucka.com/frontend/login.html & click *Check In & Start Shift*.\n"
+            . "2. Open *Inventory* in the sidebar.\n"
+            . "3. Click *+* / *-* on a product row (or *Set Open* to set opening balance), confirm the dialog, and it posts straight to DataLogs.\n\n"
+            . "🔗 Visual Guide: {$viewsUrl}#inventory";
+    }
+
+    if (preg_match('/\b(clinic|doctor|patient|consult|appointment|rx|prescription|dispense)\b/', $q)) {
+        return "🏥 *HOW TO PROCESS CLINIC & CONSULTATIONS*\n"
+            . "--------------------------------\n"
+            . "1. *Book:* Client books at edsonprucka.com/frontend/clinic.html or Receptionist schedules under *Hospital & Clinic*.\n"
+            . "2. *Check In & Fee:* Receptionist collects the fixed *UGX 250,000* Consultation + Full Checkup fee (marks patient *CHECKED_IN*).\n"
+            . "3. *Doctor Exam:* Doctor opens *Hospital & Clinic*, records diagnosis, and submits prescription items.\n"
+            . "4. *Dispense:* Manager or Super Admin clicks *Dispense*, enters check-in note, and stock is automatically deducted.\n\n"
+            . "🔗 Visual Guide: {$viewsUrl}#clinic";
+    }
+
+    if (preg_match('/\b(bill|bills|rent|internet|utilit|payable)\b/', $q)) {
+        return "📅 *HOW TO MANAGE BILLS PAYABLE (RENT, INTERNET, ETC.)*\n"
+            . "--------------------------------\n"
+            . "1. Open *Admin Portal → WhatsApp COB & Bills*.\n"
+            . "2. Scroll to *Bills Payable & Automated WhatsApp Reminders*.\n"
+            . "3. Enter Bill Name (e.g. _Cham Towers Rent_), Category, Amount (UGX), *Next Due Date (Calendar)*, *Months* covered (e.g. `7` for 7 months rent), and *Warn (d)*.\n"
+            . "4. Click *+ Add*. Norwell reminds this group before/on the due date.\n"
+            . "5. When paid, click *Mark Paid* — the due date automatically advances by those months.\n\n"
+            . "🔗 Visual Guide: {$viewsUrl}#whatsapp-tab";
+    }
+
+    if (preg_match('/\b(email|broadcast|campaign|blog|newsletter)\b/', $q)) {
+        return "✉️ *HOW TO SEND EMAIL CAMPAIGNS (MASTERCLASSES & BLOGS)*\n"
+            . "--------------------------------\n"
+            . "1. Open *Admin Portal → Email Center*.\n"
+            . "2. Pick *Campaign Type*, *Audience* (All, Distributors, Staff, Custom), and *Target Cluster* (ALL, Graduate, Middle Level, High Potential).\n"
+            . "3. Optionally select *Which Masterclass?* or *Which Blog Post?*.\n"
+            . "4. No typing needed — the system auto-curates the subject, message, CTAs, and Cham Towers store block.\n"
+            . "5. Click *Send Campaign via Resend* (dispatches immediately from info@edsonprucka.com).\n\n"
+            . "🔗 Visual Guide: {$viewsUrl}#email";
+    }
+
+    if (preg_match('/\b(pos|sale|checkout|cash|ewallet)\b/', $q)) {
+        return "🧾 *HOW TO PROCESS COUNTER POS SALES*\n"
+            . "--------------------------------\n"
+            . "1. Click *Check In & Start Shift* in the top bar.\n"
+            . "2. Open *POS Terminal* in the sidebar.\n"
+            . "3. Add products to the cart, select *Cash Sale* or *Norland E-Wallet Pickup*, enter customer details, and complete checkout.\n"
+            . "4. Stock deducts immediately and logs to DataLogs. (Financial revenue totals are visible only to Super Admin & Manager.)\n\n"
+            . "🔗 Visual Guide: {$viewsUrl}#admin";
+    }
+
+    if (preg_match('/\b(shift|checkin|clock|attendance|otp|login|payroll|role)\b/', $q)) {
+        return "🔐 *HOW STAFF LOGIN, SHIFTS & PAYROLL WORK*\n"
+            . "--------------------------------\n"
+            . "1. *Login & OTP:* Staff sign in at login.html and enter the 6-digit email OTP (only edson@norwell.com is exempt).\n"
+            . "2. *Start Shift:* Click *Check In & Start Shift* at the top right to activate features.\n"
+            . "3. *End Shift:* Click *End Shift* when leaving (signing out also auto-ends your active shift).\n"
+            . "4. *Payroll:* Super Admin / Manager opens *Payroll & Shifts* to save salary profiles, generate monthly PAYE/NSSF runs, and export CSV.\n\n"
+            . "🔗 Visual Guide: {$viewsUrl}#roles";
+    }
+
+    return "📘 *NORWELL SYSTEM DOCUMENTATION*\n"
+        . "--------------------------------\n"
+        . "• *Visual Screens & WhatsApp Guide:*\n  {$viewsUrl}\n"
+        . "• *Full Written Manual:*\n  {$docUrl}\n\n"
+        . "*Ask step-by-step right here in chat:*\n"
+        . "• _how to add stock_\n"
+        . "• _how to process clinic_\n"
+        . "• _how to manage bills_\n"
+        . "• _how to use pos_\n"
+        . "• _how to send email_\n"
+        . "• _how shifts and payroll work_";
 }
 
 if ($action === 'wa_bot_status' && $requestMethod === 'GET') {
@@ -4836,6 +4924,10 @@ if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
     $nowEat = new DateTimeImmutable('now', $eatTz);
     $today = $nowEat->format('Y-m-d');
     $fx = defined('UGX_TO_USD_RATE') && UGX_TO_USD_RATE >= 4300 ? (float)UGX_TO_USD_RATE : 4350.0;
+
+    if (in_array($cmd, ['docs', 'doc', 'documentation', 'manual', 'howto', 'how'], true) || ($cmd === 'guide' && count($parts) > 1)) {
+        respond(['status' => 'success', 'reply' => getNorwellWaDocsReply($rawText)]);
+    }
 
     if (in_array($cmd, ['hi', 'hello', 'hey', 'help', 'menu', 'guide', 'norwell'], true)) {
         respond(['status' => 'success', 'reply' => getNorwellWaGuideText()]);

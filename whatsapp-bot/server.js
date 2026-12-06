@@ -114,7 +114,7 @@ async function startSocket() {
           ).trim();
           if (!text) continue;
           const cmd = text.toLowerCase().split(/\s+/)[0].replace(/[^a-z]/g, '');
-          const triggers = ['hi', 'hello', 'hey', 'help', 'menu', 'guide', 'norwell', 'financials', 'financial', 'attendance', 'logs', 'log', 'stock', 'products', 'addstock', 'stockin', 'stockout', 'bills', 'masterclasses', 'masterclass', 'cob'];
+          const triggers = ['hi', 'hello', 'hey', 'help', 'menu', 'guide', 'norwell', 'docs', 'doc', 'documentation', 'manual', 'howto', 'how', 'financials', 'financial', 'attendance', 'logs', 'log', 'stock', 'products', 'addstock', 'stockin', 'stockout', 'bills', 'masterclasses', 'masterclass', 'cob'];
           if (!triggers.includes(cmd)) continue;
 
           const headers = { 'Content-Type': 'application/json' };

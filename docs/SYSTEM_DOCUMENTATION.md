@@ -246,6 +246,10 @@ The bot only answers messages from the linked Norwell group. Commands are not ca
 | `bills` | All active bills with due dates and periods |
 | `masterclasses` | Upcoming masterclasses & events |
 | `cob` | The full COB report on demand |
+| `docs`, `documentation`, `manual` | Links to `docs/views.html` and `docs/SYSTEM_DOCUMENTATION.md` plus a list of how-to topics |
+| `how to <topic>` / `howto <topic>` | Step-by-step guide in chat + direct section link (e.g. `how to add stock`, `how to clinic`, `how to bills`, `how to pos`, `how to send email`, `how shifts work`) |
+| `docs` / `documentation` / `manual` | Links to `views.html` + `SYSTEM_DOCUMENTATION.md` and a list of interactive `how to` topics |
+| `how to <topic>` *(e.g. `how to add stock`, `how to clinic`, `how to bills`, `how to pos`, `how to send email`)* | Step-by-step instructions directly in WhatsApp chat + deep link to the matching visual guide section |
 
 **Offline stock updates (e.g. when the lights are out):** `addstock` / `stockout` update `products`, write a `STOCK_IN` / `STOCK_OUT` row to `inventory_transactions` (reference `WA-YYYYMMDD-HHMMSS`, verified by `WhatsApp (<phone>)`), and log to DataLogs. The bot replies with the old → new balance. If the code is not exact, the bot tries to match by product name and lists options when several match.
 
