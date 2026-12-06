@@ -2433,7 +2433,7 @@ function buildStoreReminderHtml(PDO $pdo): string {
     ";
 }
 
-function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $subject, string $bodyHtml, string $scope = 'all', string $customRaw = '', string $targetCluster = 'ALL', string $masterclassTitle = '', bool $includeStoreReminder = false): array {
+function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $subject, string $bodyHtml, string $scope = 'all', string $customRaw = '', string $targetCluster = 'ALL', string $masterclassTitle = '', bool $includeStoreReminder = false, int $blogId = 0): array {
     $targets = [];
     if ($scope === 'custom' && $customRaw !== '') {
         foreach (preg_split('/[\s,;]+/', $customRaw) as $em) {
@@ -2469,10 +2469,38 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
         'announcement' => 'NORWELL UPDATE'
     ];
     $badge = $badgeMap[$campaignType] ?? 'NORWELL UPDATE';
+    $safeCluster = ($targetCluster !== '' && strtoupper($targetCluster) !== 'ALL') ? htmlspecialchars($targetCluster) . ' Cluster' : 'All Partners';
+
+    $blogBanner = '';
+    $blogRow = null;
+    if ($blogId > 0) {
+        $bStmt = $pdo->prepare("SELECT id, title, category, date_str, read_time, excerpt, body_html, author FROM blog_posts WHERE id = ? LIMIT 1");
+        $bStmt->execute([$blogId]);
+        $blogRow = $bStmt->fetch();
+        if ($blogRow) {
+            $bTitle = htmlspecialchars($blogRow['title'] ?? 'Leadership Dispatch');
+            $bCat = htmlspecialchars($blogRow['category'] ?? 'Leadership');
+            $bDate = htmlspecialchars($blogRow['date_str'] ?? '');
+            $bRead = htmlspecialchars($blogRow['read_time'] ?? '5 min read');
+            $bExcerpt = trim($blogRow['excerpt'] ?? '');
+            if ($bExcerpt === '') {
+                $bExcerpt = mb_substr(trim(strip_tags($blogRow['body_html'] ?? '')), 0, 260) . '...';
+            }
+            $safeExcerpt = htmlspecialchars($bExcerpt);
+            $blogBanner = "
+              <div style='margin-bottom:16px;padding:14px 16px;background:#f8fafc;border-left:4px solid #0f172a;border-radius:8px;border:1px solid #e2e8f0'>
+                <p style='margin:0;font-size:11px;font-weight:bold;color:#475569;text-transform:uppercase'>Featured Blog • {$bCat} • {$bDate} • {$bRead}</p>
+                <p style='margin:6px 0;font-size:16px;font-weight:bold;color:#0f172a'>{$bTitle}</p>
+                <p style='margin:0 0 10px;font-size:13px;color:#334155;line-height:1.5'>{$safeExcerpt}</p>
+                <a href='https://edsonprucka.com/frontend/index.html#blog' style='display:inline-block;padding:8px 14px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:bold'>Read Full Article →</a>
+              </div>
+            ";
+        }
+    }
+
     $mcBanner = '';
     if ($masterclassTitle !== '') {
         $safeMc = htmlspecialchars($masterclassTitle);
-        $safeCluster = ($targetCluster !== '' && strtoupper($targetCluster) !== 'ALL') ? htmlspecialchars($targetCluster) . ' Cluster' : 'All Partners';
         $mcBanner = "
           <div style='margin-bottom:16px;padding:12px 14px;background:#eef2ff;border-left:4px solid #4f46e5;border-radius:8px'>
             <p style='margin:0;font-size:11px;font-weight:bold;color:#4338ca;text-transform:uppercase'>Featured Masterclass • {$safeCluster}</p>
@@ -2481,6 +2509,22 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
           </div>
         ";
     }
+
+    if ($subject === '') {
+        if ($blogRow) {
+            $subject = 'New Dispatch: ' . ($blogRow['title'] ?? 'Leadership Article') . ' • Edson Prucka';
+        } elseif ($masterclassTitle !== '') {
+            $subject = "Reminder: {$masterclassTitle} ({$safeCluster})";
+        } elseif ($campaignType === 'store_reminder') {
+            $subject = "In Store Now: Norwell Products & Sample Packs ({$safeCluster})";
+        } else {
+            $subject = "Norwell Global Update • {$safeCluster}";
+        }
+    }
+    if (trim($bodyHtml) === '') {
+        $bodyHtml = "<p>Hello <strong>{$safeCluster}</strong>,</p><p>We have an important update ready for you from the Edson Prucka Leadership Desk. Please review the highlight below and stay active with your team and store samples this week.</p>";
+    }
+
     $storeBlock = $includeStoreReminder ? buildStoreReminderHtml($pdo) : '';
     $wrappedHtml = "
       <div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden'>
@@ -2488,7 +2532,7 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
           <p style='margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#fbbf24'>{$badge}</p>
           <h2 style='margin:6px 0 0;font-size:19px'>" . htmlspecialchars($subject) . "</h2>
         </div>
-        <div style='padding:22px 24px;color:#1e293b;font-size:14px;line-height:1.65'>{$mcBanner}{$bodyHtml}{$storeBlock}</div>
+        <div style='padding:22px 24px;color:#1e293b;font-size:14px;line-height:1.65'>{$mcBanner}{$blogBanner}{$bodyHtml}{$storeBlock}</div>
         <div style='background:#f8fafc;padding:14px 24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0'>
           Edson Prucka • Norwell Global Academy • <a href='https://edsonprucka.com' style='color:#4f46e5'>edsonprucka.com</a>
         </div>
@@ -4164,6 +4208,7 @@ if ($action === 'registered_emails' && $requestMethod === 'GET') {
     }
     $rows = $pdo->query("SELECT id, norland_id, name, email, role, country, cluster_category, status, created_at FROM distributors WHERE email IS NOT NULL AND TRIM(email) != '' ORDER BY id DESC")->fetchAll();
     $masterclasses = $pdo->query("SELECT id, title, category, target_cluster, duration, video_type FROM videos ORDER BY id DESC LIMIT 50")->fetchAll();
+    $blogs = $pdo->query("SELECT id, title, category, date_str, read_time, excerpt, author FROM blog_posts WHERE COALESCE(is_published, 1) = 1 ORDER BY id DESC LIMIT 50")->fetchAll();
     $storeProducts = $pdo->query("SELECT id, code, name, category, price, bv, stock_quantity, status FROM products WHERE LOWER(COALESCE(status, 'In Stock')) NOT IN ('inactive', 'disabled', 'off') ORDER BY is_featured DESC, stock_quantity DESC, id ASC LIMIT 24")->fetchAll();
     $eatNow = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d H:i:s') . ' EAT';
     $resendKey = defined('RESEND_API_KEY') ? trim(RESEND_API_KEY) : '';
@@ -4171,6 +4216,7 @@ if ($action === 'registered_emails' && $requestMethod === 'GET') {
         'status' => 'success',
         'emails' => $rows,
         'masterclasses' => $masterclasses,
+        'blogs' => $blogs,
         'store_products' => $storeProducts,
         'superadmin_email' => getSuperadminReportEmail($pdo),
         'last_eat_report_date' => getAppSetting($pdo, 'last_eat_report_date', 'Not sent yet'),
@@ -4207,13 +4253,10 @@ if ($action === 'send_email_campaign' && $requestMethod === 'POST') {
     $customRaw = trim($input['custom_emails'] ?? '');
     $targetCluster = trim($input['target_cluster'] ?? 'ALL');
     $masterclassTitle = trim($input['masterclass_title'] ?? '');
+    $blogId = (int)($input['blog_id'] ?? 0);
     $includeStoreReminder = !empty($input['include_store_reminder']);
 
-    if ($subject === '' || $bodyHtml === '') {
-        respond(['status' => 'error', 'message' => 'Subject and message body are required.'], 422);
-    }
-
-    $dispatch = broadcastImmediateResendEmail($pdo, $campaignType, $subject, $bodyHtml, $scope, $customRaw, $targetCluster, $masterclassTitle, $includeStoreReminder);
+    $dispatch = broadcastImmediateResendEmail($pdo, $campaignType, $subject, $bodyHtml, $scope, $customRaw, $targetCluster, $masterclassTitle, $includeStoreReminder, $blogId);
     $sentCount = (int)($dispatch['sent_count'] ?? 0);
     $totalTargeted = (int)($dispatch['total_targeted'] ?? 0);
     $failures = $dispatch['failures'] ?? [];

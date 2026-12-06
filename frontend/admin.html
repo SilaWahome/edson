@@ -1903,15 +1903,21 @@
                   </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                  <div class="sm:col-span-8">
+                  <div class="sm:col-span-5">
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Which Masterclass?</label>
-                    <select id="camp-masterclass" onchange="onCampaignTargetingChanged()" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
-                      <option value="">-- Select Masterclass (or General Update) --</option>
+                    <select id="camp-masterclass" onchange="onCampaignTargetingChanged(true)" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                      <option value="">-- Select Masterclass (Optional) --</option>
                     </select>
                   </div>
-                  <div class="sm:col-span-4 flex items-center justify-between gap-2">
-                    <button type="button" onclick="curateBroadcastEmail()" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-extrabold transition flex items-center justify-center gap-1.5">
-                      <i class="fas fa-wand-magic-sparkles"></i> Curate Email
+                  <div class="sm:col-span-5">
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Which Blog Post?</label>
+                    <select id="camp-blog" onchange="onCampaignTargetingChanged(true)" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                      <option value="">-- Select Blog Post (Optional) --</option>
+                    </select>
+                  </div>
+                  <div class="sm:col-span-2">
+                    <button type="button" onclick="curateBroadcastEmail()" class="w-full min-h-[40px] px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-extrabold transition flex items-center justify-center gap-1" title="Regenerate system email">
+                      <i class="fas fa-wand-magic-sparkles"></i> Curate
                     </button>
                   </div>
                 </div>
@@ -7333,6 +7339,7 @@
 
     let _registeredEmailsCache = [];
     let _masterclassesCache = [];
+    let _blogsCache = [];
     let _storeProductsCache = [];
 
     async function loadEmailCenterData() {
@@ -7340,6 +7347,7 @@
       if (!res.ok || res.data?.status !== 'success') return;
       _registeredEmailsCache = res.data.emails || [];
       _masterclassesCache = res.data.masterclasses || [];
+      _blogsCache = res.data.blogs || [];
       _storeProductsCache = res.data.store_products || [];
       const saInput = document.getElementById('sa-report-email-input');
       if (saInput) saInput.value = res.data.superadmin_email || '';
@@ -7350,8 +7358,23 @@
       const badge = document.getElementById('sidebar-emails-count');
       if (badge) badge.textContent = `${_registeredEmailsCache.length}`;
       populateCampaignMasterclasses();
-      onCampaignTargetingChanged();
+      populateCampaignBlogs();
+      onCampaignTargetingChanged(true);
       renderRegisteredEmailsTable();
+    }
+
+    function populateCampaignBlogs() {
+      const sel = document.getElementById('camp-blog');
+      if (!sel) return;
+      const prev = sel.value;
+      if (!_blogsCache.length) {
+        sel.innerHTML = '<option value="">-- No published blogs yet --</option>';
+        return;
+      }
+      sel.innerHTML = '<option value="">-- Select Blog Post (Optional) --</option>' + _blogsCache.map(b =>
+        `<option value="${b.id}">${b.title} (${b.category || 'Blog'} • ${b.date_str || ''})</option>`
+      ).join('');
+      if (prev) sel.value = prev;
     }
 
     function populateCampaignMasterclasses() {
@@ -7379,7 +7402,7 @@
       if (prev) sel.value = prev;
     }
 
-    function onCampaignTargetingChanged() {
+    function onCampaignTargetingChanged(autoCurate = false) {
       const scope = document.getElementById('camp-scope')?.value || 'all';
       const clusterEl = document.getElementById('camp-cluster');
       const customWrap = document.getElementById('camp-custom-wrap');
@@ -7388,32 +7411,35 @@
 
       const cluster = clusterEl?.value || 'ALL';
       const countEl = document.getElementById('camp-target-count');
-      if (!countEl) return;
-
-      if (scope === 'custom') {
-        const raw = document.getElementById('camp-custom-emails')?.value || '';
-        const list = raw.split(/[\s,;]+/).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim()));
-        countEl.textContent = `${new Set(list).size} custom email(s)`;
-        return;
-      }
-      const matched = _registeredEmailsCache.filter(r => {
-        if (String(r.status || 'Active').toLowerCase() === 'suspended') return false;
-        const role = String(r.role || '').toLowerCase();
-        if (scope === 'distributors' && role !== 'distributor') return false;
-        if (scope === 'staff' && role === 'distributor') return false;
-        if (scope !== 'staff' && cluster !== 'ALL') {
-          const rCluster = String(r.cluster_category || 'Graduate').toLowerCase();
-          if (rCluster !== cluster.toLowerCase()) return false;
+      if (countEl) {
+        if (scope === 'custom') {
+          const raw = document.getElementById('camp-custom-emails')?.value || '';
+          const list = raw.split(/[\s,;]+/).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim()));
+          countEl.textContent = `${new Set(list).size} custom email(s)`;
+        } else {
+          const matched = _registeredEmailsCache.filter(r => {
+            if (String(r.status || 'Active').toLowerCase() === 'suspended') return false;
+            const role = String(r.role || '').toLowerCase();
+            if (scope === 'distributors' && role !== 'distributor') return false;
+            if (scope === 'staff' && role === 'distributor') return false;
+            if (scope !== 'staff' && cluster !== 'ALL') {
+              const rCluster = String(r.cluster_category || 'Graduate').toLowerCase();
+              if (rCluster !== cluster.toLowerCase()) return false;
+            }
+            return true;
+          });
+          countEl.textContent = `${matched.length} recipient(s) matched`;
         }
-        return true;
-      });
-      countEl.textContent = `${matched.length} recipient(s) matched`;
+      }
+      if (autoCurate) curateBroadcastEmail(true);
     }
 
-    function curateBroadcastEmail() {
+    function curateBroadcastEmail(silent = false) {
       const type = document.getElementById('camp-type')?.value || 'masterclass_reminder';
       const cluster = document.getElementById('camp-cluster')?.value || 'ALL';
       const mcTitle = document.getElementById('camp-masterclass')?.value || '';
+      const blogId = Number(document.getElementById('camp-blog')?.value || 0);
+      const blogObj = _blogsCache.find(b => Number(b.id) === blogId) || null;
       const clusterLabel = cluster === 'ALL' ? 'All Norwell Partners' : `${cluster} Cluster Leaders`;
 
       const topProds = _storeProductsCache.slice(0, 3).map(p => `${p.name} (${p.bv || 0} BV)`).join(', ');
@@ -7423,7 +7449,13 @@
 
       let subject = '';
       let body = '';
-      if (type === 'masterclass_reminder') {
+      if (type === 'blog' || blogObj) {
+        const bTitle = blogObj ? blogObj.title : 'Latest Leadership Dispatch';
+        subject = `New Blog: ${bTitle} (${cluster === 'ALL' ? 'All Partners' : cluster}) + Store Samples`;
+        body = `<p>Hello <strong>${clusterLabel}</strong>,</p>
+<p>We just published a new leadership article: <strong>${bTitle}</strong>. Read the highlight below and share key takeaways with your team today.</p>
+<p><strong>Store &amp; Samples Reminder:</strong> ${storeLine}</p>`;
+      } else if (type === 'masterclass_reminder') {
         const mcName = mcTitle || 'Tuesday Blue Diamond Masterclass';
         subject = `Reminder: ${mcName} (${cluster === 'ALL' ? 'All Partners' : cluster + ' Cluster'}) + Store Samples`;
         body = `<p>Hello <strong>${clusterLabel}</strong>,</p>
@@ -7440,11 +7472,6 @@
         body = `<p>Hello <strong>${clusterLabel}</strong>,</p>
 <p>Seats are open for our upcoming Norwell Global Academy event! Reserve your General or VIP pass early and invite your team members.</p>
 <p>${storeLine}</p>`;
-      } else if (type === 'blog') {
-        subject = `New Leadership Dispatch & Store Update for ${clusterLabel}`;
-        body = `<p>Hello <strong>${clusterLabel}</strong>,</p>
-<p>We just published a new leadership briefing on the Edson Prucka portal. Log in to read the full breakdown and share it with your downlines.</p>
-<p>${storeLine}</p>`;
       } else {
         subject = `Important Update for ${clusterLabel} • Edson Prucka`;
         body = `<p>Hello <strong>${clusterLabel}</strong>,</p>
@@ -7453,7 +7480,7 @@
       }
       document.getElementById('camp-subject').value = subject;
       document.getElementById('camp-body').value = body;
-      showNorwellToast('Curated email drafted! Review and click Send Campaign.');
+      if (!silent) showNorwellToast('System email curated! Review and click Send Campaign.');
     }
 
     function renderRegisteredEmailsTable() {
@@ -7521,6 +7548,7 @@
             recipient_scope: document.getElementById('camp-scope').value,
             target_cluster: document.getElementById('camp-cluster')?.value || 'ALL',
             masterclass_title: document.getElementById('camp-masterclass')?.value || '',
+            blog_id: Number(document.getElementById('camp-blog')?.value || 0),
             include_store_reminder: Boolean(document.getElementById('camp-include-store')?.checked),
             custom_emails: document.getElementById('camp-custom-emails').value,
             subject: document.getElementById('camp-subject').value,
