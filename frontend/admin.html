@@ -224,6 +224,10 @@
                 <span class="flex items-center gap-2.5"><i class="fas fa-money-check-dollar w-4 text-center text-indigo-600"></i> Payroll &amp; Shifts</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 font-mono">PAY</span>
               </button>
+              <button id="nav-tab-whatsapp" onclick="switchTab('whatsapp', this)" class="superadmin-only hidden nav-tab w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                <span class="flex items-center gap-2.5"><i class="fab fa-whatsapp w-4 text-center text-emerald-600"></i> WhatsApp COB &amp; Bills</span>
+                <span id="sidebar-wa-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 font-mono">BOT</span>
+              </button>
             </div>
           </div>
 
@@ -1979,7 +1983,149 @@
           </div>
         </section>
 
-        <!-- ================= TAB: SUPER ADMIN PAYROLL & SHIFTS (RETAILSTORE MODEL) ================= -->
+        <!-- ================= TAB: WHATSAPP COB BOT, NORWELL GROUP & BILLS PAYABLE ================= -->
+        <section id="tab-whatsapp" class="tab-panel hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: Baileys QR Scanner & Connection -->
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">Baileys WhatsApp Bot</span>
+                  <h2 class="text-base font-extrabold text-slate-900 mt-1">Scan QR to Link WhatsApp</h2>
+                </div>
+                <span id="wa-conn-badge" class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-slate-100 text-slate-700">Checking...</span>
+              </div>
+              <div id="wa-qr-box" class="min-h-[240px] rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 flex flex-col items-center justify-center p-4 text-center">
+                <p class="text-xs text-slate-500">Loading WhatsApp session status...</p>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="connectWhatsAppBot()" class="min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+                  <i class="fas fa-rotate"></i> Refresh / Connect
+                </button>
+                <button type="button" onclick="logoutWhatsAppBot()" class="min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center justify-center gap-1.5">
+                  <i class="fas fa-right-from-bracket"></i> Reset / New QR
+                </button>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-900 text-slate-200 text-[10px] font-mono break-all">
+                <span class="text-emerald-400 block font-sans font-bold mb-1">VPS Bot &amp; COB Cron Setup:</span>
+                cd /www/wwwroot/edsonprucka.com/whatsapp-bot &amp;&amp; npm install &amp;&amp; pm2 start server.js --name norwell-wa<br/>
+                * * * * * /usr/local/lsws/lsphp84/bin/lsphp -q /www/wwwroot/edsonprucka.com/cron_cob_whatsapp.php &gt;/dev/null 2&gt;&amp;1
+              </div>
+            </div>
+
+            <!-- Right: Norwell Group Manager & COB Schedule -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase">Norwell Ops Group &amp; COB Reports</span>
+                <h2 class="text-base font-extrabold text-slate-900 mt-1">Create "Norwell" Group, Add Numbers &amp; Automate COB Reports</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Daily COB sends Sales &amp; Financials, Stock Position, Clinic Visits, and due Bills Payable reminders.</p>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <span class="text-slate-500 font-semibold">Linked Group:</span>
+                  <strong id="wa-group-label" class="text-slate-900 font-mono ml-1">Not created yet</strong>
+                </div>
+                <span id="wa-last-cob-label" class="text-[11px] font-mono text-indigo-700">Last COB: —</span>
+              </div>
+
+              <form onsubmit="createNorwellWhatsAppGroup(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                <div class="sm:col-span-3">
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Group Name</label>
+                  <input id="wa-group-name" type="text" value="Norwell" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+                </div>
+                <div class="sm:col-span-6">
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Initial Admin Phone(s) (e.g. 256770000000)</label>
+                  <input id="wa-create-phones" type="text" required placeholder="256770000000, 256700000000" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                </div>
+                <div class="sm:col-span-3">
+                  <button type="submit" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition">Create Group</button>
+                </div>
+              </form>
+
+              <form onsubmit="addNorwellGroupMembers(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                <div class="sm:col-span-9">
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Add More Numbers to Norwell Group</label>
+                  <input id="wa-add-phones" type="text" required placeholder="256780111222, 256750333444" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                </div>
+                <div class="sm:col-span-3">
+                  <button type="submit" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Add to Group</button>
+                </div>
+              </form>
+
+              <div class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                <div class="sm:col-span-4">
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Daily COB Time (EAT)</label>
+                  <input id="wa-cob-time" type="time" value="18:00" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+                </div>
+                <div class="sm:col-span-3">
+                  <button type="button" onclick="saveWaCobSettings()" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">Save Time</button>
+                </div>
+                <div class="sm:col-span-5">
+                  <button type="button" onclick="sendCobWhatsAppNow()" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider transition flex items-center justify-center gap-1.5">
+                    <i class="fab fa-whatsapp"></i> Send COB Report Now
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bills Payable Manager -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black uppercase">Recurring Office &amp; Store Bills</span>
+              <h3 class="text-base font-extrabold text-slate-900 mt-1">Bills Payable &amp; Automated WhatsApp Reminders</h3>
+              <p class="text-xs text-slate-500">Add Rent, Internet, Electricity, and other recurring bills. The bot automatically reminds the Norwell group before and on the due day.</p>
+            </div>
+            <form onsubmit="saveBillPayable(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+              <div class="sm:col-span-3">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Bill Name</label>
+                <input id="bill-title" type="text" required placeholder="e.g. Cham Towers Rent" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Category</label>
+                <select id="bill-category" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                  <option value="Rent">Rent</option>
+                  <option value="Internet">Internet</option>
+                  <option value="Utilities">Utilities / Power</option>
+                  <option value="Payroll">Staff / Payroll</option>
+                  <option value="Stock">Stock / Logistics</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Amount (UGX)</label>
+                <input id="bill-amount" type="number" min="0" required placeholder="1500000" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Due Day (1-31)</label>
+                <input id="bill-due-day" type="number" min="1" max="31" value="1" required class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+              </div>
+              <div class="sm:col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Remind</label>
+                <input id="bill-remind-days" type="number" min="0" max="15" value="3" title="Days before due date" class="w-full min-h-[40px] px-2 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+              </div>
+              <div class="sm:col-span-2">
+                <button type="submit" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black transition">+ Add Bill</button>
+              </div>
+            </form>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="py-2.5 px-3">Bill</th>
+                    <th class="py-2.5 px-3">Category</th>
+                    <th class="py-2.5 px-3">Amount</th>
+                    <th class="py-2.5 px-3">Due Day</th>
+                    <th class="py-2.5 px-3">Status (This Month)</th>
+                    <th class="py-2.5 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="bills-payable-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
         <section id="tab-payroll" class="tab-panel hidden space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
@@ -2806,7 +2952,8 @@
       medical: 'Norland Hospital & Clinic • Consultations, Appointments, Diagnosis & Pharmacy',
       pos: 'Manager POS Terminal • Cash Sales & Norland E-Wallet Stock Variance',
       emails: 'Email Center, Registered Emails & 7:00 AM EAT Reports',
-      payroll: 'Super Admin Payroll & Staff Shift Attendance'
+      payroll: 'Super Admin Payroll & Staff Shift Attendance',
+      whatsapp: 'WhatsApp COB Bot, Norwell Group & Bills Payable'
     };
 
     const tabBreadcrumbGroups = {
@@ -2821,6 +2968,7 @@
       medical: 'Commerce & Operations',
       payroll: 'Commerce & Operations',
       emails: 'Content, Events & Email',
+      whatsapp: 'Commerce & Operations',
       'event-bookings': 'Content, Events & Email',
       vault: 'Content, Events & Email',
       blog: 'Content, Events & Email',
@@ -2861,6 +3009,7 @@
       if (tabId === 'medical') loadClinicData();
       if (tabId === 'pos') loadPosData();
       if (tabId === 'emails') loadEmailCenterData();
+      if (tabId === 'whatsapp') loadWhatsAppBotStatus();
       if (tabId === 'payroll') loadPayrollData();
       toggleSidebar(false);
     }
@@ -6383,7 +6532,7 @@
         if (role === 'doctor') {
           allowed.push('medical');
         } else if (role === 'manager') {
-          allowed.push('medical', 'pos', 'inventory', 'payments', 'payroll', 'event-bookings');
+          allowed.push('medical', 'pos', 'inventory', 'payments', 'payroll', 'whatsapp', 'event-bookings');
         } else if (role === 'receptionist') {
           allowed.push('medical', 'pos', 'inventory', 'event-bookings');
         } else if (perms.length > 0) {
@@ -7555,6 +7704,168 @@
         btn.disabled = false;
         btn.innerHTML = old;
       }
+    }
+
+    let _waPollTimer = null;
+
+    async function loadWhatsAppBotStatus() {
+      const res = await NorwellApi.call('wa_bot_status', { token: getToken() });
+      if (!res.ok || res.data?.status !== 'success') return;
+      const d = res.data;
+      const bot = d.bot || {};
+      const badge = document.getElementById('wa-conn-badge');
+      const qrBox = document.getElementById('wa-qr-box');
+      const sideBadge = document.getElementById('sidebar-wa-badge');
+
+      if (!d.bot_reachable) {
+        if (badge) { badge.textContent = 'BOT OFFLINE'; badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-rose-100 text-rose-700'; }
+        if (sideBadge) sideBadge.textContent = 'OFF';
+        if (qrBox) qrBox.innerHTML = `<i class="fas fa-plug-circle-xmark text-3xl text-rose-400 mb-2"></i><p class="text-xs font-bold text-slate-700">Baileys Node service is not running yet.</p><p class="text-[11px] text-slate-500 mt-1">${bot.message || 'Start whatsapp-bot/server.js on your VPS with PM2.'}</p>`;
+      } else if (bot.connected) {
+        if (badge) { badge.textContent = 'CONNECTED'; badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-700'; }
+        if (sideBadge) sideBadge.textContent = 'LIVE';
+        const meName = bot.me?.name || bot.me?.id || 'WhatsApp Linked';
+        if (qrBox) qrBox.innerHTML = `<i class="fab fa-whatsapp text-4xl text-emerald-600 mb-2"></i><p class="text-sm font-extrabold text-emerald-800">WhatsApp Connected!</p><p class="text-xs text-slate-600 font-mono mt-1">${meName}</p>`;
+        if (_waPollTimer) { clearInterval(_waPollTimer); _waPollTimer = null; }
+      } else if (bot.qr_data_url) {
+        if (badge) { badge.textContent = 'SCAN QR'; badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800 animate-pulse'; }
+        if (sideBadge) sideBadge.textContent = 'QR';
+        if (qrBox) qrBox.innerHTML = `<img src="${bot.qr_data_url}" alt="WhatsApp QR Code" class="w-48 h-48 rounded-xl border border-slate-200 bg-white p-2 shadow-sm" /><p class="text-[11px] text-slate-600 font-semibold mt-2">Open WhatsApp → Linked Devices → Scan QR</p>`;
+        if (!_waPollTimer) {
+          _waPollTimer = setInterval(() => {
+            if (!document.getElementById('tab-whatsapp')?.classList.contains('hidden')) loadWhatsAppBotStatus();
+          }, 5000);
+        }
+      } else {
+        if (badge) { badge.textContent = String(bot.state || 'CONNECTING').toUpperCase(); badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-indigo-100 text-indigo-700'; }
+        if (qrBox) qrBox.innerHTML = `<i class="fas fa-spinner fa-spin text-2xl text-indigo-500 mb-2"></i><p class="text-xs text-slate-600">Generating WhatsApp QR session...</p>`;
+      }
+
+      const grpEl = document.getElementById('wa-group-label');
+      if (grpEl) grpEl.textContent = d.group_jid ? `${d.group_name || 'Norwell'} (${d.group_jid})` : 'Not created yet';
+      const cobEl = document.getElementById('wa-last-cob-label');
+      if (cobEl) cobEl.textContent = `Last COB: ${d.last_cob_date || 'Not sent yet'}`;
+      const timeEl = document.getElementById('wa-cob-time');
+      if (timeEl && d.cob_time_eat) timeEl.value = d.cob_time_eat;
+
+      renderBillsPayableTable(d.bills || []);
+    }
+
+    async function connectWhatsAppBot() {
+      await NorwellApi.call('wa_bot_connect', { method: 'POST', token: getToken(), body: {} });
+      await loadWhatsAppBotStatus();
+    }
+
+    async function logoutWhatsAppBot() {
+      if (!confirm('Reset WhatsApp session and generate a fresh QR code?')) return;
+      await NorwellApi.call('wa_bot_logout', { method: 'POST', token: getToken(), body: {} });
+      await loadWhatsAppBotStatus();
+    }
+
+    async function createNorwellWhatsAppGroup(e) {
+      e.preventDefault();
+      const group_name = document.getElementById('wa-group-name').value.trim() || 'Norwell';
+      const phones = document.getElementById('wa-create-phones').value.trim();
+      const res = await NorwellApi.call('wa_create_group', { method: 'POST', token: getToken(), body: { group_name, phones } });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not create WhatsApp group.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Group created!');
+      e.target.reset();
+      document.getElementById('wa-group-name').value = 'Norwell';
+      await loadWhatsAppBotStatus();
+    }
+
+    async function addNorwellGroupMembers(e) {
+      e.preventDefault();
+      const phones = document.getElementById('wa-add-phones').value.trim();
+      const res = await NorwellApi.call('wa_add_group_members', { method: 'POST', token: getToken(), body: { phones } });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not add members.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Members added!');
+      e.target.reset();
+    }
+
+    async function saveWaCobSettings() {
+      const cob_time_eat = document.getElementById('wa-cob-time').value || '18:00';
+      const res = await NorwellApi.call('wa_save_settings', { method: 'POST', token: getToken(), body: { cob_time_eat } });
+      showNorwellToast(res.data?.message || 'COB schedule saved.', res.ok ? 'success' : 'error');
+    }
+
+    async function sendCobWhatsAppNow() {
+      const res = await NorwellApi.call('wa_send_cob_now', { method: 'POST', token: getToken(), body: {} });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Failed to send COB WhatsApp report.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'COB report sent to Norwell group!');
+      await loadWhatsAppBotStatus();
+    }
+
+    function renderBillsPayableTable(bills) {
+      const tbody = document.getElementById('bills-payable-tbody');
+      if (!tbody) return;
+      if (!bills.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">No bills configured yet. Add Rent, Internet, or Utilities above.</td></tr>';
+        return;
+      }
+      const curMonth = new Date().toISOString().slice(0, 7);
+      tbody.innerHTML = bills.map(b => {
+        const paid = b.last_paid_month === curMonth;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-bold text-slate-900">${b.title}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">${b.category}</span></td>
+            <td class="py-2.5 px-3 font-mono font-bold text-slate-800">UGX ${Number(b.amount_ugx || 0).toLocaleString()}</td>
+            <td class="py-2.5 px-3 font-mono text-slate-600">Day ${b.due_day} <span class="text-[10px] text-slate-400">(-${b.remind_days_before}d warn)</span></td>
+            <td class="py-2.5 px-3">
+              ${paid
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">PAID THIS MONTH</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">DUE / REMINDING</span>'}
+            </td>
+            <td class="py-2.5 px-3 text-right space-x-1">
+              ${paid ? '' : `<button type="button" onclick="markBillPaid(${b.id})" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold">Mark Paid</button>`}
+              <button type="button" onclick="deleteBillPayable(${b.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function saveBillPayable(e) {
+      e.preventDefault();
+      const res = await NorwellApi.call('save_bill_payable', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          title: document.getElementById('bill-title').value.trim(),
+          category: document.getElementById('bill-category').value,
+          amount_ugx: Number(document.getElementById('bill-amount').value || 0),
+          due_day: Number(document.getElementById('bill-due-day').value || 1),
+          remind_days_before: Number(document.getElementById('bill-remind-days').value || 3)
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not save bill.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Bill saved!');
+      e.target.reset();
+      await loadWhatsAppBotStatus();
+    }
+
+    async function markBillPaid(id) {
+      await NorwellApi.call('mark_bill_paid', { method: 'POST', token: getToken(), body: { id } });
+      await loadWhatsAppBotStatus();
+    }
+
+    async function deleteBillPayable(id) {
+      if (!confirm('Delete this recurring bill?')) return;
+      await NorwellApi.call('delete_bill_payable', { method: 'POST', token: getToken(), body: { id } });
+      await loadWhatsAppBotStatus();
     }
 
     let _payrollItemsCache = [];

@@ -4558,6 +4558,287 @@ if ($action === 'generate_payroll_run' && $requestMethod === 'POST') {
     }
 }
 
+function ensureBillsPayableTable(PDO $pdo): void {
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $autoInc = $driver === 'sqlite' ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT AUTO_INCREMENT PRIMARY KEY';
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS bills_payable (
+            id {$autoInc},
+            title VARCHAR(160) NOT NULL,
+            category VARCHAR(60) NOT NULL DEFAULT 'Utilities',
+            amount_ugx BIGINT NOT NULL DEFAULT 0,
+            due_day INT NOT NULL DEFAULT 1,
+            remind_days_before INT NOT NULL DEFAULT 3,
+            last_reminded_date VARCHAR(20) DEFAULT NULL,
+            last_paid_month VARCHAR(10) DEFAULT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+            notes TEXT DEFAULT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+}
+
+function callWhatsAppBot(string $method, string $path, ?array $body = null): array {
+    $base = rtrim(defined('WHATSAPP_BOT_URL') ? WHATSAPP_BOT_URL : 'http://127.0.0.1:3001', '/');
+    $secret = defined('WHATSAPP_BOT_SECRET') ? trim(WHATSAPP_BOT_SECRET) : '';
+    $ch = curl_init($base . $path);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
+    $headers = ['Content-Type: application/json'];
+    if ($secret !== '') $headers[] = 'X-WA-Secret: ' . $secret;
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+    if ($body !== null) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+    }
+    $res = @curl_exec($ch);
+    $err = curl_error($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($res === false || $code === 0) {
+        return ['ok' => false, 'http_code' => 0, 'data' => ['status' => 'offline', 'message' => 'WhatsApp bot service is offline (' . ($err ?: 'start whatsapp-bot/server.js') . ').']];
+    }
+    $parsed = json_decode($res, true);
+    if (!is_array($parsed)) $parsed = ['raw' => $res];
+    return ['ok' => ($code >= 200 && $code < 300), 'http_code' => $code, 'data' => $parsed];
+}
+
+function buildCobWhatsAppReportText(PDO $pdo, string $dateYmd = ''): string {
+    $eatTz = new DateTimeZone('Africa/Nairobi');
+    $nowEat = new DateTimeImmutable('now', $eatTz);
+    $today = $dateYmd !== '' ? $dateYmd : $nowEat->format('Y-m-d');
+    $fx = defined('UGX_TO_USD_RATE') && UGX_TO_USD_RATE >= 4300 ? (float)UGX_TO_USD_RATE : 4350.0;
+
+    // 1. Sales & Financials today
+    $stPay = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount_usd), 0) AS sum_usd FROM payments WHERE LOWER(status) = 'completed' AND SUBSTR(created_at, 1, 10) = ?");
+    $stPay->execute([$today]);
+    $pay = $stPay->fetch() ?: ['cnt' => 0, 'sum_usd' => 0];
+    $salesCount = (int)$pay['cnt'];
+    $salesUsd = round((float)$pay['sum_usd'], 2);
+    $salesUgx = number_format((int)round($salesUsd * $fx));
+
+    $stPos = $pdo->prepare("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE item_type = 'pos_cash' AND LOWER(status) = 'completed' AND SUBSTR(created_at, 1, 10) = ?");
+    $stPos->execute([$today]);
+    $posCashUsd = round((float)$stPos->fetchColumn(), 2);
+    $posCashUgx = number_format((int)round($posCashUsd * $fx));
+
+    $stClinicPay = $pdo->prepare("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE item_type = 'consultation' AND LOWER(status) = 'completed' AND SUBSTR(created_at, 1, 10) = ?");
+    $stClinicPay->execute([$today]);
+    $clinicUsd = round((float)$stClinicPay->fetchColumn(), 2);
+    $clinicUgx = number_format((int)round($clinicUsd * $fx));
+
+    // 2. Stock Position
+    $prods = $pdo->query("SELECT name, stock_quantity, reorder_threshold, price FROM products")->fetchAll();
+    $totalUnits = 0;
+    $totalValUsd = 0.0;
+    $lowItems = [];
+    foreach ($prods as $p) {
+        $q = (int)($p['stock_quantity'] ?? 0);
+        $totalUnits += $q;
+        $totalValUsd += $q * (float)($p['price'] ?? 0);
+        if ($q <= (int)($p['reorder_threshold'] ?? 5)) {
+            $lowItems[] = "• {$p['name']} ({$q} left)";
+        }
+    }
+    $totalValUgx = number_format((int)round($totalValUsd * $fx));
+    $stIn = $pdo->prepare("SELECT COALESCE(SUM(quantity), 0) FROM inventory_transactions WHERE transaction_type IN ('STOCK_IN', 'OPENING_STOCK') AND SUBSTR(created_at, 1, 10) = ?");
+    $stIn->execute([$today]);
+    $inToday = (int)$stIn->fetchColumn();
+    $stOut = $pdo->prepare("SELECT COALESCE(SUM(quantity), 0) FROM inventory_transactions WHERE transaction_type = 'STOCK_OUT' AND SUBSTR(created_at, 1, 10) = ?");
+    $stOut->execute([$today]);
+    $outToday = (int)$stOut->fetchColumn();
+
+    // 3. Clinic Visits today
+    $stVis = $pdo->prepare("SELECT COUNT(*) FROM medical_appointments WHERE SUBSTR(scheduled_at, 1, 10) = ? OR SUBSTR(created_at, 1, 10) = ?");
+    $stVis->execute([$today, $today]);
+    $visitsToday = (int)$stVis->fetchColumn();
+    $pendingRx = (int)$pdo->query("SELECT COUNT(*) FROM medical_prescriptions WHERE status = 'PENDING_DISPENSE'")->fetchColumn();
+
+    // 4. Bills Payable due soon
+    ensureBillsPayableTable($pdo);
+    $curMonth = $nowEat->format('Y-m');
+    $curDay = (int)$nowEat->format('j');
+    $bills = $pdo->query("SELECT * FROM bills_payable WHERE status = 'ACTIVE' ORDER BY due_day ASC")->fetchAll();
+    $dueLines = [];
+    foreach ($bills as $b) {
+        if (($b['last_paid_month'] ?? '') === $curMonth) continue;
+        $dueDay = max(1, min(31, (int)$b['due_day']));
+        $remBefore = max(0, (int)$b['remind_days_before']);
+        $diff = $dueDay - $curDay;
+        if ($diff <= $remBefore) {
+            $tag = $diff < 0 ? 'OVERDUE' : ($diff === 0 ? 'DUE TODAY' : "Due in {$diff}d");
+            $amt = number_format((int)$b['amount_ugx']);
+            $dueLines[] = "• *{$b['title']}* ({$b['category']}): UGX {$amt} — _{$tag} (Day {$dueDay})_";
+        }
+    }
+
+    $msg = "*NORWELL COB OPERATIONS REPORT*\n";
+    $msg .= "Date: {$today} (EAT) | Cham Towers Rm 159\n";
+    $msg .= "--------------------------------\n";
+    $msg .= "*1. SALES & FINANCIALS*\n";
+    $msg .= "• Total Completed: {$salesCount} tx • *UGX {$salesUgx}* (\$" . number_format($salesUsd, 2) . ")\n";
+    $msg .= "• Counter POS Cash: UGX {$posCashUgx}\n";
+    $msg .= "• Clinic Fees: UGX {$clinicUgx}\n\n";
+    $msg .= "*2. STOCK POSITION*\n";
+    $msg .= "• Closing Stock: *" . number_format($totalUnits) . " units* (Val: UGX {$totalValUgx})\n";
+    $msg .= "• Today Movement: +{$inToday} In / -{$outToday} Out\n";
+    $msg .= "• Low/Out Stock Alerts: " . count($lowItems) . " product(s)\n";
+    if (!empty($lowItems)) {
+        $msg .= implode("\n", array_slice($lowItems, 0, 5)) . "\n";
+    }
+    $msg .= "\n*3. CLINIC VISITS*\n";
+    $msg .= "• Patient Visits Today: *{$visitsToday}*\n";
+    $msg .= "• Pending Rx Dispense: *{$pendingRx}*\n";
+    if (!empty($dueLines)) {
+        $msg .= "\n*4. BILLS PAYABLE REMINDERS*\n" . implode("\n", $dueLines) . "\n";
+    }
+    $msg .= "\n_Edson Prucka • Norwell Automated Ops_";
+    return $msg;
+}
+
+if ($action === 'wa_bot_status' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) {
+        respond(['status' => 'error', 'message' => 'Super Admin or Manager access required.'], 403);
+    }
+    ensureBillsPayableTable($pdo);
+    $bot = callWhatsAppBot('GET', '/status');
+    $bills = $pdo->query("SELECT * FROM bills_payable ORDER BY due_day ASC, id DESC")->fetchAll();
+    respond([
+        'status' => 'success',
+        'bot_reachable' => $bot['ok'],
+        'bot' => $bot['data'],
+        'group_jid' => getAppSetting($pdo, 'wa_norwell_group_jid', ''),
+        'group_name' => getAppSetting($pdo, 'wa_norwell_group_name', 'Norwell'),
+        'cob_time_eat' => getAppSetting($pdo, 'wa_cob_time_eat', '18:00'),
+        'last_cob_date' => getAppSetting($pdo, 'wa_last_cob_date', 'Not sent yet'),
+        'bills' => $bills
+    ]);
+}
+
+if ($action === 'wa_bot_connect' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    $bot = callWhatsAppBot('POST', '/connect', []);
+    respond(['status' => $bot['ok'] ? 'success' : 'error', 'bot' => $bot['data']], $bot['ok'] ? 200 : 502);
+}
+
+if ($action === 'wa_bot_logout' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    $bot = callWhatsAppBot('POST', '/logout', []);
+    respond(['status' => $bot['ok'] ? 'success' : 'error', 'bot' => $bot['data']], $bot['ok'] ? 200 : 502);
+}
+
+if ($action === 'wa_create_group' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    $groupName = trim($input['group_name'] ?? 'Norwell') ?: 'Norwell';
+    $phonesRaw = trim($input['phones'] ?? '');
+    $phones = array_values(array_filter(preg_split('/[\s,;]+/', $phonesRaw)));
+    if (empty($phones)) {
+        respond(['status' => 'error', 'message' => 'Enter at least one WhatsApp phone number (e.g. 256770000000).'], 422);
+    }
+    $bot = callWhatsAppBot('POST', '/groups/create', ['name' => $groupName, 'participants' => $phones]);
+    if (!$bot['ok'] || empty($bot['data']['group_jid'])) {
+        respond(['status' => 'error', 'message' => $bot['data']['message'] ?? 'Could not create WhatsApp group.'], 422);
+    }
+    $jid = $bot['data']['group_jid'];
+    setAppSetting($pdo, 'wa_norwell_group_jid', $jid);
+    setAppSetting($pdo, 'wa_norwell_group_name', $groupName);
+    logTelemetry($pdo, 'WHATSAPP_GROUP', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Created WhatsApp group '{$groupName}' ({$jid})", 'SUCCESS', ['group_jid' => $jid, 'phones' => $phones]);
+    respond(['status' => 'success', 'group_jid' => $jid, 'group_name' => $groupName, 'message' => "Group '{$groupName}' created and linked!"]);
+}
+
+if ($action === 'wa_add_group_members' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    $jid = trim($input['group_jid'] ?? getAppSetting($pdo, 'wa_norwell_group_jid', ''));
+    $phonesRaw = trim($input['phones'] ?? '');
+    $phones = array_values(array_filter(preg_split('/[\s,;]+/', $phonesRaw)));
+    if ($jid === '' || empty($phones)) {
+        respond(['status' => 'error', 'message' => 'Group must be created first and at least one phone number entered.'], 422);
+    }
+    $bot = callWhatsAppBot('POST', '/groups/add', ['group_jid' => $jid, 'participants' => $phones]);
+    if (!$bot['ok']) {
+        respond(['status' => 'error', 'message' => $bot['data']['message'] ?? 'Could not add members to group.'], 422);
+    }
+    logTelemetry($pdo, 'WHATSAPP_GROUP', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Added " . count($phones) . " member(s) to Norwell WhatsApp group", 'SUCCESS', ['group_jid' => $jid, 'phones' => $phones]);
+    respond(['status' => 'success', 'message' => 'Participant(s) added to the Norwell WhatsApp group!']);
+}
+
+if ($action === 'wa_save_settings' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    $cobTime = trim($input['cob_time_eat'] ?? '18:00');
+    if (!preg_match('/^\d{2}:\d{2}$/', $cobTime)) $cobTime = '18:00';
+    setAppSetting($pdo, 'wa_cob_time_eat', $cobTime);
+    if (isset($input['group_jid']) && trim($input['group_jid']) !== '') {
+        setAppSetting($pdo, 'wa_norwell_group_jid', trim($input['group_jid']));
+    }
+    respond(['status' => 'success', 'cob_time_eat' => $cobTime, 'message' => "COB WhatsApp schedule saved ({$cobTime} EAT)."]);
+}
+
+if ($action === 'wa_send_cob_now' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    $jid = trim(getAppSetting($pdo, 'wa_norwell_group_jid', ''));
+    if ($jid === '') {
+        respond(['status' => 'error', 'message' => 'Create or link the Norwell WhatsApp group first.'], 422);
+    }
+    $text = buildCobWhatsAppReportText($pdo);
+    $bot = callWhatsAppBot('POST', '/send', ['to' => $jid, 'message' => $text]);
+    if (!$bot['ok']) {
+        respond(['status' => 'error', 'message' => $bot['data']['message'] ?? 'Failed to send COB report to WhatsApp group.', 'preview' => $text], 502);
+    }
+    $eatToday = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d');
+    setAppSetting($pdo, 'wa_last_cob_date', $eatToday);
+    logTelemetry($pdo, 'WHATSAPP_COB', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Sent COB WhatsApp report to Norwell group ({$jid})", 'SUCCESS', ['group_jid' => $jid]);
+    respond(['status' => 'success', 'message' => 'COB report & Bills Payable reminders sent to Norwell WhatsApp group!', 'preview' => $text]);
+}
+
+if ($action === 'save_bill_payable' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    ensureBillsPayableTable($pdo);
+    $id = (int)($input['id'] ?? 0);
+    $title = trim($input['title'] ?? '');
+    $category = trim($input['category'] ?? 'Utilities') ?: 'Utilities';
+    $amountUgx = max(0, (int)($input['amount_ugx'] ?? 0));
+    $dueDay = max(1, min(31, (int)($input['due_day'] ?? 1)));
+    $remDays = max(0, min(15, (int)($input['remind_days_before'] ?? 3)));
+    $notes = trim($input['notes'] ?? '');
+    if ($title === '') respond(['status' => 'error', 'message' => 'Bill title is required (e.g. Office Rent).'], 422);
+
+    if ($id > 0) {
+        $pdo->prepare("UPDATE bills_payable SET title = ?, category = ?, amount_ugx = ?, due_day = ?, remind_days_before = ?, notes = ? WHERE id = ?")
+            ->execute([$title, $category, $amountUgx, $dueDay, $remDays, $notes, $id]);
+    } else {
+        $pdo->prepare("INSERT INTO bills_payable (title, category, amount_ugx, due_day, remind_days_before, notes, status) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE')")
+            ->execute([$title, $category, $amountUgx, $dueDay, $remDays, $notes]);
+    }
+    respond(['status' => 'success', 'message' => "Bill '{$title}' saved."]);
+}
+
+if ($action === 'mark_bill_paid' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    ensureBillsPayableTable($pdo);
+    $id = (int)($input['id'] ?? 0);
+    $curMonth = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m');
+    $pdo->prepare("UPDATE bills_payable SET last_paid_month = ? WHERE id = ?")->execute([$curMonth, $id]);
+    respond(['status' => 'success', 'message' => "Marked bill paid for {$curMonth}."]);
+}
+
+if ($action === 'delete_bill_payable' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    ensureBillsPayableTable($pdo);
+    $id = (int)($input['id'] ?? 0);
+    $pdo->prepare("DELETE FROM bills_payable WHERE id = ?")->execute([$id]);
+    respond(['status' => 'success', 'message' => 'Bill removed.']);
+}
+
 if ($action === 'logout') {
     $token = getBearerToken();
     $u = getAuthenticatedUser($pdo);

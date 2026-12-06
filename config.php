@@ -62,6 +62,8 @@ define('RESEND_FROM_EMAIL', getEnvValue('RESEND_FROM_EMAIL', 'Edson Prucka <info
 define('UG_DELIVERY_FEE_UGX', (int)getEnvValue('UG_DELIVERY_FEE_UGX', '10000'));
 define('UGX_TO_USD_RATE', (float)getEnvValue('UGX_TO_USD_RATE', '4350'));
 define('WHATSAPP_ORDER_NUMBER', getEnvValue('WHATSAPP_ORDER_NUMBER', '254700100100'));
+define('WHATSAPP_BOT_URL', getEnvValue('WHATSAPP_BOT_URL', 'http://127.0.0.1:3001'));
+define('WHATSAPP_BOT_SECRET', getEnvValue('WHATSAPP_BOT_SECRET', ''));
 
 // Session settings – keep it simple for now
 if (php_sapi_name() !== 'cli' && session_status() === PHP_SESSION_NONE) {
