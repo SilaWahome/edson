@@ -127,6 +127,30 @@ try {
     // bills_payable not initialized yet
 }
 
+$shiftLines = [];
+try {
+    $stShifts = $pdo->prepare("SELECT staff_name, role, checked_in_at, checked_out_at, status FROM staff_shifts WHERE shift_date = ? ORDER BY id ASC");
+    $stShifts->execute([$eatToday]);
+    foreach ($stShifts->fetchAll() as $sh) {
+        $inT = substr((string)($sh['checked_in_at'] ?? ''), 11, 5) ?: ($sh['checked_in_at'] ?? '—');
+        $outT = !empty($sh['checked_out_at']) ? (substr((string)$sh['checked_out_at'], 11, 5) ?: $sh['checked_out_at']) : 'Active';
+        $shiftLines[] = "• *{$sh['staff_name']}* ({$sh['role']}): In {$inT} • Out {$outT}";
+    }
+} catch (Throwable $e) {}
+
+$mcLines = [];
+try {
+    foreach ($pdo->query("SELECT title, event_date, venue FROM events WHERE COALESCE(is_active, 1) = 1 ORDER BY id DESC LIMIT 3")->fetchAll() as $ev) {
+        $mcLines[] = "• *{$ev['title']}* — {$ev['event_date']} ({$ev['venue']})";
+    }
+} catch (Throwable $e) {}
+try {
+    foreach ($pdo->query("SELECT title, category, target_cluster FROM videos ORDER BY id DESC LIMIT 3")->fetchAll() as $vd) {
+        $cl = $vd['target_cluster'] ?? 'ALL';
+        $mcLines[] = "• *{$vd['title']}* ({$vd['category']} • {$cl})";
+    }
+} catch (Throwable $e) {}
+
 $msg = "*NORWELL COB OPERATIONS REPORT*\n";
 $msg .= "Date: {$eatToday} (EAT) | Cham Towers Rm 159\n";
 $msg .= "--------------------------------\n";
@@ -144,8 +168,12 @@ if (!empty($lowItems)) {
 $msg .= "\n*3. CLINIC VISITS*\n";
 $msg .= "• Patient Visits Today: *{$visitsToday}*\n";
 $msg .= "• Pending Rx Dispense: *{$pendingRx}*\n";
+$msg .= "\n*4. STAFF ATTENDANCE (" . count($shiftLines) . ")*\n";
+$msg .= !empty($shiftLines) ? implode("\n", $shiftLines) . "\n" : "• No staff check-ins logged today.\n";
+$msg .= "\n*5. UPCOMING MASTERCLASSES & EVENTS*\n";
+$msg .= !empty($mcLines) ? implode("\n", $mcLines) . "\n" : "• Weekly Tuesday Masterclasses • edsonprucka.com/frontend/masterclasses.html\n";
 if (!empty($dueLines)) {
-    $msg .= "\n*4. BILLS PAYABLE REMINDERS*\n" . implode("\n", $dueLines) . "\n";
+    $msg .= "\n*6. BILLS PAYABLE REMINDERS*\n" . implode("\n", $dueLines) . "\n";
 }
 $msg .= "\n_Edson Prucka • Norwell Automated Ops_";
 
