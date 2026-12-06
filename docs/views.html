@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Norwell System • Visual Views Guide</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    .frame { box-shadow: 0 20px 45px -20px rgba(15, 23, 42, .35); }
+    .wa-bg { background-color: #efeae2; background-image: radial-gradient(#d9d2c5 1px, transparent 1px); background-size: 14px 14px; }
+    pre.wa { white-space: pre-wrap; font-family: inherit; margin: 0; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans">
+
+  <!-- Header -->
+  <header class="bg-slate-950 text-white">
+    <div class="max-w-6xl mx-auto px-6 py-10">
+      <p class="text-amber-400 text-xs font-black uppercase tracking-widest">Edson Prucka • Norwell</p>
+      <h1 class="text-3xl sm:text-4xl font-black mt-2">Smart Data Management System</h1>
+      <p class="text-slate-300 mt-2 max-w-2xl text-sm">Visual guide to every major screen and WhatsApp command. Screens are simplified wireframes of the live views. Full written reference: <a href="./SYSTEM_DOCUMENTATION.md" class="text-amber-300 underline">SYSTEM_DOCUMENTATION.md</a>.</p>
+      <nav class="mt-6 flex flex-wrap gap-2 text-xs font-bold">
+        <a href="#roles" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20">Roles</a>
+        <a href="#login" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20">Login & OTP</a>
+        <a href="#admin" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20">Admin Portal</a>
+        <a href="#inventory" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20">Inventory</a>
+        <a href="#clinic" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20">Clinic</a>
+        <a href="#whatsapp-tab" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20">WhatsApp COB & Bills</a>
+        <a href="#wa-commands" class="px-3 py-1.5 rounded-full bg-emerald-500/30 hover:bg-emerald-500/50">WhatsApp Commands</a>
+        <a href="#email" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20">Email Center</a>
+        <a href="#public" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20">Public Site</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 py-10 space-y-16">
+
+    <!-- ROLES -->
+    <section id="roles" class="space-y-4">
+      <h2 class="text-2xl font-black">1. Roles & What Each One Sees</h2>
+      <p class="text-sm text-slate-600">The sidebar adapts to the signed-in role. Financial figures show <span class="font-bold">Restricted</span> for non-financial roles.</p>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200">
+          <p class="font-black text-indigo-700">Super Admin / Admin</p>
+          <p class="text-slate-500 mt-1">Every tab • full financials • adds users • no shift required</p>
+          <span class="inline-block mt-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Financials ✓</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200">
+          <p class="font-black text-indigo-700">Manager</p>
+          <p class="text-slate-500 mt-1">Clinic • POS • Inventory • Payments • Payroll • WhatsApp • Events</p>
+          <span class="inline-block mt-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Financials ✓</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200">
+          <p class="font-black text-indigo-700">Receptionist</p>
+          <p class="text-slate-500 mt-1">Clinic • POS • Inventory • Events • books patients, collects UGX 250,000</p>
+          <span class="inline-block mt-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">Financials ✗</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200">
+          <p class="font-black text-indigo-700">Doctor</p>
+          <p class="text-slate-500 mt-1">Clinic only • diagnosis & prescriptions • no POS</p>
+          <span class="inline-block mt-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">Financials ✗</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOGIN -->
+    <section id="login" class="space-y-4">
+      <h2 class="text-2xl font-black">2. Login & Staff OTP</h2>
+      <div class="grid md:grid-cols-2 gap-6">
+        <div class="frame bg-white rounded-3xl p-6 border border-slate-200">
+          <p class="text-[10px] font-black uppercase text-slate-400">login.html • Step 1</p>
+          <h3 class="font-black text-lg mt-1">Sign In</h3>
+          <div class="mt-4 space-y-3">
+            <div class="h-10 rounded-xl border border-slate-300 px-3 flex items-center text-xs text-slate-400">receptionist@edsonprucka.com</div>
+            <div class="h-10 rounded-xl border border-slate-300 px-3 flex items-center text-xs text-slate-400">••••••••</div>
+            <div class="h-10 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center">Sign In</div>
+            <div class="h-10 rounded-xl border border-slate-300 text-xs font-bold flex items-center justify-center gap-2"><i class="fab fa-google text-rose-500"></i> Continue with Google</div>
+          </div>
+        </div>
+        <div class="frame bg-white rounded-3xl p-6 border border-slate-200">
+          <p class="text-[10px] font-black uppercase text-slate-400">login.html • Step 2 (staff only)</p>
+          <h3 class="font-black text-lg mt-1">Verify Staff Access</h3>
+          <p class="text-xs text-slate-500 mt-1">A 6-digit OTP was sent to re****@edsonprucka.com (expires in 10 min)</p>
+          <div class="mt-4 flex gap-2">
+            <div class="w-10 h-12 rounded-xl border-2 border-indigo-500 flex items-center justify-center font-black">4</div>
+            <div class="w-10 h-12 rounded-xl border-2 border-indigo-500 flex items-center justify-center font-black">8</div>
+            <div class="w-10 h-12 rounded-xl border-2 border-indigo-500 flex items-center justify-center font-black">1</div>
+            <div class="w-10 h-12 rounded-xl border-2 border-slate-300"></div>
+            <div class="w-10 h-12 rounded-xl border-2 border-slate-300"></div>
+            <div class="w-10 h-12 rounded-xl border-2 border-slate-300"></div>
+          </div>
+          <div class="mt-4 h-10 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">Verify & Enter Portal</div>
+          <p class="text-[11px] text-amber-700 mt-3 font-semibold"><i class="fas fa-star"></i> edson@norwell.com is the only account that skips OTP.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN SHELL -->
+    <section id="admin" class="space-y-4">
+      <h2 class="text-2xl font-black">3. Admin Portal Layout</h2>
+      <p class="text-sm text-slate-600">The URL keeps the open tab (for example <code class="bg-slate-200 px-1 rounded">admin.html#whatsapp</code>), so refreshing stays on the same page.</p>
+      <div class="frame bg-white rounded-3xl border border-slate-200 overflow-hidden flex min-h-[420px]">
+        <aside class="w-60 bg-white border-r border-slate-200 p-4 text-xs space-y-4 hidden sm:block">
+          <div class="font-black text-sm">Norwell CRM</div>
+          <div>
+            <p class="text-[10px] font-extrabold uppercase text-slate-400 mb-1">Overview & Telemetry</p>
+            <div class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 font-bold"><i class="fas fa-chart-line w-4"></i> Growth Overview</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-database w-4"></i> DataLogs Explorer</div>
+          </div>
+          <div>
+            <p class="text-[10px] font-extrabold uppercase text-slate-400 mb-1">Network & CRM</p>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-sitemap w-4"></i> Downline Tree</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-users w-4"></i> Distributors</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-user-shield w-4"></i> Staff Users</div>
+          </div>
+          <div>
+            <p class="text-[10px] font-extrabold uppercase text-slate-400 mb-1">Commerce & Operations</p>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-boxes-stacked w-4"></i> Inventory</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-cash-register w-4"></i> POS Terminal</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-receipt w-4"></i> Payments</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-hospital w-4 text-emerald-600"></i> Hospital & Clinic</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-money-check-dollar w-4"></i> Payroll & Shifts</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fab fa-whatsapp w-4 text-emerald-600"></i> WhatsApp COB & Bills</div>
+          </div>
+          <div>
+            <p class="text-[10px] font-extrabold uppercase text-slate-400 mb-1">Content, Events & Email</p>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-envelope-open-text w-4"></i> Email Center</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-ticket w-4"></i> Event Bookings</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fab fa-youtube w-4"></i> Masterclass Vault</div>
+            <div class="px-3 py-2 text-slate-600"><i class="fas fa-pen-nib w-4"></i> Blog Studio</div>
+          </div>
+        </aside>
+        <div class="flex-1 bg-slate-50 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-[10px] text-slate-400 font-bold">Admin Portal › Overview & Telemetry</p>
+              <h3 class="font-black text-lg">Growth & Telemetry Overview</h3>
+            </div>
+            <div class="flex gap-2">
+              <span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-[11px] font-black"><i class="fas fa-circle-check"></i> Shift Active</span>
+              <span class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-[11px] font-black">End Shift</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div class="bg-white rounded-2xl p-4 border"><p class="text-slate-500 font-semibold">Group & Personal BV</p><p class="text-xl font-black">0 BV</p></div>
+            <div class="bg-white rounded-2xl p-4 border"><p class="text-slate-500 font-semibold">Total Team Sales</p><p class="text-xl font-black">$0</p></div>
+            <div class="bg-white rounded-2xl p-4 border"><p class="text-slate-500 font-semibold">Your Downlines</p><p class="text-xl font-black">0</p></div>
+            <div class="bg-white rounded-2xl p-4 border"><p class="text-slate-500 font-semibold">Masterclass Vault</p><p class="text-xl font-black">0 Videos</p></div>
+          </div>
+          <div class="bg-slate-900 text-white rounded-2xl p-4 text-xs">
+            <p class="text-amber-300 font-black uppercase text-[10px]">Daily Briefing</p>
+            <p class="mt-1">Action Required (Open of Business): Review store stock and confirm your Morning Opening Stock.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INVENTORY -->
+    <section id="inventory" class="space-y-4">
+      <h2 class="text-2xl font-black">4. Inventory • Store Balance</h2>
+      <div class="frame bg-white rounded-3xl border border-slate-200 p-5 overflow-x-auto">
+        <table class="w-full text-xs text-left min-w-[640px]">
+          <thead class="bg-slate-50 text-[10px] uppercase font-extrabold text-slate-500">
+            <tr><th class="p-3">Product</th><th class="p-3">Pricing & BV</th><th class="p-3">Store Balance (Open / +Add / -Out)</th></tr>
+          </thead>
+          <tbody>
+            <tr class="border-t">
+              <td class="p-3"><span class="font-mono text-[10px] bg-slate-100 px-1.5 py-0.5 rounded font-bold">NL-01</span> <span class="font-bold">Norland Wellness Product</span></td>
+              <td class="p-3"><span class="font-black text-indigo-700">UGX 217,500</span> <span class="ml-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold text-[10px]">40 BV</span></td>
+              <td class="p-3">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[10px]">In Stock (34)</span>
+                  <span class="w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center font-bold">-</span>
+                  <span class="w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center font-bold">+</span>
+                  <span class="px-2 h-6 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-[10px] flex items-center">Set Open</span>
+                </div>
+                <p class="font-mono text-[10px] text-slate-500 mt-1">Open: <b>14</b> • +Add: <b class="text-emerald-700">20</b> • -Out: <b class="text-rose-600">0</b> <span class="text-emerald-600 font-black">✓</span></p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="text-[11px] text-slate-500 mt-3"><i class="fas fa-circle-info"></i> Every ± or Set Open asks for confirmation and is written to the DataLogs Explorer. Stock added from WhatsApp appears here with reference <code>WA-…</code>.</p>
+      </div>
+    </section>
+
+    <!-- CLINIC -->
+    <section id="clinic" class="space-y-4">
+      <h2 class="text-2xl font-black">5. Hospital & Clinic Workflow</h2>
+      <div class="grid md:grid-cols-4 gap-3 text-xs">
+        <div class="bg-white rounded-2xl p-4 border-2 border-sky-200"><p class="font-black text-sky-700">1. Book</p><p class="text-slate-500 mt-1">Receptionist or online booking (clinic.html)</p></div>
+        <div class="bg-white rounded-2xl p-4 border-2 border-amber-200"><p class="font-black text-amber-700">2. Check In & Pay</p><p class="text-slate-500 mt-1">Collect <b>UGX 250,000</b> Consultation + Full Checkup</p></div>
+        <div class="bg-white rounded-2xl p-4 border-2 border-indigo-200"><p class="font-black text-indigo-700">3. Doctor</p><p class="text-slate-500 mt-1">Diagnosis & prescription request</p></div>
+        <div class="bg-white rounded-2xl p-4 border-2 border-emerald-200"><p class="font-black text-emerald-700">4. Dispense</p><p class="text-slate-500 mt-1">Manager / Super Admin dispenses, stock auto-deducted</p></div>
+      </div>
+      <div class="frame bg-white rounded-3xl p-5 border border-slate-200 max-w-md">
+        <p class="text-[10px] font-black uppercase text-slate-400">clinic.html</p>
+        <div class="mt-2 p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 flex items-center justify-between">
+          <div><p class="text-xs font-black">Consultation + Full Checkup</p><p class="text-[10px] text-slate-600">Clinical exam, diagnosis & full bio-scan checkup</p></div>
+          <p class="font-black text-emerald-700">UGX 250,000</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHATSAPP TAB -->
+    <section id="whatsapp-tab" class="space-y-4">
+      <h2 class="text-2xl font-black">6. WhatsApp COB & Bills (Admin Tab)</h2>
+      <div class="frame bg-slate-50 rounded-3xl border border-slate-200 p-5 grid lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 bg-white rounded-2xl border p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <p class="font-black text-sm">Scan QR to Link WhatsApp</p>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">SCAN QR</span>
+          </div>
+          <div class="rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 p-4 flex flex-col items-center">
+            <div class="w-40 h-40 bg-white border rounded-xl grid grid-cols-8 grid-rows-8 gap-0.5 p-2">
+              <!-- decorative QR -->
+              <div class="bg-slate-900 col-span-3 row-span-3 rounded-sm"></div><div></div><div class="bg-slate-900"></div><div class="bg-slate-900 col-span-3 row-span-3 rounded-sm"></div>
+              <div class="bg-slate-900"></div><div></div>
+              <div></div><div class="bg-slate-900"></div>
+              <div class="bg-slate-900"></div><div class="bg-slate-900"></div><div></div><div class="bg-slate-900"></div><div></div><div class="bg-slate-900"></div><div></div><div class="bg-slate-900"></div>
+              <div></div><div class="bg-slate-900"></div><div class="bg-slate-900"></div><div></div><div class="bg-slate-900"></div><div></div><div class="bg-slate-900"></div><div></div>
+              <div class="bg-slate-900 col-span-3 row-span-3 rounded-sm"></div><div class="bg-slate-900"></div><div></div><div class="bg-slate-900"></div><div></div><div class="bg-slate-900"></div>
+              <div></div><div class="bg-slate-900"></div><div class="bg-slate-900"></div><div></div><div></div>
+              <div class="bg-slate-900"></div><div></div><div class="bg-slate-900"></div><div class="bg-slate-900"></div><div class="bg-slate-900"></div>
+            </div>
+            <p class="text-[11px] text-slate-600 font-semibold mt-2">WhatsApp → Linked Devices → Scan QR</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+            <div class="py-2 rounded-xl bg-emerald-600 text-white text-center">Refresh / Connect</div>
+            <div class="py-2 rounded-xl bg-slate-100 text-center">Reset / New QR</div>
+          </div>
+        </div>
+        <div class="lg:col-span-7 bg-white rounded-2xl border p-5 space-y-3 text-xs">
+          <p class="font-black text-sm">Create "Norwell" Group, Add Numbers & Automate COB</p>
+          <div class="p-3 rounded-xl bg-slate-50 border flex justify-between"><span>Linked Group: <b class="font-mono">Norwell (1203…@g.us)</b></span><span class="font-mono text-indigo-700">Last COB: 2026-12-05</span></div>
+          <div class="grid grid-cols-12 gap-2 items-end">
+            <div class="col-span-3"><p class="font-bold mb-1">Group Name</p><div class="h-9 rounded-xl border px-2 flex items-center font-bold">Norwell</div></div>
+            <div class="col-span-6"><p class="font-bold mb-1">Initial Admin Phone(s)</p><div class="h-9 rounded-xl border px-2 flex items-center text-slate-400">256770000000</div></div>
+            <div class="col-span-3"><div class="h-9 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center">Create Group</div></div>
+          </div>
+          <div class="grid grid-cols-12 gap-2 items-end">
+            <div class="col-span-9"><p class="font-bold mb-1">Add More Numbers</p><div class="h-9 rounded-xl border px-2 flex items-center text-slate-400">256780111222</div></div>
+            <div class="col-span-3"><div class="h-9 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center">Add to Group</div></div>
+          </div>
+          <div class="grid grid-cols-12 gap-2 items-end pt-2 border-t">
+            <div class="col-span-4"><p class="font-bold mb-1">Daily COB Time (EAT)</p><div class="h-9 rounded-xl border px-2 flex items-center font-mono">18:00</div></div>
+            <div class="col-span-3"><div class="h-9 rounded-xl bg-slate-100 font-bold flex items-center justify-center">Save Time</div></div>
+            <div class="col-span-5"><div class="h-9 rounded-xl bg-emerald-600 text-white font-black flex items-center justify-center gap-1"><i class="fab fa-whatsapp"></i> Send COB Now</div></div>
+          </div>
+        </div>
+        <div class="lg:col-span-12 bg-white rounded-2xl border p-5 text-xs overflow-x-auto">
+          <p class="font-black text-sm mb-3">Bills Payable & Automated WhatsApp Reminders</p>
+          <table class="w-full min-w-[620px]">
+            <thead class="bg-slate-50 text-[10px] uppercase font-extrabold text-slate-500 text-left">
+              <tr><th class="p-2">Bill</th><th class="p-2">Category</th><th class="p-2">Amount</th><th class="p-2">Next Due (Calendar)</th><th class="p-2">Status</th><th class="p-2 text-right">Actions</th></tr>
+            </thead>
+            <tbody>
+              <tr class="border-t"><td class="p-2 font-bold">Cham Towers Rent</td><td class="p-2">Rent</td><td class="p-2 font-mono font-bold">UGX 10,500,000</td><td class="p-2 font-mono">2027-01-01 <span class="text-indigo-600 text-[10px]">(7mo • -5d warn)</span></td><td class="p-2"><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">UPCOMING / DUE</span></td><td class="p-2 text-right"><span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-[10px]">Mark Paid</span></td></tr>
+              <tr class="border-t"><td class="p-2 font-bold">Office Internet</td><td class="p-2">Internet</td><td class="p-2 font-mono font-bold">UGX 250,000</td><td class="p-2 font-mono">2026-12-15 <span class="text-indigo-600 text-[10px]">(1mo • -3d warn)</span></td><td class="p-2"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">PAID / CURRENT</span></td><td class="p-2 text-right"><span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-[10px]">Mark Paid</span></td></tr>
+            </tbody>
+          </table>
+          <p class="text-[11px] text-slate-500 mt-2"><i class="fas fa-circle-info"></i> Mark Paid moves the next due date forward by the period (e.g. 2027-01-01 → 2027-08-01 for 7 months).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHATSAPP COMMANDS -->
+    <section id="wa-commands" class="space-y-4">
+      <h2 class="text-2xl font-black">7. WhatsApp Group Commands</h2>
+      <div class="grid lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border p-5 text-xs">
+          <table class="w-full text-left">
+            <thead class="text-[10px] uppercase font-extrabold text-slate-500 bg-slate-50"><tr><th class="p-2">Type</th><th class="p-2">Get</th></tr></thead>
+            <tbody class="divide-y">
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">hi / help / menu</td><td class="p-2">Norwell guide & command list</td></tr>
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">financials</td><td class="p-2">Revenue, POS cash, clinic fees, valuation, bills</td></tr>
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">attendance</td><td class="p-2">{{Username}}, clocked in at HH:MM • Out</td></tr>
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">logs</td><td class="p-2">{{Username}}, EVENT at time — description</td></tr>
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">stock</td><td class="p-2">Total units & low-stock list</td></tr>
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">products</td><td class="p-2">Product codes & current stock</td></tr>
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">addstock CODE QTY [note]</td><td class="p-2">Add stock (works during power outages)</td></tr>
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">stockout CODE QTY [note]</td><td class="p-2">Deduct stock</td></tr>
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">bills</td><td class="p-2">Bills payable & due dates</td></tr>
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">masterclasses</td><td class="p-2">Upcoming masterclasses & events</td></tr>
+              <tr><td class="p-2 font-mono font-bold text-emerald-700">cob</td><td class="p-2">Full COB report now</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Phone mock -->
+        <div class="frame mx-auto w-full max-w-sm rounded-[2.2rem] bg-slate-900 p-3">
+          <div class="rounded-[1.7rem] overflow-hidden">
+            <div class="bg-[#075e54] text-white px-4 py-3 flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full bg-emerald-300/30 flex items-center justify-center font-black">N</div>
+              <div><p class="font-bold text-sm">Norwell</p><p class="text-[10px] text-emerald-100">Norwell Bot, You, Manager…</p></div>
+            </div>
+            <div class="wa-bg p-3 space-y-2 text-[12px] h-[560px] overflow-y-auto">
+              <div class="ml-auto max-w-[75%] bg-[#d9fdd3] rounded-lg px-3 py-1.5 shadow-sm">hi<span class="block text-right text-[9px] text-slate-500">11:30</span></div>
+              <div class="max-w-[85%] bg-white rounded-lg px-3 py-2 shadow-sm"><pre class="wa">Hi, This is <b>Norwell</b>, Smart Data Management System.
+Office: Cham Towers, Kampala Road, Room 159, Level 1
+Type a command:
+• <b>financials</b> • <b>attendance</b> • <b>logs</b>
+• <b>stock</b> • <b>products</b> • <b>addstock CODE QTY</b>
+• <b>bills</b> • <b>masterclasses</b> • <b>cob</b></pre><span class="block text-right text-[9px] text-slate-500">11:30</span></div>
+              <div class="ml-auto max-w-[75%] bg-[#d9fdd3] rounded-lg px-3 py-1.5 shadow-sm">attendance<span class="block text-right text-[9px] text-slate-500">11:31</span></div>
+              <div class="max-w-[85%] bg-white rounded-lg px-3 py-2 shadow-sm"><pre class="wa"><b>STAFF ATTENDANCE (2026-12-06)</b>
+• <b>Grace N.</b> (receptionist), clocked in at 08:02 • Out: Still Active
+• <b>Dr. Okello</b> (doctor), clocked in at 08:45 • Out: Still Active</pre><span class="block text-right text-[9px] text-slate-500">11:31</span></div>
+              <div class="ml-auto max-w-[75%] bg-[#d9fdd3] rounded-lg px-3 py-1.5 shadow-sm">addstock NL-01 20 Restock<span class="block text-right text-[9px] text-slate-500">11:35</span></div>
+              <div class="max-w-[85%] bg-white rounded-lg px-3 py-2 shadow-sm"><pre class="wa">✅ <b>Stock Added via WhatsApp</b>
+• Product: <b>Norland Wellness Product</b> (NL-01)
+• Added (+): <b>20 unit(s)</b>
+• Balance: 14 → <b>34 unit(s)</b> (In Stock)
+• Ref: WA-20261206-113512 • Logged</pre><span class="block text-right text-[9px] text-slate-500">11:35</span></div>
+              <div class="ml-auto max-w-[75%] bg-[#d9fdd3] rounded-lg px-3 py-1.5 shadow-sm">logs<span class="block text-right text-[9px] text-slate-500">11:36</span></div>
+              <div class="max-w-[85%] bg-white rounded-lg px-3 py-2 shadow-sm"><pre class="wa"><b>LATEST SYSTEM LOGS (Last 3)</b>
+• <b>WhatsApp (2567…)</b>, STOCK_IN at 2026-12-06 11:35 — 20x NL-01 • 14 → 34
+• <b>Grace N.</b>, AUTH_LOGIN at 2026-12-06 08:01 — verified Staff OTP
+• <b>Dr. Okello</b>, SHIFT_CHECKIN at 2026-12-06 08:45</pre><span class="block text-right text-[9px] text-slate-500">11:36</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COB sample -->
+      <div class="bg-white rounded-2xl border p-5">
+        <p class="font-black text-sm mb-2">Daily COB Message (automatic at the configured EAT time)</p>
+        <pre class="text-[12px] bg-slate-50 border rounded-xl p-4 overflow-x-auto">*NORWELL COB OPERATIONS REPORT*
+Date: 2026-12-06 (EAT) | Cham Towers Rm 159
+--------------------------------
+*1. SALES &amp; FINANCIALS*
+• Total Completed: 6 tx • *UGX 1,750,000* ($402.30)
+• Counter POS Cash: UGX 750,000
+• Clinic Fees: UGX 1,000,000
+
+*2. STOCK POSITION*
+• Closing Stock: *312 units* (Val: UGX 41,500,000)
+• Today Movement: +20 In / -9 Out
+• Low/Out Stock Alerts: 1 product(s)
+
+*3. CLINIC VISITS*
+• Patient Visits Today: *4*   • Pending Rx Dispense: *1*
+
+*4. STAFF ATTENDANCE (2)*
+• *Grace N.* (receptionist): In 08:02 • Out 17:31
+• *Dr. Okello* (doctor): In 08:45 • Out Active
+
+*5. UPCOMING MASTERCLASSES &amp; EVENTS*
+• *Tuesday Duplication Masterclass* (Weekly Live • ALL)
+
+*6. BILLS PAYABLE REMINDERS*
+• *Office Internet* (Internet • 1mo): UGX 250,000 — _Due in 3d (2026-12-09)_</pre>
+      </div>
+    </section>
+
+    <!-- EMAIL -->
+    <section id="email" class="space-y-4">
+      <h2 class="text-2xl font-black">8. Email Center • Campaign Composer</h2>
+      <div class="frame bg-white rounded-3xl border border-slate-200 p-5 text-xs space-y-3">
+        <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase">Immediate Dispatch • info@edsonprucka.com</span>
+        <div class="grid sm:grid-cols-3 gap-3">
+          <div><p class="font-bold mb-1">Campaign Type</p><div class="h-9 rounded-xl border px-2 flex items-center font-semibold">Masterclass Reminder</div></div>
+          <div><p class="font-bold mb-1">Audience</p><div class="h-9 rounded-xl border px-2 flex items-center font-semibold">Distributors Only</div></div>
+          <div><p class="font-bold mb-1">Target Cluster</p><div class="h-9 rounded-xl border px-2 flex items-center font-semibold">Graduate Cluster</div></div>
+        </div>
+        <div class="grid sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-5"><p class="font-bold mb-1">Which Masterclass?</p><div class="h-9 rounded-xl border px-2 flex items-center">Graduate Starter Activation…</div></div>
+          <div class="sm:col-span-5"><p class="font-bold mb-1">Which Blog Post?</p><div class="h-9 rounded-xl border px-2 flex items-center text-slate-400">-- Optional --</div></div>
+          <div class="sm:col-span-2"><div class="h-9 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 font-extrabold flex items-center justify-center"><i class="fas fa-wand-magic-sparkles mr-1"></i> Curate</div></div>
+        </div>
+        <div class="flex justify-between items-center px-3 py-2 rounded-xl bg-slate-50 border"><span>☑ Include Store Products & Cham Towers Office Block</span><span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-black font-mono text-[10px]">42 recipient(s) matched</span></div>
+        <div class="h-24 rounded-xl border p-3 text-slate-500">Subject & message are written automatically by the system. Leave them as they are, or edit before sending.</div>
+        <div class="h-11 rounded-xl bg-indigo-600 text-white font-black uppercase flex items-center justify-center gap-2"><i class="fas fa-envelope"></i> Send Campaign via Resend</div>
+      </div>
+    </section>
+
+    <!-- PUBLIC -->
+    <section id="public" class="space-y-4">
+      <h2 class="text-2xl font-black">9. Public Website Pages</h2>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+        <div class="bg-white rounded-2xl border p-4"><p class="font-black">index.html</p><p class="text-slate-500 mt-1">Home: products, clinic card, events, blog, gallery, checkout</p></div>
+        <div class="bg-white rounded-2xl border p-4"><p class="font-black">shop.html / product.html</p><p class="text-slate-500 mt-1">Catalog & product details, UGX/USD toggle</p></div>
+        <div class="bg-white rounded-2xl border p-4"><p class="font-black">clinic.html</p><p class="text-slate-500 mt-1">Book & pay UGX 250,000 checkup (Mobile Money / card)</p></div>
+        <div class="bg-white rounded-2xl border p-4"><p class="font-black">masterclasses.html</p><p class="text-slate-500 mt-1">Cluster-targeted masterclass vault</p></div>
+        <div class="bg-white rounded-2xl border p-4"><p class="font-black">blog.html / gallery.html</p><p class="text-slate-500 mt-1">Articles & event photos</p></div>
+        <div class="bg-white rounded-2xl border p-4"><p class="font-black">paywall.html</p><p class="text-slate-500 mt-1">Payment waiting & confirmation</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-slate-950 text-slate-400 text-xs text-center py-6">
+    Edson Prucka • Norwell Global Academy • Cham Towers, Kampala Road, Room 159, Level 1 • edsonprucka.com
+  </footer>
+</body>
+</html>
