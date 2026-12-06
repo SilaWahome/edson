@@ -7,6 +7,7 @@ const {
   default: makeWASocket,
   useMultiFileAuthState,
   DisconnectReason,
+  fetchLatestWaWebVersion,
   fetchLatestBaileysVersion,
   Browsers
 } = require('@whiskeysockets/baileys');
@@ -67,12 +68,22 @@ async function startSocket() {
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     let version;
     try {
-      const latest = await fetchLatestBaileysVersion();
-      version = latest.version;
-      console.log('[Norwell WA Bot] Using WA Web version:', version);
+      const latest = typeof fetchLatestWaWebVersion === 'function'
+        ? await fetchLatestWaWebVersion({})
+        : await fetchLatestBaileysVersion();
+      if (latest?.version) {
+        version = latest.version;
+        console.log('[Norwell WA Bot] Using live WA Web version:', version);
+      }
     } catch (e) {
-      version = undefined;
-      console.warn('[Norwell WA Bot] fetchLatestBaileysVersion failed, using default:', e.message);
+      try {
+        const fb = await fetchLatestBaileysVersion();
+        version = fb?.version;
+        console.log('[Norwell WA Bot] Fallback Baileys version:', version);
+      } catch (e2) {
+        version = undefined;
+        console.warn('[Norwell WA Bot] Version fetch failed:', e2.message);
+      }
     }
 
     sock = makeWASocket({
