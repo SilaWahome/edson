@@ -4752,6 +4752,9 @@ function getNorwellWaGuideText(): string {
         . "• *attendance* — Today's staff clock-in & clock-out report\n"
         . "• *logs* — Latest system DataLogs & audit trail\n"
         . "• *stock* — Store stock units & low-stock alerts\n"
+        . "• *products* — List product codes & current stock\n"
+        . "• *addstock CODE QTY* — Add stock (e.g. _addstock NL-01 20 Restock_)\n"
+        . "• *stockout CODE QTY* — Deduct stock (e.g. _stockout NL-01 2_)\n"
         . "• *bills* — Bills payable status & due dates\n"
         . "• *masterclasses* — Upcoming masterclasses & events\n"
         . "• *cob* — Full Close-of-Business report right now\n"
@@ -4824,7 +4827,11 @@ if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
         respond(['status' => 'ignored', 'reply' => '']);
     }
 
-    $cmd = strtolower(trim($input['text'] ?? ''));
+    $rawText = trim($input['text'] ?? '');
+    $parts = preg_split('/\s+/', $rawText, 3);
+    $cmd = strtolower(preg_replace('/[^a-z]/i', '', $parts[0] ?? ''));
+    $senderJid = trim($input['sender_jid'] ?? '');
+    $senderPhone = preg_replace('/@.*/', '', $senderJid) ?: 'WhatsApp';
     $eatTz = new DateTimeZone('Africa/Nairobi');
     $nowEat = new DateTimeImmutable('now', $eatTz);
     $today = $nowEat->format('Y-m-d');
@@ -4832,6 +4839,75 @@ if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
 
     if (in_array($cmd, ['hi', 'hello', 'hey', 'help', 'menu', 'guide', 'norwell'], true)) {
         respond(['status' => 'success', 'reply' => getNorwellWaGuideText()]);
+    }
+
+    if ($cmd === 'products') {
+        $prods = $pdo->query("SELECT code, name, stock_quantity FROM products ORDER BY id ASC LIMIT 30")->fetchAll();
+        $lines = array_map(fn($p) => "• *{$p['code']}* — {$p['name']} ({$p['stock_quantity']} in stock)", $prods);
+        $reply = "*PRODUCT CODES & STOCK*\n" . (!empty($lines) ? implode("\n", $lines) : "No products found.")
+            . "\n\nTo add stock: *addstock CODE QTY* (e.g. _addstock NL-01 10_)";
+        respond(['status' => 'success', 'reply' => $reply]);
+    }
+
+    if (in_array($cmd, ['addstock', 'stockin', 'stockout'], true)) {
+        $isOut = ($cmd === 'stockout');
+        $targetKey = trim($parts[1] ?? '');
+        $qty = (int)($parts[2] ?? 0);
+        // Handle "addstock CODE QTY Note..."
+        $fullTokens = preg_split('/\s+/', $rawText);
+        $qty = (int)($fullTokens[2] ?? 0);
+        $note = count($fullTokens) > 3 ? implode(' ', array_slice($fullTokens, 3)) : ($isOut ? 'WhatsApp stock-out (power/offline desk)' : 'WhatsApp restock (power/offline desk)');
+
+        if ($targetKey === '' || $qty <= 0) {
+            respond(['status' => 'success', 'reply' => "Usage: *{$cmd} CODE QTY [note]*\nExample: _{$cmd} NL-01 20 Restock_\nType *products* to see all product codes."]);
+        }
+
+        $pStmt = $pdo->prepare("SELECT * FROM products WHERE LOWER(code) = LOWER(?) LIMIT 1");
+        $pStmt->execute([$targetKey]);
+        $prod = $pStmt->fetch();
+        if (!$prod) {
+            $mStmt = $pdo->prepare("SELECT * FROM products WHERE LOWER(name) LIKE LOWER(?) LIMIT 5");
+            $mStmt->execute(['%' . $targetKey . '%']);
+            $matches = $mStmt->fetchAll();
+            if (count($matches) === 1) {
+                $prod = $matches[0];
+            } elseif (count($matches) > 1) {
+                $mList = implode("\n", array_map(fn($m) => "• *{$m['code']}* — {$m['name']}", $matches));
+                respond(['status' => 'success', 'reply' => "Multiple products matched '{$targetKey}'. Use the exact code:\n{$mList}"]);
+            }
+        }
+        if (!$prod) {
+            respond(['status' => 'success', 'reply' => "Product '{$targetKey}' not found. Type *products* to view exact codes."]);
+        }
+
+        $curStock = (int)$prod['stock_quantity'];
+        if ($isOut && $curStock < $qty) {
+            respond(['status' => 'success', 'reply' => "Cannot deduct {$qty} units of *{$prod['name']}*; only {$curStock} in stock."]);
+        }
+
+        $newStock = $isOut ? ($curStock - $qty) : ($curStock + $qty);
+        $newAdded = $isOut ? (int)($prod['stock_added'] ?? 0) : ((int)($prod['stock_added'] ?? 0) + $qty);
+        $newSold = $isOut ? ((int)($prod['units_sold'] ?? 0) + $qty) : (int)($prod['units_sold'] ?? 0);
+        $reorder = (int)($prod['reorder_threshold'] ?? 5);
+        $newStatus = $newStock <= 0 ? 'Out of Stock' : ($newStock <= $reorder ? 'Low Stock' : 'In Stock');
+        $txType = $isOut ? 'STOCK_OUT' : 'STOCK_IN';
+        $docRef = 'WA-' . date('Ymd-His');
+        $actorLabel = "WhatsApp ({$senderPhone})";
+
+        $pdo->prepare("UPDATE products SET stock_quantity = ?, stock_added = ?, units_sold = ?, status = ? WHERE id = ?")
+            ->execute([$newStock, $newAdded, $newSold, $newStatus, $prod['id']]);
+        $pdo->prepare("INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'APPLIED_TO_LEDGER', ?, ?)")
+            ->execute([$txType, $prod['id'], $prod['code'], $prod['name'], $qty, $docRef, $qty, $qty, $actorLabel, json_encode(['notes' => $note, 'source' => 'whatsapp_group', 'sender' => $senderPhone, 'previous_stock' => $curStock, 'new_stock' => $newStock])]);
+
+        logTelemetry($pdo, $txType, $actorLabel, null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$actorLabel} recorded {$txType} {$qty}x {$prod['name']} ({$prod['code']}) • {$curStock} → {$newStock} • {$note}", 'SUCCESS', ['product_id' => $prod['id'], 'qty' => $qty, 'new_stock' => $newStock, 'source' => 'whatsapp']);
+
+        $verb = $isOut ? 'Deducted (-)' : 'Added (+)';
+        $reply = ($isOut ? "📉 *Stock Deducted via WhatsApp*" : "✅ *Stock Added via WhatsApp*") . "\n"
+            . "• Product: *{$prod['name']}* ({$prod['code']})\n"
+            . "• {$verb}: *{$qty} unit(s)*\n"
+            . "• Balance: {$curStock} → *{$newStock} unit(s)* ({$newStatus})\n"
+            . "• Ref: `{$docRef}` • Logged to Inventory & DataLogs";
+        respond(['status' => 'success', 'reply' => $reply]);
     }
 
     if ($cmd === 'cob') {
