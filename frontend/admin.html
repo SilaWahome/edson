@@ -3015,6 +3015,12 @@
       if (tabId === 'emails') loadEmailCenterData();
       if (tabId === 'whatsapp') loadWhatsAppBotStatus();
       if (tabId === 'payroll') loadPayrollData();
+      try {
+        localStorage.setItem('norwell_admin_active_tab', tabId);
+        if (window.location.hash !== '#' + tabId) {
+          window.history.replaceState(null, '', '#' + tabId);
+        }
+      } catch {}
       toggleSidebar(false);
     }
 
@@ -6520,8 +6526,12 @@
           return;
         }
         updateShiftCheckinUI();
+        const savedTab = ((window.location.hash || '').replace('#', '') || localStorage.getItem('norwell_admin_active_tab') || '').trim();
         if (!role || role === 'superadmin' || role === 'admin') {
           window._allowedTabs = null;
+          if (savedTab && document.getElementById('tab-' + savedTab)) {
+            switchTab(savedTab);
+          }
           return;
         }
 
@@ -6574,7 +6584,7 @@
           }
         });
 
-        switchTab(allowed[0]);
+        switchTab((savedTab && allowed.includes(savedTab)) ? savedTab : allowed[0]);
       } catch {}
     }
 
