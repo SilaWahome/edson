@@ -4743,6 +4743,21 @@ function buildCobWhatsAppReportText(PDO $pdo, string $dateYmd = ''): string {
     return $msg;
 }
 
+function getNorwellWaGuideText(): string {
+    return "Hi, This is *Norwell*, Smart Data Management System.\n"
+        . "Office: Cham Towers, Kampala Road, Room 159, Level 1\n"
+        . "--------------------------------\n"
+        . "Type any command below in this group to get an instant live report:\n\n"
+        . "• *financials* — Sales, POS cash, clinic fees, store valuation & bills\n"
+        . "• *attendance* — Today's staff clock-in & clock-out report\n"
+        . "• *logs* — Latest system DataLogs & audit trail\n"
+        . "• *stock* — Store stock units & low-stock alerts\n"
+        . "• *bills* — Bills payable status & due dates\n"
+        . "• *masterclasses* — Upcoming masterclasses & events\n"
+        . "• *cob* — Full Close-of-Business report right now\n"
+        . "• *help* — Show this guide again";
+}
+
 if ($action === 'wa_bot_status' && $requestMethod === 'GET') {
     $user = getAuthenticatedUser($pdo);
     if (!canViewFinancialData($user)) {
@@ -4793,8 +4808,143 @@ if ($action === 'wa_create_group' && $requestMethod === 'POST') {
     $jid = $bot['data']['group_jid'];
     setAppSetting($pdo, 'wa_norwell_group_jid', $jid);
     setAppSetting($pdo, 'wa_norwell_group_name', $groupName);
+    @callWhatsAppBot('POST', '/send', ['to' => $jid, 'message' => getNorwellWaGuideText()]);
     logTelemetry($pdo, 'WHATSAPP_GROUP', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Created WhatsApp group '{$groupName}' ({$jid})", 'SUCCESS', ['group_jid' => $jid, 'phones' => $phones]);
     respond(['status' => 'success', 'group_jid' => $jid, 'group_name' => $groupName, 'message' => "Group '{$groupName}' created and linked!"]);
+}
+
+if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
+    $secret = defined('WHATSAPP_BOT_SECRET') ? trim(WHATSAPP_BOT_SECRET) : '';
+    if ($secret !== '' && ($_SERVER['HTTP_X_WA_SECRET'] ?? '') !== $secret) {
+        respond(['status' => 'error', 'message' => 'Unauthorized bot trigger'], 401);
+    }
+    $groupJid = trim($input['group_jid'] ?? '');
+    $linkedJid = trim(getAppSetting($pdo, 'wa_norwell_group_jid', ''));
+    if ($linkedJid !== '' && $groupJid !== $linkedJid) {
+        respond(['status' => 'ignored', 'reply' => '']);
+    }
+
+    $cmd = strtolower(trim($input['text'] ?? ''));
+    $eatTz = new DateTimeZone('Africa/Nairobi');
+    $nowEat = new DateTimeImmutable('now', $eatTz);
+    $today = $nowEat->format('Y-m-d');
+    $fx = defined('UGX_TO_USD_RATE') && UGX_TO_USD_RATE >= 4300 ? (float)UGX_TO_USD_RATE : 4350.0;
+
+    if (in_array($cmd, ['hi', 'hello', 'hey', 'help', 'menu', 'guide', 'norwell'], true)) {
+        respond(['status' => 'success', 'reply' => getNorwellWaGuideText()]);
+    }
+
+    if ($cmd === 'cob') {
+        respond(['status' => 'success', 'reply' => buildCobWhatsAppReportText($pdo)]);
+    }
+
+    if ($cmd === 'financials' || $cmd === 'financial') {
+        $stToday = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount_usd), 0) AS sum_usd FROM payments WHERE LOWER(status) = 'completed' AND SUBSTR(created_at, 1, 10) = ?");
+        $stToday->execute([$today]);
+        $tRow = $stToday->fetch() ?: ['cnt' => 0, 'sum_usd' => 0];
+        $tUsd = round((float)$tRow['sum_usd'], 2);
+        $tUgx = number_format((int)round($tUsd * $fx));
+
+        $stPos = $pdo->prepare("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE item_type = 'pos_cash' AND LOWER(status) = 'completed' AND SUBSTR(created_at, 1, 10) = ?");
+        $stPos->execute([$today]);
+        $posUgx = number_format((int)round((float)$stPos->fetchColumn() * $fx));
+
+        $stCl = $pdo->prepare("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE item_type = 'consultation' AND LOWER(status) = 'completed' AND SUBSTR(created_at, 1, 10) = ?");
+        $stCl->execute([$today]);
+        $clUgx = number_format((int)round((float)$stCl->fetchColumn() * $fx));
+
+        $allUsd = round((float)$pdo->query("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE LOWER(status) = 'completed'")->fetchColumn(), 2);
+        $allUgx = number_format((int)round($allUsd * $fx));
+        $valUsd = round((float)$pdo->query("SELECT COALESCE(SUM(stock_quantity * price), 0) FROM products")->fetchColumn(), 2);
+        $valUgx = number_format((int)round($valUsd * $fx));
+
+        ensureBillsPayableTable($pdo);
+        $billsTotal = (int)$pdo->query("SELECT COALESCE(SUM(amount_ugx), 0) FROM bills_payable WHERE status = 'ACTIVE'")->fetchColumn();
+
+        $reply = "*NORWELL FINANCIALS REPORT*\n"
+            . "As of {$nowEat->format('Y-m-d H:i')} EAT\n"
+            . "--------------------------------\n"
+            . "• *Today's Revenue:* UGX {$tUgx} (\$" . number_format($tUsd, 2) . ") across {$tRow['cnt']} tx\n"
+            . "• *Today POS Cash:* UGX {$posUgx}\n"
+            . "• *Today Clinic Fees:* UGX {$clUgx}\n"
+            . "• *Cumulative Revenue:* UGX {$allUgx} (\$" . number_format($allUsd, 2) . ")\n"
+            . "• *Store Stock Valuation:* UGX {$valUgx} (\$" . number_format($valUsd, 2) . ")\n"
+            . "• *Active Bills Payable:* UGX " . number_format($billsTotal) . "\n"
+            . "\nType *bills* for bill due dates or *cob* for the full report.";
+        respond(['status' => 'success', 'reply' => $reply]);
+    }
+
+    if ($cmd === 'attendance') {
+        ensureStaffShiftsTable($pdo);
+        $st = $pdo->prepare("SELECT staff_name, role, checked_in_at, checked_out_at, duration_minutes, status FROM staff_shifts WHERE shift_date = ? ORDER BY id ASC");
+        $st->execute([$today]);
+        $rows = $st->fetchAll();
+        if (empty($rows)) {
+            respond(['status' => 'success', 'reply' => "*STAFF ATTENDANCE ({$today})*\nNo staff members have clocked in yet today."]);
+        }
+        $lines = [];
+        foreach ($rows as $r) {
+            $inT = substr((string)($r['checked_in_at'] ?? ''), 11, 5) ?: ($r['checked_in_at'] ?? '—');
+            $outT = !empty($r['checked_out_at']) ? (substr((string)$r['checked_out_at'], 11, 5) ?: $r['checked_out_at']) : 'Still Active';
+            $lines[] = "• *{$r['staff_name']}* ({$r['role']}), clocked in at {$inT} • Out: {$outT}";
+        }
+        respond(['status' => 'success', 'reply' => "*STAFF ATTENDANCE ({$today})*\n" . implode("\n", $lines)]);
+    }
+
+    if ($cmd === 'logs' || $cmd === 'log') {
+        $rows = $pdo->query("SELECT event_type, actor_name, description, created_at FROM datalogs ORDER BY id DESC LIMIT 12")->fetchAll();
+        if (empty($rows)) {
+            respond(['status' => 'success', 'reply' => "*SYSTEM DATALOGS*\nNo system logs recorded yet."]);
+        }
+        $lines = [];
+        foreach ($rows as $r) {
+            $actor = $r['actor_name'] ?: 'System';
+            $t = substr((string)($r['created_at'] ?? ''), 0, 16);
+            $lines[] = "• *{$actor}*, {$r['event_type']} at {$t} — {$r['description']}";
+        }
+        respond(['status' => 'success', 'reply' => "*LATEST SYSTEM LOGS (Last " . count($rows) . ")*\n" . implode("\n", $lines)]);
+    }
+
+    if ($cmd === 'stock') {
+        $prods = $pdo->query("SELECT name, stock_quantity, reorder_threshold FROM products ORDER BY stock_quantity ASC")->fetchAll();
+        $totalUnits = 0;
+        $low = [];
+        foreach ($prods as $p) {
+            $q = (int)($p['stock_quantity'] ?? 0);
+            $totalUnits += $q;
+            if ($q <= (int)($p['reorder_threshold'] ?? 5)) $low[] = "• {$p['name']}: {$q} left";
+        }
+        $reply = "*STORE STOCK POSITION*\n• Total Units in Store: *" . number_format($totalUnits) . "*\n• Low/Out of Stock (" . count($low) . "):\n" . (!empty($low) ? implode("\n", array_slice($low, 0, 10)) : "• All products sufficiently stocked.");
+        respond(['status' => 'success', 'reply' => $reply]);
+    }
+
+    if ($cmd === 'bills') {
+        ensureBillsPayableTable($pdo);
+        $bills = $pdo->query("SELECT * FROM bills_payable WHERE status = 'ACTIVE' ORDER BY next_due_date ASC, due_day ASC")->fetchAll();
+        if (empty($bills)) {
+            respond(['status' => 'success', 'reply' => "*BILLS PAYABLE*\nNo recurring bills configured yet."]);
+        }
+        $lines = [];
+        foreach ($bills as $b) {
+            $due = !empty($b['next_due_date']) ? "{$b['next_due_date']} ({$b['period_months']}mo)" : "Day {$b['due_day']} monthly";
+            $lines[] = "• *{$b['title']}* ({$b['category']}): UGX " . number_format((int)$b['amount_ugx']) . " — Due: {$due}";
+        }
+        respond(['status' => 'success', 'reply' => "*BILLS PAYABLE*\n" . implode("\n", $lines)]);
+    }
+
+    if ($cmd === 'masterclasses' || $cmd === 'masterclass') {
+        $lines = [];
+        foreach ($pdo->query("SELECT title, event_date, venue FROM events WHERE COALESCE(is_active, 1) = 1 ORDER BY id DESC LIMIT 5")->fetchAll() as $ev) {
+            $lines[] = "• *{$ev['title']}* — {$ev['event_date']} ({$ev['venue']})";
+        }
+        foreach ($pdo->query("SELECT title, category, target_cluster FROM videos ORDER BY id DESC LIMIT 5")->fetchAll() as $vd) {
+            $lines[] = "• *{$vd['title']}* ({$vd['category']} • " . ($vd['target_cluster'] ?? 'ALL') . ")";
+        }
+        $reply = "*UPCOMING MASTERCLASSES & EVENTS*\n" . (!empty($lines) ? implode("\n", $lines) : "• Weekly Tuesday Masterclasses — edsonprucka.com/frontend/masterclasses.html");
+        respond(['status' => 'success', 'reply' => $reply]);
+    }
+
+    respond(['status' => 'success', 'reply' => getNorwellWaGuideText()]);
 }
 
 if ($action === 'wa_add_group_members' && $requestMethod === 'POST') {

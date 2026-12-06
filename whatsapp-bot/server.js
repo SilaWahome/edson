@@ -15,6 +15,7 @@ const {
 const PORT = Number(process.env.WA_BOT_PORT || 3001);
 const HOST = process.env.WA_BOT_HOST || '127.0.0.1';
 const SECRET = process.env.WA_BOT_SECRET || '';
+const API_URL = process.env.WA_API_URL || 'https://edsonprucka.com/api.php';
 const AUTH_DIR = path.join(__dirname, 'auth_info');
 
 const app = express();
@@ -97,6 +98,45 @@ async function startSocket() {
     });
 
     sock.ev.on('creds.update', saveCreds);
+
+    sock.ev.on('messages.upsert', async ({ messages, type }) => {
+      if (type !== 'notify' || !Array.isArray(messages)) return;
+      for (const m of messages) {
+        try {
+          if (!m?.message || m.key?.fromMe) continue;
+          const remoteJid = m.key?.remoteJid || '';
+          if (!remoteJid.endsWith('@g.us')) continue;
+          const text = (
+            m.message.conversation ||
+            m.message.extendedTextMessage?.text ||
+            m.message.imageMessage?.caption ||
+            ''
+          ).trim();
+          if (!text) continue;
+          const cmd = text.toLowerCase().split(/\s+/)[0].replace(/[^a-z]/g, '');
+          const triggers = ['hi', 'hello', 'hey', 'help', 'menu', 'guide', 'norwell', 'financials', 'financial', 'attendance', 'logs', 'log', 'stock', 'bills', 'masterclasses', 'masterclass', 'cob'];
+          if (!triggers.includes(cmd)) continue;
+
+          const headers = { 'Content-Type': 'application/json' };
+          if (SECRET) headers['X-WA-Secret'] = SECRET;
+          const resp = await fetch(`${API_URL}?action=wa_incoming_trigger`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              group_jid: remoteJid,
+              sender_jid: m.key?.participant || '',
+              text: cmd
+            })
+          });
+          const data = await resp.json().catch(() => null);
+          if (data?.status === 'success' && data?.reply) {
+            await sock.sendMessage(remoteJid, { text: data.reply });
+          }
+        } catch (err) {
+          console.error('[Norwell WA Bot] Trigger error:', err.message);
+        }
+      }
+    });
 
     sock.ev.on('connection.update', async (update) => {
       const { connection, lastDisconnect, qr } = update;
