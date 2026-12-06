@@ -2402,7 +2402,38 @@ function sendResendEmail(string $to, string $subject, string $html): array {
     return ['sent' => false, 'reason' => $parsed['message'] ?? ('HTTP ' . $httpCode)];
 }
 
-function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $subject, string $bodyHtml, string $scope = 'all', string $customRaw = ''): array {
+function buildStoreReminderHtml(PDO $pdo): string {
+    $prods = $pdo->query("SELECT code, name, category, price, bv, stock_quantity FROM products WHERE LOWER(COALESCE(status, 'In Stock')) NOT IN ('inactive', 'disabled', 'off') ORDER BY is_featured DESC, stock_quantity DESC, id ASC LIMIT 4")->fetchAll();
+    if (empty($prods)) {
+        return "
+          <div style='margin-top:20px;padding:16px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px'>
+            <p style='margin:0 0 6px;font-size:12px;font-weight:bold;color:#92400e;text-transform:uppercase;letter-spacing:1px'>In-Store Products &amp; Samples</p>
+            <p style='margin:0 0 10px;font-size:13px;color:#451a03'>Don't forget to pick up your Norwell wellness products and client sample packs from our Kampala store or online catalog.</p>
+            <a href='https://edsonprucka.com/frontend/index.html#products' style='display:inline-block;padding:9px 16px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:bold'>Browse Store &amp; Samples</a>
+          </div>
+        ";
+    }
+    $itemsHtml = '';
+    foreach ($prods as $p) {
+        $pName = htmlspecialchars($p['name'] ?? 'Product');
+        $pCode = htmlspecialchars($p['code'] ?? '');
+        $pBv = (int)($p['bv'] ?? 0);
+        $pUsd = number_format((float)($p['price'] ?? 0), 2);
+        $pUgx = number_format((int)round((float)($p['price'] ?? 0) * 4350));
+        $stockNote = ((int)($p['stock_quantity'] ?? 0) > 0) ? 'In Stock' : 'Pre-Order / Sample Desk';
+        $itemsHtml .= "<li style='margin-bottom:6px'><strong>{$pName}</strong> <span style='color:#64748b;font-size:12px'>({$pCode} • {$pBv} BV • UGX {$pUgx} / \${$pUsd} • {$stockNote})</span></li>";
+    }
+    return "
+      <div style='margin-top:20px;padding:16px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px'>
+        <p style='margin:0 0 8px;font-size:12px;font-weight:bold;color:#92400e;text-transform:uppercase;letter-spacing:1px'>Store &amp; Sample Reminder • Available Now</p>
+        <p style='margin:0 0 10px;font-size:13px;color:#451a03'>Keep your momentum strong by stocking up on fast-moving products and sample packs for your prospects:</p>
+        <ul style='margin:0 0 12px;padding-left:18px;font-size:13px;color:#1e293b'>{$itemsHtml}</ul>
+        <a href='https://edsonprucka.com/frontend/index.html#products' style='display:inline-block;padding:9px 16px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:bold'>Order Products &amp; Samples →</a>
+      </div>
+    ";
+}
+
+function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $subject, string $bodyHtml, string $scope = 'all', string $customRaw = '', string $targetCluster = 'ALL', string $masterclassTitle = '', bool $includeStoreReminder = false): array {
     $targets = [];
     if ($scope === 'custom' && $customRaw !== '') {
         foreach (preg_split('/[\s,;]+/', $customRaw) as $em) {
@@ -2411,32 +2442,53 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
         }
     } else {
         $sql = "SELECT DISTINCT email FROM distributors WHERE email IS NOT NULL AND TRIM(email) != '' AND LOWER(COALESCE(status,'Active')) != 'suspended'";
+        $params = [];
         if ($scope === 'distributors') {
             $sql .= " AND LOWER(role) = 'distributor'";
         } elseif ($scope === 'staff') {
             $sql .= " AND LOWER(role) != 'distributor'";
         }
-        $targets = $pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN);
+        if ($targetCluster !== '' && strtoupper($targetCluster) !== 'ALL' && $scope !== 'staff') {
+            $sql .= " AND LOWER(COALESCE(cluster_category, 'Graduate')) = LOWER(?)";
+            $params[] = $targetCluster;
+        }
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $targets = $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
     $targets = array_values(array_unique(array_filter($targets, fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))));
     if (empty($targets)) {
-        return ['total_targeted' => 0, 'sent_count' => 0, 'failed_count' => 0, 'failures' => [['reason' => 'No valid recipient emails found.']]];
+        return ['total_targeted' => 0, 'sent_count' => 0, 'failed_count' => 0, 'failures' => [['reason' => 'No valid recipient emails found for the selected audience/cluster.']]];
     }
 
     $badgeMap = [
         'blog' => 'NEW BLOG DISPATCH',
         'event_invite' => 'EVENT INVITATION & TICKETS',
         'masterclass_reminder' => 'MASTERCLASS REMINDER',
+        'store_reminder' => 'STORE & SAMPLES SPOTLIGHT',
         'announcement' => 'NORWELL UPDATE'
     ];
     $badge = $badgeMap[$campaignType] ?? 'NORWELL UPDATE';
+    $mcBanner = '';
+    if ($masterclassTitle !== '') {
+        $safeMc = htmlspecialchars($masterclassTitle);
+        $safeCluster = ($targetCluster !== '' && strtoupper($targetCluster) !== 'ALL') ? htmlspecialchars($targetCluster) . ' Cluster' : 'All Partners';
+        $mcBanner = "
+          <div style='margin-bottom:16px;padding:12px 14px;background:#eef2ff;border-left:4px solid #4f46e5;border-radius:8px'>
+            <p style='margin:0;font-size:11px;font-weight:bold;color:#4338ca;text-transform:uppercase'>Featured Masterclass • {$safeCluster}</p>
+            <p style='margin:4px 0 6px;font-size:15px;font-weight:bold;color:#0f172a'>{$safeMc}</p>
+            <a href='https://edsonprucka.com/frontend/masterclasses.html' style='font-size:12px;font-weight:bold;color:#4f46e5;text-decoration:underline'>Open Masterclass Vault →</a>
+          </div>
+        ";
+    }
+    $storeBlock = $includeStoreReminder ? buildStoreReminderHtml($pdo) : '';
     $wrappedHtml = "
       <div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden'>
         <div style='background:#0f172a;color:#fff;padding:20px 24px'>
           <p style='margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#fbbf24'>{$badge}</p>
           <h2 style='margin:6px 0 0;font-size:19px'>" . htmlspecialchars($subject) . "</h2>
         </div>
-        <div style='padding:22px 24px;color:#1e293b;font-size:14px;line-height:1.65'>{$bodyHtml}</div>
+        <div style='padding:22px 24px;color:#1e293b;font-size:14px;line-height:1.65'>{$mcBanner}{$bodyHtml}{$storeBlock}</div>
         <div style='background:#f8fafc;padding:14px 24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0'>
           Edson Prucka • Norwell Global Academy • <a href='https://edsonprucka.com' style='color:#4f46e5'>edsonprucka.com</a>
         </div>
@@ -4111,11 +4163,15 @@ if ($action === 'registered_emails' && $requestMethod === 'GET') {
         respond(['status' => 'error', 'message' => 'Admin permission required.'], 403);
     }
     $rows = $pdo->query("SELECT id, norland_id, name, email, role, country, cluster_category, status, created_at FROM distributors WHERE email IS NOT NULL AND TRIM(email) != '' ORDER BY id DESC")->fetchAll();
+    $masterclasses = $pdo->query("SELECT id, title, category, target_cluster, duration, video_type FROM videos ORDER BY id DESC LIMIT 50")->fetchAll();
+    $storeProducts = $pdo->query("SELECT id, code, name, category, price, bv, stock_quantity, status FROM products WHERE LOWER(COALESCE(status, 'In Stock')) NOT IN ('inactive', 'disabled', 'off') ORDER BY is_featured DESC, stock_quantity DESC, id ASC LIMIT 24")->fetchAll();
     $eatNow = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d H:i:s') . ' EAT';
     $resendKey = defined('RESEND_API_KEY') ? trim(RESEND_API_KEY) : '';
     respond([
         'status' => 'success',
         'emails' => $rows,
+        'masterclasses' => $masterclasses,
+        'store_products' => $storeProducts,
         'superadmin_email' => getSuperadminReportEmail($pdo),
         'last_eat_report_date' => getAppSetting($pdo, 'last_eat_report_date', 'Not sent yet'),
         'last_eat_report_status' => getAppSetting($pdo, 'last_eat_report_status', 'Scheduled for 07:00 EAT daily'),
@@ -4149,12 +4205,15 @@ if ($action === 'send_email_campaign' && $requestMethod === 'POST') {
     $bodyHtml = trim($input['body_html'] ?? '');
     $scope = trim($input['recipient_scope'] ?? 'all');
     $customRaw = trim($input['custom_emails'] ?? '');
+    $targetCluster = trim($input['target_cluster'] ?? 'ALL');
+    $masterclassTitle = trim($input['masterclass_title'] ?? '');
+    $includeStoreReminder = !empty($input['include_store_reminder']);
 
     if ($subject === '' || $bodyHtml === '') {
         respond(['status' => 'error', 'message' => 'Subject and message body are required.'], 422);
     }
 
-    $dispatch = broadcastImmediateResendEmail($pdo, $campaignType, $subject, $bodyHtml, $scope, $customRaw);
+    $dispatch = broadcastImmediateResendEmail($pdo, $campaignType, $subject, $bodyHtml, $scope, $customRaw, $targetCluster, $masterclassTitle, $includeStoreReminder);
     $sentCount = (int)($dispatch['sent_count'] ?? 0);
     $totalTargeted = (int)($dispatch['total_targeted'] ?? 0);
     $failures = $dispatch['failures'] ?? [];

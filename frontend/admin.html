@@ -1872,37 +1872,67 @@
                 <h2 class="text-base font-extrabold text-slate-900 mt-1">Send Blogs, Event Invites, Tickets &amp; Masterclass Reminders Immediately</h2>
               </div>
               <form onsubmit="submitEmailCampaign(event)" class="space-y-3">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Campaign Type</label>
-                    <select id="camp-type" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                    <select id="camp-type" onchange="onCampaignTargetingChanged()" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                      <option value="masterclass_reminder">Masterclass Reminder</option>
+                      <option value="store_reminder">Store &amp; Samples Spotlight</option>
                       <option value="blog">New Blog Update</option>
                       <option value="event_invite">Event Invitation &amp; Tickets</option>
-                      <option value="masterclass_reminder">Masterclass Reminder</option>
                       <option value="announcement">General Announcement</option>
                     </select>
                   </div>
                   <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Audience</label>
-                    <select id="camp-scope" onchange="document.getElementById('camp-custom-wrap').classList.toggle('hidden', this.value !== 'custom')" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
-                      <option value="all">All Registered Emails</option>
+                    <select id="camp-scope" onchange="onCampaignTargetingChanged()" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                      <option value="all">All Registered (Everyone)</option>
                       <option value="distributors">Distributors Only</option>
                       <option value="staff">Staff Only</option>
                       <option value="custom">Custom Email List</option>
                     </select>
                   </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Target Cluster</label>
+                    <select id="camp-cluster" onchange="onCampaignTargetingChanged()" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                      <option value="ALL">All Clusters (Everyone)</option>
+                      <option value="Graduate">Graduate Cluster</option>
+                      <option value="Middle Level">Middle Level Cluster</option>
+                      <option value="High Potential">High Potential Cluster</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div class="sm:col-span-8">
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Which Masterclass?</label>
+                    <select id="camp-masterclass" onchange="onCampaignTargetingChanged()" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                      <option value="">-- Select Masterclass (or General Update) --</option>
+                    </select>
+                  </div>
+                  <div class="sm:col-span-4 flex items-center justify-between gap-2">
+                    <button type="button" onclick="curateBroadcastEmail()" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-extrabold transition flex items-center justify-center gap-1.5">
+                      <i class="fas fa-wand-magic-sparkles"></i> Curate Email
+                    </button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                    <input id="camp-include-store" type="checkbox" checked class="w-4 h-4 text-indigo-600 rounded" />
+                    <span>Include Store Products &amp; Samples Reminder Block</span>
+                  </label>
+                  <span id="camp-target-count" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black font-mono">0 recipients matched</span>
                 </div>
                 <div id="camp-custom-wrap" class="hidden">
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Custom Emails (comma or space separated)</label>
-                  <input id="camp-custom-emails" type="text" placeholder="user1@gmail.com, user2@gmail.com" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                  <input id="camp-custom-emails" type="text" oninput="onCampaignTargetingChanged()" placeholder="user1@gmail.com, user2@gmail.com" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Email Subject</label>
-                  <input id="camp-subject" type="text" required placeholder="e.g. Join Tuesday's Blue Diamond Masterclass!" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                  <input id="camp-subject" type="text" required placeholder="e.g. Join Tuesday's Blue Diamond Masterclass + Store Samples!" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Message (HTML or plain text)</label>
-                  <textarea id="camp-body" rows="5" required placeholder="<p>Hello Partner,</p><p>We just published a new blog / opened seats for our next Masterclass...</p>" class="w-full p-3 rounded-xl border border-slate-300 text-xs"></textarea>
+                  <textarea id="camp-body" rows="6" required placeholder="Click 'Curate Email' above to auto-draft a tailored message, or write your own HTML/text..." class="w-full p-3 rounded-xl border border-slate-300 text-xs"></textarea>
                 </div>
                 <button type="submit" id="camp-send-btn" class="w-full min-h-[44px] py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider transition shadow-sm flex items-center justify-center gap-2">
                   <i class="fas fa-envelope"></i> Send Campaign via Resend
@@ -7302,11 +7332,15 @@
     }
 
     let _registeredEmailsCache = [];
+    let _masterclassesCache = [];
+    let _storeProductsCache = [];
 
     async function loadEmailCenterData() {
       const res = await NorwellApi.call('registered_emails', { token: getToken() });
       if (!res.ok || res.data?.status !== 'success') return;
       _registeredEmailsCache = res.data.emails || [];
+      _masterclassesCache = res.data.masterclasses || [];
+      _storeProductsCache = res.data.store_products || [];
       const saInput = document.getElementById('sa-report-email-input');
       if (saInput) saInput.value = res.data.superadmin_email || '';
       const eatClock = document.getElementById('eat-clock-text');
@@ -7315,7 +7349,111 @@
       if (eatStat) eatStat.textContent = `Last Report (${res.data.last_eat_report_date || 'None'}): ${res.data.last_eat_report_status || 'Scheduled'}`;
       const badge = document.getElementById('sidebar-emails-count');
       if (badge) badge.textContent = `${_registeredEmailsCache.length}`;
+      populateCampaignMasterclasses();
+      onCampaignTargetingChanged();
       renderRegisteredEmailsTable();
+    }
+
+    function populateCampaignMasterclasses() {
+      const sel = document.getElementById('camp-masterclass');
+      if (!sel) return;
+      const prev = sel.value;
+      const defaults = [
+        { title: 'Tuesday Duplication & Leadership Masterclass', target_cluster: 'ALL', category: 'Weekly Live' },
+        { title: 'Graduate Starter Activation & First Sales Masterclass', target_cluster: 'Graduate', category: 'Cluster Track' },
+        { title: 'Middle Level Consistency & Team Duplication Masterclass', target_cluster: 'Middle Level', category: 'Cluster Track' },
+        { title: 'High Potential Blue & Silver Diamond Executive Masterclass', target_cluster: 'High Potential', category: 'Leadership Track' }
+      ];
+      const combined = [];
+      const seen = new Set();
+      [..._masterclassesCache, ...defaults].forEach(m => {
+        const t = (m.title || '').trim();
+        if (!t || seen.has(t.toLowerCase())) return;
+        seen.add(t.toLowerCase());
+        combined.push(m);
+      });
+      sel.innerHTML = '<option value="">-- Select Masterclass (Optional) --</option>' + combined.map(m => {
+        const cl = m.target_cluster || 'ALL';
+        return `<option value="${String(m.title).replace(/"/g, '&quot;')}" data-cluster="${cl}">${m.title} (${cl === 'ALL' ? 'All Clusters' : cl})</option>`;
+      }).join('');
+      if (prev) sel.value = prev;
+    }
+
+    function onCampaignTargetingChanged() {
+      const scope = document.getElementById('camp-scope')?.value || 'all';
+      const clusterEl = document.getElementById('camp-cluster');
+      const customWrap = document.getElementById('camp-custom-wrap');
+      if (customWrap) customWrap.classList.toggle('hidden', scope !== 'custom');
+      if (clusterEl) clusterEl.disabled = (scope === 'staff' || scope === 'custom');
+
+      const cluster = clusterEl?.value || 'ALL';
+      const countEl = document.getElementById('camp-target-count');
+      if (!countEl) return;
+
+      if (scope === 'custom') {
+        const raw = document.getElementById('camp-custom-emails')?.value || '';
+        const list = raw.split(/[\s,;]+/).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim()));
+        countEl.textContent = `${new Set(list).size} custom email(s)`;
+        return;
+      }
+      const matched = _registeredEmailsCache.filter(r => {
+        if (String(r.status || 'Active').toLowerCase() === 'suspended') return false;
+        const role = String(r.role || '').toLowerCase();
+        if (scope === 'distributors' && role !== 'distributor') return false;
+        if (scope === 'staff' && role === 'distributor') return false;
+        if (scope !== 'staff' && cluster !== 'ALL') {
+          const rCluster = String(r.cluster_category || 'Graduate').toLowerCase();
+          if (rCluster !== cluster.toLowerCase()) return false;
+        }
+        return true;
+      });
+      countEl.textContent = `${matched.length} recipient(s) matched`;
+    }
+
+    function curateBroadcastEmail() {
+      const type = document.getElementById('camp-type')?.value || 'masterclass_reminder';
+      const cluster = document.getElementById('camp-cluster')?.value || 'ALL';
+      const mcTitle = document.getElementById('camp-masterclass')?.value || '';
+      const clusterLabel = cluster === 'ALL' ? 'All Norwell Partners' : `${cluster} Cluster Leaders`;
+
+      const topProds = _storeProductsCache.slice(0, 3).map(p => `${p.name} (${p.bv || 0} BV)`).join(', ');
+      const storeLine = topProds
+        ? `Our Kampala Store &amp; Online Catalog currently has fresh stock and sample packs ready, including <strong>${topProds}</strong>.`
+        : `Our Kampala Store &amp; Online Catalog has wellness products and sample packs ready for pickup and client demos.`;
+
+      let subject = '';
+      let body = '';
+      if (type === 'masterclass_reminder') {
+        const mcName = mcTitle || 'Tuesday Blue Diamond Masterclass';
+        subject = `Reminder: ${mcName} (${cluster === 'ALL' ? 'All Partners' : cluster + ' Cluster'}) + Store Samples`;
+        body = `<p>Hello <strong>${clusterLabel}</strong>,</p>
+<p>This is your official reminder to join our upcoming session: <strong>${mcName}</strong>. We will cover practical duplication strategies, consistent monthly BV growth, and live Q&amp;A with leadership.</p>
+<p><strong>Prepare for Your Prospects:</strong> ${storeLine} Make sure you carry product samples and flyers to convert new consultations and walk-ins this week.</p>
+<p>See you inside the Masterclass Vault!</p>`;
+      } else if (type === 'store_reminder') {
+        subject = `In Store Now: Restock Your Wellness Products & Sample Packs (${cluster === 'ALL' ? 'All Partners' : cluster})`;
+        body = `<p>Hello <strong>${clusterLabel}</strong>,</p>
+<p>Keep your customer pipeline active this week! ${storeLine}</p>
+<p>Visit the store counter or place your order online to secure your personal BV and sample packs for client demos and clinic follow-ups.</p>`;
+      } else if (type === 'event_invite') {
+        subject = `You're Invited: Norwell Regional Summit & Recognition (${cluster === 'ALL' ? 'All Partners' : cluster})`;
+        body = `<p>Hello <strong>${clusterLabel}</strong>,</p>
+<p>Seats are open for our upcoming Norwell Global Academy event! Reserve your General or VIP pass early and invite your team members.</p>
+<p>${storeLine}</p>`;
+      } else if (type === 'blog') {
+        subject = `New Leadership Dispatch & Store Update for ${clusterLabel}`;
+        body = `<p>Hello <strong>${clusterLabel}</strong>,</p>
+<p>We just published a new leadership briefing on the Edson Prucka portal. Log in to read the full breakdown and share it with your downlines.</p>
+<p>${storeLine}</p>`;
+      } else {
+        subject = `Important Update for ${clusterLabel} • Edson Prucka`;
+        body = `<p>Hello <strong>${clusterLabel}</strong>,</p>
+<p>We are excited to share our latest community and operations update with you.</p>
+<p>${storeLine}</p>`;
+      }
+      document.getElementById('camp-subject').value = subject;
+      document.getElementById('camp-body').value = body;
+      showNorwellToast('Curated email drafted! Review and click Send Campaign.');
     }
 
     function renderRegisteredEmailsTable() {
@@ -7381,6 +7519,9 @@
           body: {
             campaign_type: document.getElementById('camp-type').value,
             recipient_scope: document.getElementById('camp-scope').value,
+            target_cluster: document.getElementById('camp-cluster')?.value || 'ALL',
+            masterclass_title: document.getElementById('camp-masterclass')?.value || '',
+            include_store_reminder: Boolean(document.getElementById('camp-include-store')?.checked),
             custom_emails: document.getElementById('camp-custom-emails').value,
             subject: document.getElementById('camp-subject').value,
             body_html: document.getElementById('camp-body').value
