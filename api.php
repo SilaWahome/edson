@@ -2404,15 +2404,7 @@ function sendResendEmail(string $to, string $subject, string $html): array {
 
 function buildStoreReminderHtml(PDO $pdo): string {
     $prods = $pdo->query("SELECT code, name, category, price, bv, stock_quantity FROM products WHERE LOWER(COALESCE(status, 'In Stock')) NOT IN ('inactive', 'disabled', 'off') ORDER BY is_featured DESC, stock_quantity DESC, id ASC LIMIT 4")->fetchAll();
-    if (empty($prods)) {
-        return "
-          <div style='margin-top:20px;padding:16px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px'>
-            <p style='margin:0 0 6px;font-size:12px;font-weight:bold;color:#92400e;text-transform:uppercase;letter-spacing:1px'>In-Store Products &amp; Samples</p>
-            <p style='margin:0 0 10px;font-size:13px;color:#451a03'>Don't forget to pick up your Norwell wellness products and client sample packs from our Kampala store or online catalog.</p>
-            <a href='https://edsonprucka.com/frontend/index.html#products' style='display:inline-block;padding:9px 16px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:bold'>Browse Store &amp; Samples</a>
-          </div>
-        ";
-    }
+    $officeAddr = "Cham Towers, Kampala Road, Room 159, Level 1";
     $itemsHtml = '';
     foreach ($prods as $p) {
         $pName = htmlspecialchars($p['name'] ?? 'Product');
@@ -2420,15 +2412,19 @@ function buildStoreReminderHtml(PDO $pdo): string {
         $pBv = (int)($p['bv'] ?? 0);
         $pUsd = number_format((float)($p['price'] ?? 0), 2);
         $pUgx = number_format((int)round((float)($p['price'] ?? 0) * 4350));
-        $stockNote = ((int)($p['stock_quantity'] ?? 0) > 0) ? 'In Stock' : 'Pre-Order / Sample Desk';
+        $stockNote = ((int)($p['stock_quantity'] ?? 0) > 0) ? ((int)$p['stock_quantity'] . ' in stock') : 'Available via Order Desk';
         $itemsHtml .= "<li style='margin-bottom:6px'><strong>{$pName}</strong> <span style='color:#64748b;font-size:12px'>({$pCode} • {$pBv} BV • UGX {$pUgx} / \${$pUsd} • {$stockNote})</span></li>";
     }
+    $listBlock = $itemsHtml !== '' ? "<ul style='margin:0 0 14px;padding-left:18px;font-size:13px;color:#1e293b'>{$itemsHtml}</ul>" : '';
     return "
-      <div style='margin-top:20px;padding:16px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px'>
-        <p style='margin:0 0 8px;font-size:12px;font-weight:bold;color:#92400e;text-transform:uppercase;letter-spacing:1px'>Store &amp; Sample Reminder • Available Now</p>
-        <p style='margin:0 0 10px;font-size:13px;color:#451a03'>Keep your momentum strong by stocking up on fast-moving products and sample packs for your prospects:</p>
-        <ul style='margin:0 0 12px;padding-left:18px;font-size:13px;color:#1e293b'>{$itemsHtml}</ul>
-        <a href='https://edsonprucka.com/frontend/index.html#products' style='display:inline-block;padding:9px 16px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:bold'>Order Products &amp; Samples →</a>
+      <div style='margin-top:20px;padding:18px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px'>
+        <p style='margin:0 0 6px;font-size:11px;font-weight:bold;color:#92400e;text-transform:uppercase;letter-spacing:1px'>In-Store Products &amp; Clinic Desk • Kampala</p>
+        <p style='margin:0 0 10px;font-size:13px;color:#451a03'>Visit us at <strong>{$officeAddr}</strong> or order online to restock your Norwell wellness products and schedule client consultations (Full Checkup: UGX 250,000):</p>
+        {$listBlock}
+        <div>
+          <a href='https://edsonprucka.com/frontend/index.html#products' style='display:inline-block;padding:9px 15px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:bold;margin-right:8px;margin-bottom:6px'>Browse Store &amp; Order →</a>
+          <a href='https://edsonprucka.com/frontend/clinic.html' style='display:inline-block;padding:9px 15px;background:#059669;color:#fff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:bold;margin-bottom:6px'>Book Clinic Checkup →</a>
+        </div>
       </div>
     ";
 }
@@ -2502,10 +2498,13 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
     if ($masterclassTitle !== '') {
         $safeMc = htmlspecialchars($masterclassTitle);
         $mcBanner = "
-          <div style='margin-bottom:16px;padding:12px 14px;background:#eef2ff;border-left:4px solid #4f46e5;border-radius:8px'>
-            <p style='margin:0;font-size:11px;font-weight:bold;color:#4338ca;text-transform:uppercase'>Featured Masterclass • {$safeCluster}</p>
-            <p style='margin:4px 0 6px;font-size:15px;font-weight:bold;color:#0f172a'>{$safeMc}</p>
-            <a href='https://edsonprucka.com/frontend/masterclasses.html' style='font-size:12px;font-weight:bold;color:#4f46e5;text-decoration:underline'>Open Masterclass Vault →</a>
+          <div style='margin-bottom:18px;padding:16px 18px;background:#eef2ff;border:1px solid #c7d2fe;border-left:5px solid #4f46e5;border-radius:10px'>
+            <p style='margin:0;font-size:11px;font-weight:bold;color:#4338ca;text-transform:uppercase;letter-spacing:1px'>Featured Masterclass • {$safeCluster}</p>
+            <p style='margin:6px 0 12px;font-size:16px;font-weight:bold;color:#0f172a'>{$safeMc}</p>
+            <div>
+              <a href='https://edsonprucka.com/frontend/masterclasses.html' style='display:inline-block;padding:9px 15px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:bold;margin-right:8px;margin-bottom:4px'>Watch / Join Masterclass →</a>
+              <a href='https://edsonprucka.com/frontend/login.html' style='display:inline-block;padding:9px 15px;background:#fff;color:#312e81;border:1px solid #a5b4fc;text-decoration:none;border-radius:8px;font-size:12px;font-weight:bold;margin-bottom:4px'>Sign Up / Claim Seat →</a>
+            </div>
           </div>
         ";
     }
@@ -2514,15 +2513,17 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
         if ($blogRow) {
             $subject = 'New Dispatch: ' . ($blogRow['title'] ?? 'Leadership Article') . ' • Edson Prucka';
         } elseif ($masterclassTitle !== '') {
-            $subject = "Reminder: {$masterclassTitle} ({$safeCluster})";
+            $subject = "You're Invited: {$masterclassTitle} ({$safeCluster})";
         } elseif ($campaignType === 'store_reminder') {
-            $subject = "In Store Now: Norwell Products & Sample Packs ({$safeCluster})";
+            $subject = "In Stock at Cham Towers: Norwell Products & Clinic Checkups ({$safeCluster})";
         } else {
             $subject = "Norwell Global Update • {$safeCluster}";
         }
     }
     if (trim($bodyHtml) === '') {
-        $bodyHtml = "<p>Hello <strong>{$safeCluster}</strong>,</p><p>We have an important update ready for you from the Edson Prucka Leadership Desk. Please review the highlight below and stay active with your team and store samples this week.</p>";
+        $bodyHtml = "<p>Hello <strong>{$safeCluster}</strong>,</p><p>We have an important update ready for you from the Edson Prucka Leadership Desk at Cham Towers, Kampala Road, Room 159, Level 1. Review the highlight above and stay connected with our live sessions and store desk this week.</p>";
+    } elseif (strip_tags($bodyHtml) === $bodyHtml) {
+        $bodyHtml = '<p>' . nl2br(htmlspecialchars(trim($bodyHtml))) . '</p>';
     }
 
     $storeBlock = $includeStoreReminder ? buildStoreReminderHtml($pdo) : '';
@@ -2534,7 +2535,7 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
         </div>
         <div style='padding:22px 24px;color:#1e293b;font-size:14px;line-height:1.65'>{$mcBanner}{$blogBanner}{$bodyHtml}{$storeBlock}</div>
         <div style='background:#f8fafc;padding:14px 24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0'>
-          Edson Prucka • Norwell Global Academy • <a href='https://edsonprucka.com' style='color:#4f46e5'>edsonprucka.com</a>
+          Edson Prucka • Norwell Global Academy • Cham Towers, Kampala Road, Room 159, Level 1 • <a href='https://edsonprucka.com' style='color:#4f46e5'>edsonprucka.com</a>
         </div>
       </div>
     ";
