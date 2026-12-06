@@ -34,6 +34,7 @@ let qrRaw = null;
 let qrDataUrl = null;
 let lastError = null;
 let reconnectTimer = null;
+let isStarting = false;
 
 function normalizeJid(input) {
   const raw = String(input || '').trim();
@@ -48,6 +49,8 @@ function normalizeJid(input) {
 }
 
 async function startSocket() {
+  if (isStarting) return;
+  isStarting = true;
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
@@ -56,21 +59,26 @@ async function startSocket() {
   lastError = null;
 
   try {
+    if (sock) {
+      try { sock.ev.removeAllListeners(); sock.end(); } catch {}
+      sock = null;
+    }
     if (!fs.existsSync(AUTH_DIR)) fs.mkdirSync(AUTH_DIR, { recursive: true });
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     let version;
     try {
       const latest = await fetchLatestBaileysVersion();
       version = latest.version;
-    } catch {
+      console.log('[Norwell WA Bot] Using WA Web version:', version);
+    } catch (e) {
       version = undefined;
+      console.warn('[Norwell WA Bot] fetchLatestBaileysVersion failed, using default:', e.message);
     }
 
     sock = makeWASocket({
       ...(version ? { version } : {}),
       auth: state,
       logger: pino({ level: 'silent' }),
-      printQRInTerminal: true,
       browser: Browsers.ubuntu('Chrome'),
       syncFullHistory: false,
       markOnlineOnConnect: false,
@@ -84,6 +92,7 @@ async function startSocket() {
       if (qr) {
         qrRaw = qr;
         connState = 'qr_ready';
+        console.log('[Norwell WA Bot] QR code generated and ready to scan!');
         try {
           qrDataUrl = await QRCode.toDataURL(qr, { width: 280, margin: 2 });
         } catch {
@@ -95,9 +104,11 @@ async function startSocket() {
         qrRaw = null;
         qrDataUrl = null;
         lastError = null;
+        console.log('[Norwell WA Bot] Connected to WhatsApp:', sock?.user?.id || '');
       } else if (connection === 'close') {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const errMsg = lastDisconnect?.error?.message || 'Connection closed';
+        console.error(`[Norwell WA Bot] Connection closed (code=${statusCode}, msg=${errMsg})`);
         const loggedOut = statusCode === DisconnectReason.loggedOut || statusCode === 401 || statusCode === 405;
         connState = 'disconnected';
         if (loggedOut) {
@@ -105,17 +116,20 @@ async function startSocket() {
           qrRaw = null;
           qrDataUrl = null;
           try { if (fs.existsSync(AUTH_DIR)) fs.rmSync(AUTH_DIR, { recursive: true, force: true }); } catch {}
-          reconnectTimer = setTimeout(() => startSocket(), 3000);
+          reconnectTimer = setTimeout(() => startSocket(), 8000);
         } else {
           lastError = `${errMsg} (code ${statusCode || 'net'}), reconnecting...`;
-          reconnectTimer = setTimeout(() => startSocket(), 4000);
+          reconnectTimer = setTimeout(() => startSocket(), 5000);
         }
       }
     });
   } catch (err) {
     connState = 'disconnected';
     lastError = err.message || 'Failed to start Baileys socket';
+    console.error('[Norwell WA Bot] startSocket error:', lastError);
     reconnectTimer = setTimeout(() => startSocket(), 8000);
+  } finally {
+    isStarting = false;
   }
 }
 
