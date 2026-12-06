@@ -7,7 +7,8 @@ const {
   default: makeWASocket,
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion
+  fetchLatestBaileysVersion,
+  Browsers
 } = require('@whiskeysockets/baileys');
 
 const PORT = Number(process.env.WA_BOT_PORT || 3001);
@@ -70,7 +71,10 @@ async function startSocket() {
       auth: state,
       logger: pino({ level: 'silent' }),
       printQRInTerminal: true,
-      browser: ['Norwell Operations', 'Chrome', '1.0.0']
+      browser: Browsers.ubuntu('Chrome'),
+      syncFullHistory: false,
+      markOnlineOnConnect: false,
+      connectTimeoutMs: 60000
     });
 
     sock.ev.on('creds.update', saveCreds);
@@ -93,14 +97,17 @@ async function startSocket() {
         lastError = null;
       } else if (connection === 'close') {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
-        const loggedOut = statusCode === DisconnectReason.loggedOut;
+        const errMsg = lastDisconnect?.error?.message || 'Connection closed';
+        const loggedOut = statusCode === DisconnectReason.loggedOut || statusCode === 401 || statusCode === 405;
         connState = 'disconnected';
         if (loggedOut) {
-          lastError = 'Session logged out. Clear auth & scan QR again.';
+          lastError = `WhatsApp rejected session (code ${statusCode || 'unknown'}: ${errMsg}). Cleared auth; retrying fresh QR...`;
           qrRaw = null;
           qrDataUrl = null;
+          try { if (fs.existsSync(AUTH_DIR)) fs.rmSync(AUTH_DIR, { recursive: true, force: true }); } catch {}
+          reconnectTimer = setTimeout(() => startSocket(), 3000);
         } else {
-          lastError = lastDisconnect?.error?.message || 'Connection closed, reconnecting...';
+          lastError = `${errMsg} (code ${statusCode || 'net'}), reconnecting...`;
           reconnectTimer = setTimeout(() => startSocket(), 4000);
         }
       }
