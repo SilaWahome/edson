@@ -1105,8 +1105,9 @@
       }
       const doc = (db.distributors || []).find(u => Number(u.id) === Number(body.doctor_id));
       const aptCode = 'APT-' + new Date().getFullYear() + '-' + Math.random().toString(16).slice(2, 8).toUpperCase();
-      const fee = Math.max(0, Number(body.consultation_fee_usd || 20));
-      const payStatus = String(body.payment_status || 'PENDING').toUpperCase();
+      const fee = body.visit_type === 'VIRTUAL' ? 0 : Math.max(0, Number(body.consultation_fee_usd || 20));
+      const isVirtual = body.visit_type === 'VIRTUAL';
+      const payStatus = isVirtual ? 'FREE' : String(body.payment_status || 'PENDING').toUpperCase();
       if (payStatus === 'PAID' && fee > 0) {
         if (!db.payments) db.payments = [];
         db.payments.unshift({
@@ -1139,6 +1140,8 @@
         reason: body.reason || 'General Medical Consultation',
         consultation_fee_usd: fee,
         payment_status: payStatus,
+        visit_type: isVirtual ? 'VIRTUAL' : 'IN_PERSON',
+        meeting_link: isVirtual ? (body.meeting_link || '') : '',
         status: 'SCHEDULED'
       };
       db.medical_appointments.unshift(apt);

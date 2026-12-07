@@ -3488,6 +3488,7 @@ if ($action === 'event_bookings' && $requestMethod === 'GET') {
 // ================= HOSPITAL / CLINIC MODULE (CONSULTATIONS, APPOINTMENTS, DIAGNOSIS & DISPENSING) =================
 
 if ($action === 'clinic_overview' && $requestMethod === 'GET') {
+    ensureVirtualVisitColumns($pdo);
     $user = getAuthenticatedUser($pdo);
     if (!$user || !isStaffRole($user['role'] ?? '')) {
         respond(['status' => 'error', 'message' => 'Staff authentication required.'], 403);
@@ -3544,7 +3545,16 @@ if ($action === 'clinic_overview' && $requestMethod === 'GET') {
     ]);
 }
 
+function ensureVirtualVisitColumns(PDO $pdo): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try { $pdo->exec("ALTER TABLE medical_appointments ADD COLUMN visit_type VARCHAR(16) NOT NULL DEFAULT 'IN_PERSON'"); } catch (Throwable $e) {}
+    try { $pdo->exec("ALTER TABLE medical_appointments ADD COLUMN meeting_link VARCHAR(255) DEFAULT NULL"); } catch (Throwable $e) {}
+}
+
 if ($action === 'schedule_appointment' && $requestMethod === 'POST') {
+    ensureVirtualVisitColumns($pdo);
     $user = getAuthenticatedUser($pdo);
     $role = strtolower($user['role'] ?? '');
     if (!$user || !in_array($role, ['superadmin', 'admin', 'manager'], true)) {
@@ -3563,6 +3573,16 @@ if ($action === 'schedule_appointment' && $requestMethod === 'POST') {
         $paymentStatus = 'PENDING';
     }
     $notes = trim($input['notes'] ?? '');
+    $visitType = strtoupper(trim($input['visit_type'] ?? 'IN_PERSON')) === 'VIRTUAL' ? 'VIRTUAL' : 'IN_PERSON';
+    $meetingLink = trim($input['meeting_link'] ?? '');
+    if ($visitType === 'VIRTUAL') {
+        // Virtual consultations are free: no fee, no payment record, but still scheduled for the doctor's queue.
+        $feeUsd = 0.0;
+        $paymentStatus = 'FREE';
+        if ($meetingLink !== '' && !preg_match('#^https?://#i', $meetingLink)) {
+            $meetingLink = 'https://' . $meetingLink;
+        }
+    }
 
     if ($patientName === '' || $scheduledAt === '') {
         respond(['status' => 'error', 'message' => 'Patient name and appointment date/time are required.'], 422);
@@ -3595,8 +3615,8 @@ if ($action === 'schedule_appointment' && $requestMethod === 'POST') {
     }
 
     $pdo->prepare("
-        INSERT INTO medical_appointments (appointment_code, patient_name, patient_phone, patient_email, doctor_id, doctor_name, scheduled_at, reason, consultation_fee_usd, payment_reference, payment_status, status, scheduled_by, notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SCHEDULED', ?, ?)
+        INSERT INTO medical_appointments (appointment_code, patient_name, patient_phone, patient_email, doctor_id, doctor_name, scheduled_at, reason, consultation_fee_usd, payment_reference, payment_status, status, scheduled_by, notes, visit_type, meeting_link)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SCHEDULED', ?, ?, ?, ?)
     ")->execute([
         $aptCode,
         $patientName,
@@ -3610,12 +3630,15 @@ if ($action === 'schedule_appointment' && $requestMethod === 'POST') {
         $payRef,
         $paymentStatus,
         $user['name'],
-        $notes
+        $notes,
+        $visitType,
+        $meetingLink !== '' ? $meetingLink : null
     ]);
     $aptId = (int)$pdo->lastInsertId();
 
-    logTelemetry($pdo, 'CLINIC_APPOINTMENT', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Scheduled medical appointment {$aptCode} for {$patientName} with {$doctorName}", 'INFO', ['appointment_id' => $aptId, 'fee_usd' => $feeUsd, 'payment_status' => $paymentStatus]);
-    respond(['status' => 'success', 'id' => $aptId, 'appointment_code' => $aptCode]);
+    $kindLabel = $visitType === 'VIRTUAL' ? 'FREE virtual consultation' : 'medical appointment';
+    logTelemetry($pdo, 'CLINIC_APPOINTMENT', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Scheduled {$kindLabel} {$aptCode} for {$patientName} with {$doctorName}", 'INFO', ['appointment_id' => $aptId, 'fee_usd' => $feeUsd, 'payment_status' => $paymentStatus, 'visit_type' => $visitType]);
+    respond(['status' => 'success', 'id' => $aptId, 'appointment_code' => $aptCode, 'visit_type' => $visitType]);
 }
 
 if ($action === 'update_appointment_status' && $requestMethod === 'POST') {
