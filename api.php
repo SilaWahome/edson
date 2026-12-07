@@ -170,6 +170,45 @@ function canViewFinancialData(?array $user): bool {
     return in_array(strtolower($user['role'] ?? ''), ['superadmin', 'admin', 'manager'], true);
 }
 
+function ensureBackordersTable(PDO $pdo): void {
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $autoInc = $driver === 'sqlite' ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT AUTO_INCREMENT PRIMARY KEY';
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS backorders (
+            id {$autoInc},
+            reference VARCHAR(64) NOT NULL,
+            payment_reference VARCHAR(80) DEFAULT NULL,
+            customer_name VARCHAR(140) NOT NULL,
+            customer_phone VARCHAR(40) DEFAULT NULL,
+            customer_norland_id VARCHAR(40) DEFAULT NULL,
+            product_id INT NOT NULL,
+            product_code VARCHAR(40) NOT NULL,
+            product_name VARCHAR(200) NOT NULL,
+            qty_ordered INT NOT NULL DEFAULT 1,
+            qty_fulfilled INT NOT NULL DEFAULT 0,
+            qty_pending INT NOT NULL DEFAULT 1,
+            unit_price_usd DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+            client_type VARCHAR(32) NOT NULL DEFAULT 'CASH',
+            status VARCHAR(20) NOT NULL DEFAULT 'OPEN',
+            notes TEXT DEFAULT NULL,
+            created_by VARCHAR(120) DEFAULT NULL,
+            fulfilled_by VARCHAR(120) DEFAULT NULL,
+            fulfilled_at VARCHAR(40) DEFAULT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+}
+
+function getPendingBackorderMap(PDO $pdo): array {
+    ensureBackordersTable($pdo);
+    $rows = $pdo->query("SELECT product_id, COALESCE(SUM(qty_pending), 0) AS pending FROM backorders WHERE status = 'OPEN' GROUP BY product_id")->fetchAll();
+    $map = [];
+    foreach ($rows as $r) {
+        $map[(int)$r['product_id']] = (int)$r['pending'];
+    }
+    return $map;
+}
+
 function hasStaffPermission(?array $user, string $perm): bool {
     if (!$user) return false;
     $role = strtolower($user['role'] ?? '');
@@ -1347,26 +1386,35 @@ if ($action === 'products' && $requestMethod === 'GET') {
 
 if ($action === 'inventory_analytics' && $requestMethod === 'GET') {
     $products = $pdo->query("SELECT * FROM products ORDER BY units_sold DESC")->fetchAll();
+    $boMap = getPendingBackorderMap($pdo);
     
     $topSelling = !empty($products) ? $products[0] : null;
     $slowMoving = null;
     $lowStock = [];
     $totalUnits = 0;
     $totalValuation = 0.00;
+    $openBackordersTotal = 0;
 
-    foreach ($products as $p) {
+    foreach ($products as &$p) {
         $qty = (int) $p['stock_quantity'];
         $sold = (int) $p['units_sold'];
         $price = (float) $p['price'];
         $thresh = (int) $p['reorder_threshold'];
+        $pendingBo = (int)($boMap[(int)$p['id']] ?? 0);
+
+        $p['pending_backorders'] = $pendingBo;
+        $p['available_free_stock'] = max(0, $qty - $pendingBo);
+        $p['net_restock_needed'] = max(0, $thresh - ($qty - $pendingBo));
+        $openBackordersTotal += $pendingBo;
 
         $totalUnits += $qty;
         $totalValuation += ($qty * $price);
 
-        if ($qty <= $thresh) {
+        if ($qty <= $thresh || $pendingBo > 0) {
             $lowStock[] = $p;
         }
     }
+    unset($p);
 
     // Slow moving item (lowest units sold with stock on hand)
     $sortedSlow = $products;
@@ -1387,6 +1435,7 @@ if ($action === 'inventory_analytics' && $requestMethod === 'GET') {
         'slow_moving' => $slowMoving,
         'low_stock' => $lowStock,
         'total_units' => $totalUnits,
+        'open_backorders_total' => $openBackordersTotal,
         'total_valuation' => $canViewFin ? round($totalValuation, 2) : null,
         'financial_restricted' => !$canViewFin,
         'products' => $products,
@@ -2078,8 +2127,11 @@ if ($action === 'manual_stock_movement' && $requestMethod === 'POST') {
 
     logTelemetry($pdo, 'BV_TRANSACTION', $actorName, $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$txType}: {$qty}x {$prod['name']} ({$curStock} -> {$newStock}) Ref: {$docRef}", 'SUCCESS', $details);
 
+    $boMap = getPendingBackorderMap($pdo);
+    $prodPendingBo = (int)($boMap[(int)$prod['id']] ?? 0);
     respond([
         'status' => 'success',
+        'pending_backorders' => $prodPendingBo,
         'receipt' => [
             'id' => $txId,
             'document_ref' => $docRef,
@@ -3861,14 +3913,133 @@ if ($action === 'dispense_prescription' && $requestMethod === 'POST') {
 
 // ================= POS COUNTER SALES & NORLAND E-WALLET VARIANCE =================
 
+function commitPosStockAndBackorders(PDO $pdo, array $user, string $ref, string $clientType, string $customerName, string $customerPhone, string $customerNorlandId, string $notes, array $items, bool $allowBackorder = true): array {
+    ensureBackordersTable($pdo);
+    $totalValueUsd = 0.0;
+    $totalUnits = 0;
+    $totalFulfilledNow = 0;
+    $totalBackordered = 0;
+    $summaryNames = [];
+    $firstCode = '';
+
+    foreach ($items as $it) {
+        $prodId = (int)($it['product_id'] ?? 0);
+        $qty = max(1, (int)($it['quantity'] ?? 1));
+        if ($prodId <= 0) continue;
+
+        $pStmt = $pdo->prepare("SELECT id, code, name, price, stock_quantity, reorder_threshold, units_sold FROM products WHERE id = ? LIMIT 1");
+        $pStmt->execute([$prodId]);
+        $prod = $pStmt->fetch();
+        if (!$prod) {
+            throw new Exception("Product #{$prodId} not found.");
+        }
+        $curStock = max(0, (int)$prod['stock_quantity']);
+        $fulfilledNow = min($curStock, $qty);
+        $backorderQty = max(0, $qty - $fulfilledNow);
+
+        if ($backorderQty > 0 && !$allowBackorder) {
+            throw new Exception("Insufficient stock for {$prod['name']}: requested {$qty}, available {$curStock}. Enable Backorder to reserve {$backorderQty} unit(s).");
+        }
+
+        $newStock = $curStock - $fulfilledNow;
+        $newSold = (int)$prod['units_sold'] + $fulfilledNow;
+        $reorder = (int)$prod['reorder_threshold'];
+        $newStatus = $newStock <= 0 ? 'Out of Stock' : ($newStock <= $reorder ? 'Low Stock' : 'In Stock');
+
+        if ($fulfilledNow > 0) {
+            $pdo->prepare("UPDATE products SET stock_quantity = ?, units_sold = ?, status = ? WHERE id = ?")
+                ->execute([$newStock, $newSold, $newStatus, $prod['id']]);
+        }
+
+        $lineVal = (float)$prod['price'] * $qty;
+        $totalValueUsd += $lineVal;
+        $totalUnits += $qty;
+        $totalFulfilledNow += $fulfilledNow;
+        $totalBackordered += $backorderQty;
+        $summaryNames[] = $backorderQty > 0
+            ? "{$qty}x {$prod['name']} ({$fulfilledNow} now, {$backorderQty} BO)"
+            : "{$qty}x {$prod['name']}";
+        if ($firstCode === '') $firstCode = $prod['code'];
+
+        if ($fulfilledNow > 0) {
+            $verifStatus = ($clientType === 'NORLAND_EWALLET') ? 'EWALLET_VARIANCE' : 'APPLIED_TO_LEDGER';
+            $ledgerNote = ($clientType === 'NORLAND_EWALLET')
+                ? "Norland E-Wallet Pickup Variance — Member {$customerName} ({$customerNorlandId}). {$notes}"
+                : "POS {$clientType} Sale — {$customerName}. {$notes}";
+
+            $pdo->prepare("
+                INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json)
+                VALUES ('STOCK_OUT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ")->execute([
+                $prod['id'],
+                $prod['code'],
+                $prod['name'],
+                $fulfilledNow,
+                $ref,
+                $fulfilledNow,
+                $fulfilledNow,
+                $verifStatus,
+                $user['name'] . ' (POS)',
+                json_encode([
+                    'notes' => trim($ledgerNote),
+                    'client_type' => $clientType,
+                    'customer_norland_id' => $customerNorlandId,
+                    'stock_value_usd' => round((float)$prod['price'] * $fulfilledNow, 2),
+                    'previous_stock' => $curStock,
+                    'new_stock' => $newStock,
+                    'backorder_qty' => $backorderQty
+                ])
+            ]);
+        }
+
+        if ($backorderQty > 0) {
+            $boRef = 'BO-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+            $pdo->prepare("
+                INSERT INTO backorders (reference, payment_reference, customer_name, customer_phone, customer_norland_id, product_id, product_code, product_name, qty_ordered, qty_fulfilled, qty_pending, unit_price_usd, client_type, status, notes, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?)
+            ")->execute([
+                $boRef,
+                $ref,
+                $customerName,
+                $customerPhone,
+                $customerNorlandId,
+                $prod['id'],
+                $prod['code'],
+                $prod['name'],
+                $qty,
+                $fulfilledNow,
+                $backorderQty,
+                (float)$prod['price'],
+                $clientType,
+                $notes,
+                $user['name']
+            ]);
+        }
+    }
+
+    if ($totalUnits <= 0) {
+        throw new Exception('No valid products selected.');
+    }
+
+    return [
+        'total_value_usd' => round($totalValueUsd, 2),
+        'total_units' => $totalUnits,
+        'fulfilled_now' => $totalFulfilledNow,
+        'backordered_units' => $totalBackordered,
+        'summary_names' => $summaryNames,
+        'first_code' => $firstCode
+    ];
+}
+
 if ($action === 'pos_summary' && $requestMethod === 'GET') {
     $user = getAuthenticatedUser($pdo);
     if (!$user || (!hasStaffPermission($user, 'inventory') && !hasStaffPermission($user, 'orders'))) {
         respond(['status' => 'error', 'message' => 'Manager or Inventory access required for POS.'], 403);
     }
+    ensureBackordersTable($pdo);
 
-    $cashSalesUsd = (float)$pdo->query("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE item_type = 'pos_cash' AND status = 'COMPLETED'")->fetchColumn();
-    $ewalletRows = $pdo->query("SELECT * FROM payments WHERE item_type IN ('pos_cash', 'pos_ewallet_variance') ORDER BY id DESC LIMIT 80")->fetchAll();
+    $cashSalesUsd = (float)$pdo->query("SELECT COALESCE(SUM(amount_usd), 0) FROM payments WHERE item_type IN ('pos_cash', 'pos_iotec_momo') AND status = 'COMPLETED'")->fetchColumn();
+    $ewalletRows = $pdo->query("SELECT * FROM payments WHERE item_type IN ('pos_cash', 'pos_iotec_momo', 'pos_ewallet_variance') AND status = 'COMPLETED' ORDER BY id DESC LIMIT 80")->fetchAll();
 
     $ewalletVarianceUsd = 0.0;
     $ewalletUnits = 0;
@@ -3879,6 +4050,10 @@ if ($action === 'pos_summary' && $requestMethod === 'GET') {
         $row['ewallet_stock_value_usd'] = (float)($meta['ewallet_stock_value_usd'] ?? 0);
         $row['customer_norland_id'] = $meta['customer_norland_id'] ?? '';
         $row['notes'] = $meta['notes'] ?? '';
+        $row['cash_denominations'] = $meta['cash_denominations'] ?? null;
+        $row['cash_tendered_ugx'] = (int)($meta['cash_tendered_ugx'] ?? 0);
+        $row['change_due_ugx'] = (int)($meta['change_due_ugx'] ?? 0);
+        $row['backordered_units'] = (int)($meta['backordered_units'] ?? 0);
         if ($row['item_type'] === 'pos_ewallet_variance') {
             $ewalletCount++;
             $ewalletVarianceUsd += $row['ewallet_stock_value_usd'];
@@ -3889,6 +4064,14 @@ if ($action === 'pos_summary' && $requestMethod === 'GET') {
     }
     unset($row);
 
+    $openBackorders = $pdo->query("
+        SELECT b.*, COALESCE(p.stock_quantity, 0) AS current_shelf_stock
+        FROM backorders b
+        LEFT JOIN products p ON p.id = b.product_id
+        WHERE b.status = 'OPEN'
+        ORDER BY b.id DESC
+    ")->fetchAll();
+
     $canViewFin = canViewFinancialData($user);
     respond([
         'status' => 'success',
@@ -3898,8 +4081,11 @@ if ($action === 'pos_summary' && $requestMethod === 'GET') {
             'cash_sales_count' => $cashCount,
             'ewallet_variance_usd' => $canViewFin ? round($ewalletVarianceUsd, 2) : null,
             'ewallet_pickups_count' => $ewalletCount,
-            'ewallet_units_picked_up' => $ewalletUnits
+            'ewallet_units_picked_up' => $ewalletUnits,
+            'open_backorders_count' => count($openBackorders),
+            'open_backorders_units' => array_sum(array_map(fn($b) => (int)$b['qty_pending'], $openBackorders))
         ],
+        'open_backorders' => $openBackorders,
         'recent_pos_sales' => $canViewFin ? $ewalletRows : []
     ]);
 }
@@ -3911,104 +4097,157 @@ if ($action === 'pos_checkout' && $requestMethod === 'POST') {
     }
 
     $clientType = strtoupper(trim($input['client_type'] ?? 'CASH'));
-    if (!in_array($clientType, ['CASH', 'NORLAND_EWALLET'], true)) {
-        respond(['status' => 'error', 'message' => 'Client type must be CASH or NORLAND_EWALLET.'], 422);
+    if (!in_array($clientType, ['CASH', 'IOTEC_MOMO', 'NORLAND_EWALLET'], true)) {
+        respond(['status' => 'error', 'message' => 'Client type must be CASH, IOTEC_MOMO, or NORLAND_EWALLET.'], 422);
     }
 
-    $customerName = trim($input['customer_name'] ?? 'Walk-in Client');
+    $customerName = trim($input['customer_name'] ?? 'Walk-in Client') ?: 'Walk-in Client';
     $customerPhone = trim($input['customer_phone'] ?? '');
     $customerNorlandId = trim($input['customer_norland_id'] ?? '');
     $notes = trim($input['notes'] ?? '');
+    $allowBackorder = !isset($input['allow_backorder']) || !empty($input['allow_backorder']);
     $items = is_array($input['items'] ?? null) ? $input['items'] : [];
+    $cashDenoms = is_array($input['cash_denominations'] ?? null) ? $input['cash_denominations'] : null;
+    $cashTenderedUgx = max(0, (int)($input['cash_tendered_ugx'] ?? 0));
+    $changeDueUgx = (int)($input['change_due_ugx'] ?? 0);
 
-    if ($customerName === '') $customerName = 'Walk-in Client';
     if ($clientType === 'NORLAND_EWALLET' && $customerNorlandId === '') {
-        respond(['status' => 'error', 'message' => 'Norland Member ID is required for Norland E-Wallet stock pickup (to track product variance).'], 422);
+        respond(['status' => 'error', 'message' => 'Norland Member ID is required for Norland E-Wallet stock pickup.'], 422);
+    }
+    if ($clientType === 'IOTEC_MOMO' && $customerPhone === '') {
+        respond(['status' => 'error', 'message' => 'Client Mobile Money phone number (+256...) is required for ioTec prompt.'], 422);
     }
     if (empty($items)) {
         respond(['status' => 'error', 'message' => 'Add at least one product to the POS cart.'], 422);
     }
 
-    $pdo->beginTransaction();
-    try {
-        $totalValueUsd = 0.0;
-        $totalUnits = 0;
-        $summaryNames = [];
+    // Handle ioTec Mobile Money STK Push Prompt before deducting stock
+    if ($clientType === 'IOTEC_MOMO') {
+        $calcUsd = 0.0;
+        $calcUnits = 0;
+        $names = [];
         $firstCode = '';
-        $ref = ($clientType === 'NORLAND_EWALLET' ? 'POS-EWALLET-' : 'POS-CASH-') . strtoupper(bin2hex(random_bytes(4)));
-
         foreach ($items as $it) {
-            $prodId = (int)($it['product_id'] ?? 0);
-            $qty = max(1, (int)($it['quantity'] ?? 1));
-            if ($prodId <= 0) continue;
-
-            $pStmt = $pdo->prepare("SELECT id, code, name, price, stock_quantity, reorder_threshold, units_sold FROM products WHERE id = ? LIMIT 1");
-            $pStmt->execute([$prodId]);
-            $prod = $pStmt->fetch();
-            if (!$prod) {
-                throw new Exception("Product #{$prodId} not found.");
+            $pid = (int)($it['product_id'] ?? 0);
+            $q = max(1, (int)($it['quantity'] ?? 1));
+            $stP = $pdo->prepare("SELECT id, code, name, price, stock_quantity FROM products WHERE id = ? LIMIT 1");
+            $stP->execute([$pid]);
+            $pr = $stP->fetch();
+            if (!$pr) respond(['status' => 'error', 'message' => "Product #{$pid} not found."], 404);
+            if (!$allowBackorder && (int)$pr['stock_quantity'] < $q) {
+                respond(['status' => 'error', 'message' => "Insufficient stock for {$pr['name']} (available: {$pr['stock_quantity']}). Enable Backorder to continue."], 422);
             }
-            $curStock = (int)$prod['stock_quantity'];
-            if ($curStock < $qty) {
-                throw new Exception("Insufficient stock for {$prod['name']}: requested {$qty}, available {$curStock}.");
+            $calcUsd += (float)$pr['price'] * $q;
+            $calcUnits += $q;
+            $names[] = "{$q}x {$pr['name']}";
+            if ($firstCode === '') $firstCode = $pr['code'];
+        }
+        $calcUsd = round($calcUsd, 2);
+        $fx = getLatestUsdUgxRate(false);
+        $ugxAmount = max(500, (int)round($calcUsd * (float)($fx['rate'] ?? 4350)));
+        $ref = 'POS-IOTEC-' . strtoupper(bin2hex(random_bytes(4)));
+
+        $ioCid = defined('IOTECH_CLIENT_ID') ? IOTECH_CLIENT_ID : '';
+        $ioSec = defined('IOTECH_CLIENT_SECRET') ? IOTECH_CLIENT_SECRET : '';
+        $ioBase = rtrim(defined('IOTECH_API_BASE') ? IOTECH_API_BASE : 'https://pay.iotec.io/api', '/');
+        $ioWallet = defined('IOTECH_WALLET_ID') ? IOTECH_WALLET_ID : '';
+        $isDemo = isDemoGatewayCredential($ioCid) || isDemoGatewayCredential($ioSec);
+        $formattedPhone = formatUgandanPhoneNumber($customerPhone);
+        $iotecResp = ['demo' => $isDemo];
+
+        if (!$isDemo) {
+            $tokenRes = getIotecAccessToken();
+            if (!$tokenRes['ok']) {
+                respond(['status' => 'error', 'message' => $tokenRes['error']], 502);
             }
-
-            $newStock = $curStock - $qty;
-            $newSold = (int)$prod['units_sold'] + $qty;
-            $reorder = (int)$prod['reorder_threshold'];
-            $newStatus = $newStock <= 0 ? 'Out of Stock' : ($newStock <= $reorder ? 'Low Stock' : 'In Stock');
-
-            $pdo->prepare("UPDATE products SET stock_quantity = ?, units_sold = ?, status = ? WHERE id = ?")
-                ->execute([$newStock, $newSold, $newStatus, $prod['id']]);
-
-            $lineVal = (float)$prod['price'] * $qty;
-            $totalValueUsd += $lineVal;
-            $totalUnits += $qty;
-            $summaryNames[] = "{$qty}x {$prod['name']}";
-            if ($firstCode === '') $firstCode = $prod['code'];
-
-            $verifStatus = ($clientType === 'NORLAND_EWALLET') ? 'EWALLET_VARIANCE' : 'APPLIED_TO_LEDGER';
-            $ledgerNote = ($clientType === 'NORLAND_EWALLET')
-                ? "Norland E-Wallet Pickup Variance (\${$lineVal} USD NOT paid to shop) — Member {$customerName} ({$customerNorlandId}). {$notes}"
-                : "POS Cash Sale (\${$lineVal} USD paid to shop) — {$customerName}. {$notes}";
-
-            $pdo->prepare("
-                INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json)
-                VALUES ('STOCK_OUT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ")->execute([
-                $prod['id'],
-                $prod['code'],
-                $prod['name'],
-                $qty,
-                $ref,
-                $qty,
-                $qty,
-                $user['name'] . ' (POS)',
-                $verifStatus,
-                json_encode([
-                    'notes' => trim($ledgerNote),
-                    'client_type' => $clientType,
-                    'customer_norland_id' => $customerNorlandId,
-                    'stock_value_usd' => round($lineVal, 2),
-                    'previous_stock' => $curStock,
-                    'new_stock' => $newStock
-                ])
+            $payload = [
+                'category' => 'MobileMoney',
+                'currency' => 'UGX',
+                'walletId' => $ioWallet,
+                'externalId' => $ref,
+                'payer' => $formattedPhone,
+                'payerName' => $customerName,
+                'payerNote' => 'Norwell POS: ' . mb_substr(implode(', ', $names), 0, 50),
+                'amount' => $ugxAmount,
+                'payeeNote' => 'Norwell POS Counter',
+                'transactionChargesCategory' => 'ChargeWallet',
+            ];
+            $ch = curl_init($ioBase . '/collections/collect');
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Authorization: Bearer ' . $tokenRes['access_token'],
+                'Content-Type: application/json',
+                'Accept: application/json',
             ]);
+            $res = curl_exec($ch);
+            $curlErr = curl_error($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($curlErr || $res === false) {
+                respond(['status' => 'error', 'message' => 'Unable to reach ioTec Pay gateway: ' . $curlErr], 502);
+            }
+            $parsed = json_decode($res ?: '{}', true);
+            if ($httpCode >= 400) {
+                $errMsg = $parsed['message'] ?? $parsed['title'] ?? ('HTTP ' . $httpCode);
+                respond(['status' => 'error', 'message' => 'ioTec prompt failed: ' . $errMsg], 400);
+            }
+            $iotecResp = $parsed;
         }
-
-        if ($totalUnits <= 0) {
-            throw new Exception('No valid products selected.');
-        }
-
-        $isEwallet = ($clientType === 'NORLAND_EWALLET');
-        $cashCollected = $isEwallet ? 0.00 : round($totalValueUsd, 2);
-        $gateway = $isEwallet ? 'norland_ewallet' : 'pos_cash';
-        $method = $isEwallet ? 'ewallet_pickup' : 'cash';
-        $itemType = $isEwallet ? 'pos_ewallet_variance' : 'pos_cash';
 
         $pdo->prepare("
             INSERT INTO payments (reference, gateway, payment_method, item_type, amount_usd, currency, customer_name, customer_email, customer_phone, product_code, product_name, quantity, status, delivery_status, raw_response)
-            VALUES (?, ?, ?, ?, ?, 'USD', ?, 'pos-counter@norwell.com', ?, ?, ?, ?, 'COMPLETED', 'DELIVERED', ?)
+            VALUES (?, 'iotech', 'mobile_money', 'pos_iotec_momo', ?, 'USD', ?, 'pos-counter@norwell.com', ?, ?, ?, ?, 'PENDING', 'PENDING', ?)
+        ")->execute([
+            $ref,
+            $calcUsd,
+            $customerName,
+            $formattedPhone,
+            $firstCode,
+            implode(', ', $names),
+            $calcUnits,
+            json_encode([
+                'client_type' => 'IOTEC_MOMO',
+                'amount_ugx' => $ugxAmount,
+                'allow_backorder' => $allowBackorder,
+                'items' => $items,
+                'notes' => $notes,
+                'initiated_by' => $user['name'],
+                'iotec_response' => $iotecResp
+            ])
+        ]);
+
+        logTelemetry($pdo, 'POS_IOTEC_PROMPT', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Dispatched POS ioTec Mobile Money prompt {$ref} (UGX " . number_format($ugxAmount) . ") to {$formattedPhone}", 'INFO', ['reference' => $ref, 'amount_ugx' => $ugxAmount, 'phone' => $formattedPhone]);
+
+        respond([
+            'status' => 'pending_iotec',
+            'reference' => $ref,
+            'amount_usd' => $calcUsd,
+            'amount_ugx' => $ugxAmount,
+            'phone' => $formattedPhone,
+            'is_demo' => $isDemo,
+            'message' => "Mobile Money prompt for UGX " . number_format($ugxAmount) . " sent to {$formattedPhone}. Waiting for client PIN..."
+        ]);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $ref = ($clientType === 'NORLAND_EWALLET' ? 'POS-EWALLET-' : 'POS-CASH-') . strtoupper(bin2hex(random_bytes(4)));
+        $commit = commitPosStockAndBackorders($pdo, $user, $ref, $clientType, $customerName, $customerPhone, $customerNorlandId, $notes, $items, $allowBackorder);
+
+        $isEwallet = ($clientType === 'NORLAND_EWALLET');
+        $cashCollected = $isEwallet ? 0.00 : $commit['total_value_usd'];
+        $gateway = $isEwallet ? 'norland_ewallet' : 'pos_cash';
+        $method = $isEwallet ? 'ewallet_pickup' : 'cash';
+        $itemType = $isEwallet ? 'pos_ewallet_variance' : 'pos_cash';
+        $delivStatus = $commit['backordered_units'] > 0 ? 'PARTIAL_BACKORDER' : 'DELIVERED';
+
+        $pdo->prepare("
+            INSERT INTO payments (reference, gateway, payment_method, item_type, amount_usd, currency, customer_name, customer_email, customer_phone, product_code, product_name, quantity, status, delivery_status, raw_response)
+            VALUES (?, ?, ?, ?, ?, 'USD', ?, 'pos-counter@norwell.com', ?, ?, ?, ?, 'COMPLETED', ?, ?)
         ")->execute([
             $ref,
             $gateway,
@@ -4017,14 +4256,20 @@ if ($action === 'pos_checkout' && $requestMethod === 'POST') {
             $cashCollected,
             $customerName,
             $customerPhone,
-            $firstCode,
-            implode(', ', $summaryNames),
-            $totalUnits,
+            $commit['first_code'],
+            implode(', ', $commit['summary_names']),
+            $commit['total_units'],
+            $delivStatus,
             json_encode([
                 'client_type' => $clientType,
                 'customer_norland_id' => $customerNorlandId,
-                'ewallet_stock_value_usd' => $isEwallet ? round($totalValueUsd, 2) : 0.0,
+                'ewallet_stock_value_usd' => $isEwallet ? $commit['total_value_usd'] : 0.0,
                 'cash_collected_usd' => $cashCollected,
+                'cash_denominations' => $cashDenoms,
+                'cash_tendered_ugx' => $cashTenderedUgx,
+                'change_due_ugx' => $changeDueUgx,
+                'fulfilled_now' => $commit['fulfilled_now'],
+                'backordered_units' => $commit['backordered_units'],
                 'cleared_by' => $user['name'],
                 'notes' => $notes
             ])
@@ -4032,22 +4277,218 @@ if ($action === 'pos_checkout' && $requestMethod === 'POST') {
 
         $pdo->commit();
 
+        $boSuffix = $commit['backordered_units'] > 0 ? " ({$commit['fulfilled_now']} fulfilled now, {$commit['backordered_units']} placed on BACKORDER)" : "";
+        $denomSuffix = ($clientType === 'CASH' && $cashTenderedUgx > 0) ? (" • Cash Tendered: UGX " . number_format($cashTenderedUgx) . ", Change: UGX " . number_format(max(0, $changeDueUgx))) : "";
         logTelemetry($pdo, $isEwallet ? 'POS_EWALLET_VARIANCE' : 'POS_CASH_SALE', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
             $isEwallet
-                ? "POS E-Wallet Variance {$ref}: {$totalUnits} units (\${$totalValueUsd} stock value) picked up by {$customerName} ({$customerNorlandId}) — \$0 cash paid to shop"
-                : "POS Cash Sale {$ref}: {$totalUnits} units (\${$cashCollected} USD paid to shop) to {$customerName}",
+                ? "POS E-Wallet Variance {$ref}: {$commit['total_units']} units (\${$commit['total_value_usd']} stock value) by {$customerName} ({$customerNorlandId}){$boSuffix}"
+                : "POS Cash Sale {$ref}: {$commit['total_units']} units (\${$cashCollected} USD) to {$customerName}{$boSuffix}{$denomSuffix}",
             $isEwallet ? 'WARNING' : 'SUCCESS',
-            ['reference' => $ref, 'client_type' => $clientType, 'stock_value_usd' => round($totalValueUsd, 2), 'cash_collected_usd' => $cashCollected]
+            ['reference' => $ref, 'client_type' => $clientType, 'stock_value_usd' => $commit['total_value_usd'], 'cash_collected_usd' => $cashCollected, 'backordered_units' => $commit['backordered_units'], 'cash_denominations' => $cashDenoms]
         );
 
         respond([
             'status' => 'success',
             'reference' => $ref,
             'client_type' => $clientType,
-            'total_units' => $totalUnits,
-            'total_stock_value_usd' => round($totalValueUsd, 2),
+            'total_units' => $commit['total_units'],
+            'fulfilled_now' => $commit['fulfilled_now'],
+            'backordered_units' => $commit['backordered_units'],
+            'total_stock_value_usd' => $commit['total_value_usd'],
             'cash_collected_usd' => $cashCollected,
-            'ewallet_variance_usd' => $isEwallet ? round($totalValueUsd, 2) : 0.0
+            'ewallet_variance_usd' => $isEwallet ? $commit['total_value_usd'] : 0.0
+        ]);
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        respond(['status' => 'error', 'message' => $e->getMessage()], 422);
+    }
+}
+
+if ($action === 'pos_verify_iotec' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || (!hasStaffPermission($user, 'inventory') && !hasStaffPermission($user, 'orders'))) {
+        respond(['status' => 'error', 'message' => 'POS permission required.'], 403);
+    }
+    $ref = trim($input['reference'] ?? '');
+    $manualConfirm = !empty($input['manual_confirm']);
+    if ($ref === '') respond(['status' => 'error', 'message' => 'Payment reference is required.'], 422);
+
+    $st = $pdo->prepare("SELECT * FROM payments WHERE reference = ? LIMIT 1");
+    $st->execute([$ref]);
+    $payment = $st->fetch();
+    if (!$payment) respond(['status' => 'error', 'message' => 'POS payment session not found.'], 404);
+    if ($payment['status'] === 'COMPLETED') {
+        $meta = json_decode($payment['raw_response'] ?? '{}', true) ?: [];
+        respond(['status' => 'success', 'payment_state' => 'COMPLETED', 'reference' => $ref, 'backordered_units' => (int)($meta['backordered_units'] ?? 0)]);
+    }
+
+    $meta = json_decode($payment['raw_response'] ?? '{}', true) ?: [];
+    $ioCid = defined('IOTECH_CLIENT_ID') ? IOTECH_CLIENT_ID : '';
+    $ioSec = defined('IOTECH_CLIENT_SECRET') ? IOTECH_CLIENT_SECRET : '';
+    $ioBase = rtrim(defined('IOTECH_API_BASE') ? IOTECH_API_BASE : 'https://pay.iotec.io/api', '/');
+    $isDemo = isDemoGatewayCredential($ioCid) || isDemoGatewayCredential($ioSec);
+
+    $verified = false;
+    $failed = false;
+
+    if ($manualConfirm) {
+        $verified = true;
+        $meta['manual_confirmed_by'] = $user['name'];
+    } elseif (!$isDemo) {
+        $tokenRes = getIotecAccessToken();
+        if ($tokenRes['ok']) {
+            $ioResp = $meta['iotec_response'] ?? [];
+            $reqId = $ioResp['id'] ?? $ioResp['requestId'] ?? null;
+            $statusUrl = $reqId
+                ? ($ioBase . '/collections/status/' . rawurlencode($reqId))
+                : ($ioBase . '/collections/external-id/' . rawurlencode($ref));
+            $ch = curl_init($statusUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Authorization: Bearer ' . $tokenRes['access_token'],
+                'Accept: application/json',
+            ]);
+            $res = curl_exec($ch);
+            curl_close($ch);
+            $parsed = json_decode($res ?: '{}', true);
+            $meta['iotec_last_check'] = $parsed;
+            $ioStatus = strtolower($parsed['status'] ?? '');
+            if (in_array($ioStatus, ['success', 'succeeded', 'completed', 'successful'], true)) {
+                $verified = true;
+            } elseif (in_array($ioStatus, ['failed', 'rejected', 'cancelled'], true)) {
+                $failed = true;
+            }
+        }
+    }
+
+    if ($failed) {
+        $pdo->prepare("UPDATE payments SET status = 'FAILED', raw_response = ? WHERE reference = ?")
+            ->execute([json_encode($meta), $ref]);
+        respond(['status' => 'success', 'payment_state' => 'FAILED', 'message' => 'Client cancelled or Mobile Money prompt failed.']);
+    }
+
+    if (!$verified) {
+        respond(['status' => 'success', 'payment_state' => 'PENDING', 'is_demo' => $isDemo]);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $commit = commitPosStockAndBackorders(
+            $pdo,
+            $user,
+            $ref,
+            'IOTEC_MOMO',
+            $payment['customer_name'] ?: 'Walk-in Client',
+            $payment['customer_phone'] ?: '',
+            '',
+            (string)($meta['notes'] ?? ''),
+            is_array($meta['items'] ?? null) ? $meta['items'] : [],
+            !isset($meta['allow_backorder']) || !empty($meta['allow_backorder'])
+        );
+        $meta['fulfilled_now'] = $commit['fulfilled_now'];
+        $meta['backordered_units'] = $commit['backordered_units'];
+        $meta['cleared_by'] = $user['name'];
+        $delivStatus = $commit['backordered_units'] > 0 ? 'PARTIAL_BACKORDER' : 'DELIVERED';
+
+        $pdo->prepare("UPDATE payments SET status = 'COMPLETED', delivery_status = ?, product_name = ?, raw_response = ? WHERE reference = ?")
+            ->execute([$delivStatus, implode(', ', $commit['summary_names']), json_encode($meta), $ref]);
+        $pdo->commit();
+
+        logTelemetry($pdo, 'POS_IOTEC_SALE', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "POS ioTec MoMo Sale Cleared {$ref}: {$commit['total_units']} units (\${$commit['total_value_usd']} USD) from {$payment['customer_phone']}", 'SUCCESS', ['reference' => $ref, 'backordered_units' => $commit['backordered_units']]);
+
+        respond([
+            'status' => 'success',
+            'payment_state' => 'COMPLETED',
+            'reference' => $ref,
+            'fulfilled_now' => $commit['fulfilled_now'],
+            'backordered_units' => $commit['backordered_units'],
+            'cash_collected_usd' => $commit['total_value_usd']
+        ]);
+    } catch (Exception $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        respond(['status' => 'error', 'message' => $e->getMessage()], 422);
+    }
+}
+
+if ($action === 'fulfill_backorder' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || (!hasStaffPermission($user, 'inventory') && !hasStaffPermission($user, 'orders'))) {
+        respond(['status' => 'error', 'message' => 'Inventory or POS permission required to fulfill backorders.'], 403);
+    }
+    ensureBackordersTable($pdo);
+    $boId = (int)($input['backorder_id'] ?? 0);
+    if ($boId <= 0) respond(['status' => 'error', 'message' => 'Backorder ID required.'], 422);
+
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare("SELECT * FROM backorders WHERE id = ? LIMIT 1");
+        $st->execute([$boId]);
+        $bo = $st->fetch();
+        if (!$bo) throw new Exception('Backorder not found.');
+        if ($bo['status'] !== 'OPEN' || (int)$bo['qty_pending'] <= 0) {
+            throw new Exception('This backorder is already fulfilled.');
+        }
+
+        $pSt = $pdo->prepare("SELECT id, code, name, stock_quantity, reorder_threshold, units_sold FROM products WHERE id = ? LIMIT 1");
+        $pSt->execute([$bo['product_id']]);
+        $prod = $pSt->fetch();
+        if (!$prod) throw new Exception('Product not found in catalog.');
+
+        $curStock = (int)$prod['stock_quantity'];
+        if ($curStock <= 0) {
+            throw new Exception("Cannot fulfill backorder yet: {$prod['name']} has 0 units on shelf. Restock first.");
+        }
+
+        $reqQty = isset($input['quantity']) && (int)$input['quantity'] > 0 ? (int)$input['quantity'] : (int)$bo['qty_pending'];
+        $fulfillQty = min($curStock, (int)$bo['qty_pending'], $reqQty);
+
+        $newStock = $curStock - $fulfillQty;
+        $newSold = (int)$prod['units_sold'] + $fulfillQty;
+        $reorder = (int)$prod['reorder_threshold'];
+        $newProdStatus = $newStock <= 0 ? 'Out of Stock' : ($newStock <= $reorder ? 'Low Stock' : 'In Stock');
+
+        $pdo->prepare("UPDATE products SET stock_quantity = ?, units_sold = ?, status = ? WHERE id = ?")
+            ->execute([$newStock, $newSold, $newProdStatus, $prod['id']]);
+
+        $newFulfilled = (int)$bo['qty_fulfilled'] + $fulfillQty;
+        $newPending = max(0, (int)$bo['qty_pending'] - $fulfillQty);
+        $newBoStatus = $newPending === 0 ? 'FULFILLED' : 'OPEN';
+
+        $pdo->prepare("UPDATE backorders SET qty_fulfilled = ?, qty_pending = ?, status = ?, fulfilled_by = ?, fulfilled_at = ? WHERE id = ?")
+            ->execute([$newFulfilled, $newPending, $newBoStatus, $user['name'], date('Y-m-d H:i:s'), $boId]);
+
+        $pdo->prepare("
+            INSERT INTO inventory_transactions (transaction_type, product_id, product_code, product_name, quantity, document_ref, declared_qty, ocr_detected_qty, verification_status, verified_by, ocr_details_json)
+            VALUES ('STOCK_OUT', ?, ?, ?, ?, ?, ?, ?, 'APPLIED_TO_LEDGER', ?, ?)
+        ")->execute([
+            $prod['id'],
+            $prod['code'],
+            $prod['name'],
+            $fulfillQty,
+            $bo['reference'],
+            $fulfillQty,
+            $fulfillQty,
+            $user['name'] . ' (Backorder Release)',
+            json_encode([
+                'notes' => "Fulfilled {$fulfillQty}x backordered {$prod['name']} for {$bo['customer_name']} (Ref {$bo['reference']})",
+                'previous_stock' => $curStock,
+                'new_stock' => $newStock,
+                'remaining_backorder' => $newPending
+            ])
+        ]);
+
+        $pdo->commit();
+        logTelemetry($pdo, 'BACKORDER_FULFILLED', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Fulfilled {$fulfillQty}x {$prod['name']} for {$bo['customer_name']} ({$bo['reference']}) • Remaining owed: {$newPending}", 'SUCCESS', ['backorder_id' => $boId, 'fulfilled_qty' => $fulfillQty, 'remaining_pending' => $newPending]);
+
+        respond([
+            'status' => 'success',
+            'fulfilled_qty' => $fulfillQty,
+            'remaining_pending' => $newPending,
+            'backorder_status' => $newBoStatus,
+            'message' => $newPending === 0
+                ? "Backorder {$bo['reference']} fully fulfilled ({$fulfillQty}x {$prod['name']} released)!"
+                : "Released {$fulfillQty}x {$prod['name']} ({$newPending} still pending on backorder)."
         ]);
     } catch (Exception $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -4993,12 +5434,15 @@ if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
 
         logTelemetry($pdo, $txType, $actorLabel, null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "{$actorLabel} recorded {$txType} {$qty}x {$prod['name']} ({$prod['code']}) • {$curStock} → {$newStock} • {$note}", 'SUCCESS', ['product_id' => $prod['id'], 'qty' => $qty, 'new_stock' => $newStock, 'source' => 'whatsapp']);
 
+        $boMap = getPendingBackorderMap($pdo);
+        $boPending = (int)($boMap[(int)$prod['id']] ?? 0);
+        $boNote = (!$isOut && $boPending > 0) ? "\n• ⚠️ *Open Backorders:* {$boPending} unit(s) owed to clients — fulfill in POS!" : "";
         $verb = $isOut ? 'Deducted (-)' : 'Added (+)';
         $reply = ($isOut ? "📉 *Stock Deducted via WhatsApp*" : "✅ *Stock Added via WhatsApp*") . "\n"
             . "• Product: *{$prod['name']}* ({$prod['code']})\n"
             . "• {$verb}: *{$qty} unit(s)*\n"
             . "• Balance: {$curStock} → *{$newStock} unit(s)* ({$newStatus})\n"
-            . "• Ref: `{$docRef}` • Logged to Inventory & DataLogs";
+            . "• Ref: `{$docRef}` • Logged to Inventory & DataLogs" . $boNote;
         respond(['status' => 'success', 'reply' => $reply]);
     }
 

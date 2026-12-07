@@ -104,9 +104,12 @@
     }
 
     @media print {
-      @page { size: auto; margin: 12mm; }
-      body {
+      @page { size: A4 portrait; margin: 8mm 10mm; }
+      html, body {
+        width: 210mm;
         background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
@@ -119,19 +122,65 @@
         position: static !important;
         background: transparent !important;
         padding: 0 !important;
+        margin: 0 !important;
         display: block !important;
         inset: auto !important;
         overflow: visible !important;
       }
       #stockin-print-sheet {
-        max-width: 100% !important;
-        width: 100% !important;
+        box-sizing: border-box !important;
+        width: 190mm !important;
+        max-width: 190mm !important;
         max-height: none !important;
         overflow: visible !important;
         box-shadow: none !important;
         border: none !important;
+        border-radius: 0 !important;
         padding: 0 !important;
-        margin: 0 !important;
+        margin: 0 auto !important;
+        font-size: 9.5px !important;
+        line-height: 1.25 !important;
+      }
+      #stockin-print-sheet > * + * {
+        margin-top: 6px !important;
+      }
+      #stockin-print-sheet img {
+        height: 30px !important;
+      }
+      #stockin-print-sheet h2 {
+        font-size: 11.5px !important;
+        margin: 2px 0 !important;
+      }
+      #stockin-print-sheet .a4-meta-grid {
+        padding: 5px 8px !important;
+        font-size: 9px !important;
+        gap: 6px !important;
+      }
+      #stockin-print-sheet table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        table-layout: fixed !important;
+        font-size: 9px !important;
+      }
+      #stockin-print-sheet thead {
+        display: table-header-group !important;
+      }
+      #stockin-print-sheet tr {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      #stockin-print-sheet th,
+      #stockin-print-sheet td {
+        padding: 2.5px 5px !important;
+        border: 1px solid #94a3b8 !important;
+        line-height: 1.2 !important;
+        word-wrap: break-word !important;
+      }
+      #stockin-print-sheet .a4-signatures {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        padding-top: 10px !important;
+        font-size: 9px !important;
       }
       #stock-receipt-modal .no-print,
       #stockin-print-modal .print\:hidden {
@@ -1714,11 +1763,11 @@
           </div>
 
           <!-- POS KPI CARDS -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Cash Sales Paid To Shop</span>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Cash &amp; ioTec Paid To Shop</span>
               <p id="pos-cash-usd" class="text-2xl font-black text-emerald-700 mt-1">$0.00</p>
-              <p id="pos-cash-count" class="text-[11px] text-slate-500 mt-1">0 cash transactions</p>
+              <p id="pos-cash-count" class="text-[11px] text-slate-500 mt-1">0 paid transactions</p>
             </div>
             <div class="bg-amber-50/70 rounded-2xl border-2 border-amber-300 p-5 shadow-sm">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Norland E-Wallet Stock Variance</span>
@@ -1730,35 +1779,56 @@
               <p id="pos-ewallet-units" class="text-2xl font-black text-slate-900 mt-1">0 Units</p>
               <p class="text-[11px] text-slate-500 mt-1">Reconcile with Norland HQ</p>
             </div>
+            <div class="bg-rose-50/70 rounded-2xl border border-rose-200 p-5 shadow-sm">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Open Backorders (Owed)</span>
+              <p id="pos-backorders-units" class="text-2xl font-black text-rose-700 mt-1">0 Units</p>
+              <p id="pos-backorders-sub" class="text-[11px] text-rose-600 mt-1">Priority restock allocation</p>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <!-- LEFT: PRODUCT PICKER -->
             <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-extrabold text-slate-900">1. Select Products from Warehouse Stock</h3>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">1. Select Products (In-Stock or Backorder)</h3>
+                  <p class="text-[11px] text-slate-500">0-stock or excess qty automatically queues a Backorder when enabled.</p>
+                </div>
                 <input id="pos-search-input" type="text" oninput="renderPosProductPicker()" placeholder="Search code or name..." class="w-48 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600" />
               </div>
-              <div id="pos-product-picker" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
+              <div id="pos-product-picker" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[460px] overflow-y-auto pr-1"></div>
             </div>
 
             <!-- RIGHT: POS CHECKOUT & CLIENT TYPE -->
             <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-              <h3 class="text-sm font-extrabold text-slate-900">2. Client Type &amp; POS Checkout</h3>
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-extrabold text-slate-900">2. Payment Method &amp; POS Checkout</h3>
+                <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full cursor-pointer">
+                  <input id="pos-allow-backorder" type="checkbox" checked onchange="renderPosProductPicker(); renderPosCart();" class="w-3.5 h-3.5 text-rose-600 rounded" />
+                  <span>Allow Backorder</span>
+                </label>
+              </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label id="pos-type-cash-card" class="p-3.5 rounded-2xl border-2 border-emerald-500 bg-emerald-50/50 cursor-pointer flex items-start gap-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <label id="pos-type-cash-card" class="p-3 rounded-2xl border-2 border-emerald-500 bg-emerald-50/50 cursor-pointer flex items-start gap-2">
                   <input type="radio" name="pos_client_type" value="CASH" checked onchange="togglePosClientType()" class="mt-0.5 w-4 h-4 text-emerald-600" />
                   <div>
-                    <span class="text-xs font-black text-slate-900 block">Cash Purchase</span>
-                    <span class="text-[10px] text-slate-600">Client pays cash directly to our shop.</span>
+                    <span class="text-xs font-black text-slate-900 block">Cash (UGX)</span>
+                    <span class="text-[10px] text-slate-600">50s, 20s, 10s, 5s, 2s, 1s tally.</span>
                   </div>
                 </label>
-                <label id="pos-type-ewallet-card" class="p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 cursor-pointer flex items-start gap-2.5">
+                <label id="pos-type-iotec-card" class="p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 cursor-pointer flex items-start gap-2">
+                  <input type="radio" name="pos_client_type" value="IOTEC_MOMO" onchange="togglePosClientType()" class="mt-0.5 w-4 h-4 text-sky-600" />
+                  <div>
+                    <span class="text-xs font-black text-sky-900 block">ioTec MoMo</span>
+                    <span class="text-[10px] text-sky-700">Send STK PIN prompt to phone.</span>
+                  </div>
+                </label>
+                <label id="pos-type-ewallet-card" class="p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 cursor-pointer flex items-start gap-2">
                   <input type="radio" name="pos_client_type" value="NORLAND_EWALLET" onchange="togglePosClientType()" class="mt-0.5 w-4 h-4 text-amber-600" />
                   <div>
-                    <span class="text-xs font-black text-amber-900 block">Norland E-Wallet Pickup</span>
-                    <span class="text-[10px] text-amber-800">Does NOT pay us cash — creates stock variance.</span>
+                    <span class="text-xs font-black text-amber-900 block">E-Wallet</span>
+                    <span class="text-[10px] text-amber-800">HQ pickup — logs variance.</span>
                   </div>
                 </label>
               </div>
@@ -1769,6 +1839,28 @@
                 <p>This client paid Norland HQ via E-Wallet and <strong>does NOT pay cash to our shop</strong>. Clearing this order deducts physical stock and logs a <strong id="pos-variance-preview">$0.00</strong> variance for HQ reconciliation.</p>
               </div>
 
+              <!-- IOTEC PROMPT BANNER & LIVE WAITING STATE -->
+              <div id="pos-iotec-banner" class="hidden p-3.5 rounded-xl bg-sky-50 border-2 border-sky-300 text-sky-950 text-xs space-y-1">
+                <p class="font-black uppercase tracking-wider text-[11px]"><i class="fas fa-mobile-screen-button mr-1"></i> ioTec Mobile Money STK Prompt</p>
+                <p>Enter the client's MTN or Airtel Uganda number below. Clicking checkout sends a PIN prompt straight to their phone; stock &amp; backorders finalize automatically once paid.</p>
+              </div>
+
+              <div id="pos-iotec-wait-box" class="hidden p-4 rounded-2xl bg-slate-900 text-white border-2 border-sky-400 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-black text-sky-300 flex items-center gap-2"><i class="fas fa-spinner fa-spin"></i> Waiting for Client MoMo PIN...</span>
+                  <span id="pos-iotec-wait-ref" class="font-mono text-[10px] text-slate-400"></span>
+                </div>
+                <p id="pos-iotec-wait-msg" class="text-xs text-slate-200"></p>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="manualConfirmPosIotec()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition">
+                    <i class="fas fa-check mr-1"></i> Confirm Paid / Verified
+                  </button>
+                  <button type="button" onclick="cancelPosIotecWait()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition">
+                    Cancel Wait
+                  </button>
+                </div>
+              </div>
+
               <form onsubmit="submitPosCheckout(event)" class="space-y-3">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -1776,14 +1868,60 @@
                     <input id="pos-cust-name" type="text" required value="Walk-in Client" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600" />
                   </div>
                   <div>
-                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Phone</label>
-                    <input id="pos-cust-phone" type="tel" placeholder="+256 700 000000" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600" />
+                    <label id="pos-phone-label" class="block text-[11px] font-bold text-slate-700 mb-1">Phone (Required for ioTec / Backorder)</label>
+                    <input id="pos-cust-phone" type="tel" placeholder="+256 770 000000" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600" />
                   </div>
                 </div>
                 <div id="pos-nlid-wrap" class="hidden">
                   <label class="block text-[11px] font-bold text-amber-900 mb-1">Client Norland Member ID (Required for E-Wallet Variance) <span class="text-red-500">*</span></label>
                   <input id="pos-norland-id" type="text" placeholder="e.g. NL-44102" class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border-2 border-amber-300 bg-amber-50/40 text-xs font-mono uppercase focus:outline-none focus:border-amber-600" />
                 </div>
+
+                <!-- UGANDAN CASH DENOMINATIONS TALLY (50s, 20s, 10s, 5s, 2s, 1s) -->
+                <div id="pos-cash-denom-box" class="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-extrabold text-emerald-900 uppercase tracking-wider"><i class="fas fa-money-bill-wave mr-1"></i> UGX Cash Notes Given (Uganda Shillings)</span>
+                    <button type="button" onclick="resetPosCashDenoms()" class="text-[10px] font-bold text-emerald-700 hover:underline">Clear Notes</button>
+                  </div>
+                  <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+                    <div class="bg-white p-1.5 rounded-xl border border-emerald-200">
+                      <label class="block text-[10px] font-black text-slate-700">50s <span class="text-[9px] text-slate-400 font-normal">(50k)</span></label>
+                      <input id="ugx-note-50000" type="number" min="0" value="0" oninput="updatePosCashDenoms()" class="w-full mt-1 text-center font-mono font-black text-xs border border-slate-200 rounded-lg py-1" />
+                    </div>
+                    <div class="bg-white p-1.5 rounded-xl border border-emerald-200">
+                      <label class="block text-[10px] font-black text-slate-700">20s <span class="text-[9px] text-slate-400 font-normal">(20k)</span></label>
+                      <input id="ugx-note-20000" type="number" min="0" value="0" oninput="updatePosCashDenoms()" class="w-full mt-1 text-center font-mono font-black text-xs border border-slate-200 rounded-lg py-1" />
+                    </div>
+                    <div class="bg-white p-1.5 rounded-xl border border-emerald-200">
+                      <label class="block text-[10px] font-black text-slate-700">10s <span class="text-[9px] text-slate-400 font-normal">(10k)</span></label>
+                      <input id="ugx-note-10000" type="number" min="0" value="0" oninput="updatePosCashDenoms()" class="w-full mt-1 text-center font-mono font-black text-xs border border-slate-200 rounded-lg py-1" />
+                    </div>
+                    <div class="bg-white p-1.5 rounded-xl border border-emerald-200">
+                      <label class="block text-[10px] font-black text-slate-700">5s <span class="text-[9px] text-slate-400 font-normal">(5k)</span></label>
+                      <input id="ugx-note-5000" type="number" min="0" value="0" oninput="updatePosCashDenoms()" class="w-full mt-1 text-center font-mono font-black text-xs border border-slate-200 rounded-lg py-1" />
+                    </div>
+                    <div class="bg-white p-1.5 rounded-xl border border-emerald-200">
+                      <label class="block text-[10px] font-black text-slate-700">2s <span class="text-[9px] text-slate-400 font-normal">(2k)</span></label>
+                      <input id="ugx-note-2000" type="number" min="0" value="0" oninput="updatePosCashDenoms()" class="w-full mt-1 text-center font-mono font-black text-xs border border-slate-200 rounded-lg py-1" />
+                    </div>
+                    <div class="bg-white p-1.5 rounded-xl border border-emerald-200">
+                      <label class="block text-[10px] font-black text-slate-700">1s <span class="text-[9px] text-slate-400 font-normal">(1k)</span></label>
+                      <input id="ugx-note-1000" type="number" min="0" value="0" oninput="updatePosCashDenoms()" class="w-full mt-1 text-center font-mono font-black text-xs border border-slate-200 rounded-lg py-1" />
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[10px] font-bold text-slate-600">+ Coins (UGX):</span>
+                      <input id="ugx-coins" type="number" min="0" step="50" value="0" oninput="updatePosCashDenoms()" class="w-24 px-2 py-1 rounded-lg border border-slate-200 bg-white font-mono text-xs font-bold" />
+                    </div>
+                    <div class="text-right">
+                      <span class="text-[10px] text-slate-600">Given: <strong id="pos-cash-tendered-label" class="font-mono text-slate-900">UGX 0</strong></span>
+                      <span class="mx-1 text-slate-300">•</span>
+                      <span id="pos-cash-change-label" class="text-[11px] font-black text-emerald-700 font-mono">Change: UGX 0</span>
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">POS Notes / Receipt Reference</label>
                   <input id="pos-notes" type="text" placeholder="Optional counter note or E-wallet voucher ref..." class="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600" />
@@ -1800,15 +1938,44 @@
                     <span id="pos-total-cash" class="text-xl font-black">$0.00 USD</span>
                   </div>
                   <div class="text-right">
-                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Stock Value Deducted</span>
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Order / Stock Value</span>
                     <span id="pos-total-stock-val" class="text-sm font-extrabold text-amber-300">$0.00 USD</span>
                   </div>
                 </div>
 
-                <button type="submit" class="w-full min-h-[44px] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider shadow-sm">
-                  Clear POS Sale &amp; Deduct Stock
+                <button id="pos-submit-btn" type="submit" class="w-full min-h-[44px] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider shadow-sm">
+                  Clear POS Sale &amp; Update Stock
                 </button>
               </form>
+            </div>
+          </div>
+
+          <!-- OPEN BACKORDERS & RESTOCK FULFILLMENT QUEUE -->
+          <div class="bg-white rounded-2xl border-2 border-rose-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-rose-100 bg-rose-50/40 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900"><i class="fas fa-clock-rotate-left text-rose-600 mr-1.5"></i>Open Backorders &amp; Restock Allocation Queue</h3>
+                <p class="text-[11px] text-slate-500">Paid/committed client items awaiting stock. When you restock in Inventory, click <strong>Release / Fulfill</strong> here to hand over and deduct from shelf.</p>
+              </div>
+              <span id="pos-bo-badge" class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black font-mono">0 Open</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 uppercase text-[10px] text-slate-500 font-bold border-b border-slate-200">
+                  <tr>
+                    <th class="p-3">Backorder Ref</th>
+                    <th class="p-3">Client &amp; Phone</th>
+                    <th class="p-3">Product</th>
+                    <th class="p-3">Payment</th>
+                    <th class="p-3 text-center">Owed Qty</th>
+                    <th class="p-3 text-center">Shelf Stock Now</th>
+                    <th class="p-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="pos-backorders-tbody" class="divide-y divide-slate-100 font-medium">
+                  <tr><td colspan="7" class="p-5 text-center text-slate-400">No open backorders.</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -4404,6 +4571,10 @@
                   Open: <strong>${openVal}</strong> • +Add: <strong class="text-emerald-700">${addVal}</strong> • -Out: <strong class="text-rose-600">${sold}</strong>
                   ${isBalanced ? '<span class="ml-1 text-emerald-600 font-extrabold">✓</span>' : ''}
                 </div>
+                ${Number(p.pending_backorders || 0) > 0 ? `
+                <button type="button" onclick="switchTab('pos')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 text-[10px] font-black transition" title="Click to open Backorders queue in POS">
+                  <i class="fas fa-clock-rotate-left"></i> Backorder: ${p.pending_backorders} owed • Restock min: ${p.net_restock_needed || p.pending_backorders}
+                </button>` : ''}
               </div>
             </td>
             <td data-label="Online Sold" class="py-4 px-4 text-center">
@@ -4739,7 +4910,7 @@
         inputPlaceholder: `e.g. Physical count adjustment (${oldStock} -> ${newStock})`,
         acceptLabel: 'Confirm & Log to DataLogs',
         declineLabel: 'Cancel',
-        messageHtml: `<p class="text-xs text-slate-600">Product <strong class="font-mono">${prod.code}</strong> will change from <strong>${oldStock}</strong> to <strong>${newStock}</strong> units and be logged in DataLog Explorer.</p>`
+        messageHtml: `<p class="text-xs text-slate-600">Product <strong class="font-mono">${prod.code}</strong> will change from <strong>${oldStock}</strong> to <strong>${newStock}</strong> units and be logged in DataLog Explorer.</p>${delta > 0 && Number(prod.pending_backorders || 0) > 0 ? `<div class="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs"><strong>Backorder Restock Alert:</strong> <strong>${prod.pending_backorders} unit(s)</strong> of this product are owed to paid Backorder clients. Remember to release them in the POS Backorders queue!</div>` : ''}`
       });
       if (!dlg.accepted) return;
 
@@ -6905,8 +7076,42 @@
         setTxt('pos-ewallet-usd', fmt(s.ewallet_variance_usd || 0));
         setTxt('sidebar-pos-variance', `${fmt(s.ewallet_variance_usd || 0)} Var`);
       }
-      setTxt('pos-cash-count', `${s.cash_sales_count || 0} cash transactions`);
+      setTxt('pos-cash-count', `${s.cash_sales_count || 0} paid transactions`);
       setTxt('pos-ewallet-units', `${s.ewallet_units_picked_up || 0} Units`);
+      setTxt('pos-backorders-units', `${s.open_backorders_units || 0} Units`);
+      setTxt('pos-backorders-sub', `${s.open_backorders_count || 0} open backorder(s)`);
+      setTxt('pos-bo-badge', `${s.open_backorders_count || 0} Open`);
+
+      const boList = res.data.open_backorders || [];
+      const boTbody = document.getElementById('pos-backorders-tbody');
+      if (boTbody) {
+        boTbody.innerHTML = boList.length === 0
+          ? '<tr><td colspan="7" class="p-5 text-center text-slate-400">No open backorders. All paid items fulfilled!</td></tr>'
+          : boList.map(b => {
+              const shelf = Number(b.current_shelf_stock || 0);
+              const owed = Number(b.qty_pending || 0);
+              const canRelease = shelf > 0;
+              return `
+                <tr class="${canRelease ? 'bg-emerald-50/40' : 'hover:bg-slate-50'}">
+                  <td class="p-3"><span class="font-mono font-black text-rose-700 block">${b.reference}</span><span class="text-[10px] text-slate-400">${b.created_at || ''}</span></td>
+                  <td class="p-3"><p class="font-bold text-slate-900">${b.customer_name}</p><span class="text-[10px] font-mono text-slate-500">${b.customer_phone || b.customer_norland_id || 'Walk-in'}</span></td>
+                  <td class="p-3"><span class="font-mono text-[10px] text-slate-500">${b.product_code}</span><p class="font-bold text-slate-800">${b.product_name}</p></td>
+                  <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-100 text-slate-700">${b.client_type || 'PAID'}</span></td>
+                  <td class="p-3 text-center font-black text-rose-700">${owed} pcs <span class="block text-[10px] font-normal text-slate-400">(${b.qty_fulfilled}/${b.qty_ordered} done)</span></td>
+                  <td class="p-3 text-center">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${canRelease ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">
+                      ${canRelease ? `${shelf} Ready` : '0 — Restock Needed'}
+                    </span>
+                  </td>
+                  <td class="p-3 text-right">
+                    <button type="button" onclick="fulfillBackorderItem(${b.id}, '${String(b.product_name).replace(/'/g, "\\'")}', ${owed}, ${shelf})" ${canRelease ? '' : 'disabled'} class="px-3 py-1.5 rounded-xl text-[11px] font-black transition ${canRelease ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+                      Release ${canRelease ? Math.min(owed, shelf) : ''}
+                    </button>
+                  </td>
+                </tr>
+              `;
+            }).join('');
+      }
 
       const rows = res.data.recent_pos_sales || [];
       setTxt('pos-ledger-badge', rows.length);
@@ -6916,12 +7121,25 @@
         ? '<tr><td colspan="6" class="p-6 text-center text-slate-400">No POS counter sales cleared yet.</td></tr>'
         : rows.map(r => {
           const isEw = r.item_type === 'pos_ewallet_variance';
+          const isIo = r.item_type === 'pos_iotec_momo';
+          const badgeCls = isEw ? 'bg-amber-100 text-amber-800' : (isIo ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800');
+          const badgeTxt = isEw ? 'Norland E-Wallet (Variance)' : (isIo ? 'ioTec MoMo Paid' : 'Cash Paid');
+          let denomTag = '';
+          if (r.cash_denominations && typeof r.cash_denominations === 'object') {
+            const d = r.cash_denominations;
+            const parts = [['50k', d['50000']], ['20k', d['20000']], ['10k', d['10000']], ['5k', d['5000']], ['2k', d['2000']], ['1k', d['1000']]].filter(x => Number(x[1]) > 0).map(x => `${x[1]}×${x[0]}`);
+            if (Number(d.coins_ugx) > 0) parts.push(`+${Number(d.coins_ugx).toLocaleString()}c`);
+            if (parts.length) {
+              denomTag = `<span class="block text-[10px] font-mono text-emerald-700 mt-0.5">Notes: ${parts.join(', ')} (Chg: UGX ${Number(r.change_due_ugx || 0).toLocaleString()})</span>`;
+            }
+          }
+          const boTag = Number(r.backordered_units || 0) > 0 ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black">${r.backordered_units} BO</span>` : '';
           return `
             <tr class="${isEw ? 'bg-amber-50/40' : 'hover:bg-slate-50'}">
               <td class="p-3.5"><span class="font-mono font-bold text-slate-800 block">${r.reference}</span><span class="text-[10px] text-slate-400">${r.created_at || ''}</span></td>
-              <td class="p-3.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${isEw ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${isEw ? 'Norland E-Wallet (Variance)' : 'Cash Paid'}</span></td>
-              <td class="p-3.5"><p class="font-bold text-slate-900">${r.customer_name}</p>${r.customer_norland_id ? `<span class="text-[10px] font-mono text-amber-800">${r.customer_norland_id}</span>` : ''}</td>
-              <td class="p-3.5 text-slate-700">${r.product_name} <span class="text-[10px] text-slate-400">(${r.quantity} pcs)</span></td>
+              <td class="p-3.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${badgeCls}">${badgeTxt}</span></td>
+              <td class="p-3.5"><p class="font-bold text-slate-900">${r.customer_name}</p>${r.customer_norland_id ? `<span class="text-[10px] font-mono text-amber-800">${r.customer_norland_id}</span>` : (r.customer_phone ? `<span class="text-[10px] font-mono text-slate-500">${r.customer_phone}</span>` : '')}</td>
+              <td class="p-3.5 text-slate-700">${r.product_name} <span class="text-[10px] text-slate-400">(${r.quantity} pcs)</span>${boTag}${denomTag}</td>
               <td class="p-3.5 text-right font-black text-emerald-700">${fmt(r.amount_usd || 0)}</td>
               <td class="p-3.5 text-right font-black ${isEw ? 'text-amber-700' : 'text-slate-300'}">${isEw ? fmt(r.ewallet_stock_value_usd || 0) : '—'}</td>
             </tr>
@@ -6932,28 +7150,40 @@
     function renderPosProductPicker() {
       const wrap = document.getElementById('pos-product-picker');
       if (!wrap) return;
+      const allowBo = Boolean(document.getElementById('pos-allow-backorder')?.checked);
       const q = (document.getElementById('pos-search-input')?.value || '').trim().toLowerCase();
       const list = (currentProducts || []).filter(p => isProductEnabled(p) && (!q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)));
-      wrap.innerHTML = list.map(p => `
-        <button type="button" onclick="addToPosCart(${p.id})" ${Number(p.stock_quantity) <= 0 ? 'disabled' : ''} class="text-left p-3 rounded-xl border border-slate-200 hover:border-emerald-500 transition flex items-center justify-between gap-2 ${Number(p.stock_quantity) <= 0 ? 'opacity-45 cursor-not-allowed' : ''}">
-          <div class="min-w-0">
-            <span class="font-mono text-[10px] text-slate-400 block">${p.code}</span>
-            <p class="text-xs font-bold text-slate-900 truncate">${p.name}</p>
-            <span class="text-[10px] text-slate-500">Stock: <strong>${p.stock_quantity}</strong></span>
-          </div>
-          <span class="text-xs font-black text-emerald-700 flex-shrink-0">${window.NorwellCurrency ? NorwellCurrency.format(p.price || 0) : '$' + Number(p.price || 0).toFixed(2)}</span>
-        </button>
-      `).join('');
+      wrap.innerHTML = list.map(p => {
+        const st = Number(p.stock_quantity || 0);
+        const boOwed = Number(p.pending_backorders || 0);
+        const disabled = st <= 0 && !allowBo;
+        return `
+          <button type="button" onclick="addToPosCart(${p.id})" ${disabled ? 'disabled' : ''} class="text-left p-3 rounded-xl border ${st <= 0 ? 'border-rose-200 bg-rose-50/30 hover:border-rose-400' : 'border-slate-200 hover:border-emerald-500'} transition flex items-center justify-between gap-2 ${disabled ? 'opacity-45 cursor-not-allowed' : ''}">
+            <div class="min-w-0">
+              <span class="font-mono text-[10px] text-slate-400 block">${p.code}</span>
+              <p class="text-xs font-bold text-slate-900 truncate">${p.name}</p>
+              <span class="text-[10px] ${st <= 0 ? 'text-rose-700 font-bold' : 'text-slate-500'}">
+                ${st <= 0 ? (allowBo ? '0 in stock • Tap for Backorder' : 'Out of Stock (0)') : `Stock: <strong>${st}</strong>`}
+                ${boOwed > 0 ? ` • <span class="text-rose-600 font-black">${boOwed} BO</span>` : ''}
+              </span>
+            </div>
+            <span class="text-xs font-black text-emerald-700 flex-shrink-0">${window.NorwellCurrency ? NorwellCurrency.format(p.price || 0) : '$' + Number(p.price || 0).toFixed(2)}</span>
+          </button>
+        `;
+      }).join('');
     }
 
     function addToPosCart(prodId) {
       const p = (currentProducts || []).find(x => Number(x.id) === Number(prodId));
-      if (!p || Number(p.stock_quantity) <= 0) return;
+      if (!p) return;
+      const allowBo = Boolean(document.getElementById('pos-allow-backorder')?.checked);
+      const stock = Math.max(0, Number(p.stock_quantity || 0));
+      if (stock <= 0 && !allowBo) return;
       const existing = posCart.find(x => Number(x.product_id) === Number(prodId));
       if (existing) {
-        if (existing.quantity < Number(p.stock_quantity)) existing.quantity++;
+        if (allowBo || existing.quantity < stock) existing.quantity++;
       } else {
-        posCart.push({ product_id: p.id, code: p.code, name: p.name, price: Number(p.price || 0), max: Number(p.stock_quantity), quantity: 1 });
+        posCart.push({ product_id: p.id, code: p.code, name: p.name, price: Number(p.price || 0), max: stock, quantity: 1 });
       }
       renderPosCart();
     }
@@ -6961,54 +7191,125 @@
     function updatePosCartQty(idx, delta) {
       const item = posCart[idx];
       if (!item) return;
+      const allowBo = Boolean(document.getElementById('pos-allow-backorder')?.checked);
       item.quantity += delta;
       if (item.quantity <= 0) posCart.splice(idx, 1);
-      else if (item.quantity > item.max) item.quantity = item.max;
+      else if (!allowBo && item.quantity > item.max) item.quantity = Math.max(1, item.max);
       renderPosCart();
     }
 
     function togglePosClientType() {
       const val = document.querySelector('input[name="pos_client_type"]:checked')?.value || 'CASH';
+      const isCash = val === 'CASH';
+      const isIo = val === 'IOTEC_MOMO';
       const isEw = val === 'NORLAND_EWALLET';
+      document.getElementById('pos-cash-denom-box')?.classList.toggle('hidden', !isCash);
+      document.getElementById('pos-iotec-banner')?.classList.toggle('hidden', !isIo);
       document.getElementById('pos-ewallet-warning')?.classList.toggle('hidden', !isEw);
       document.getElementById('pos-nlid-wrap')?.classList.toggle('hidden', !isEw);
       const nlInput = document.getElementById('pos-norland-id');
       if (nlInput) nlInput.required = isEw;
-      document.getElementById('pos-type-cash-card')?.classList.toggle('border-emerald-500', !isEw);
+      const phInput = document.getElementById('pos-cust-phone');
+      if (phInput) phInput.required = isIo;
+      document.getElementById('pos-type-cash-card')?.classList.toggle('border-emerald-500', isCash);
+      document.getElementById('pos-type-iotec-card')?.classList.toggle('border-sky-500', isIo);
       document.getElementById('pos-type-ewallet-card')?.classList.toggle('border-amber-500', isEw);
+      const btn = document.getElementById('pos-submit-btn');
+      if (btn) {
+        btn.textContent = isIo ? 'Send ioTec MoMo Prompt & Checkout' : (isEw ? 'Log E-Wallet Variance & Update Stock' : 'Clear POS Cash Sale & Update Stock');
+      }
       renderPosCart();
+    }
+
+    function getPosCashDenomState(orderUgx = 0) {
+      const n50 = Math.max(0, parseInt(document.getElementById('ugx-note-50000')?.value || '0', 10) || 0);
+      const n20 = Math.max(0, parseInt(document.getElementById('ugx-note-20000')?.value || '0', 10) || 0);
+      const n10 = Math.max(0, parseInt(document.getElementById('ugx-note-10000')?.value || '0', 10) || 0);
+      const n5  = Math.max(0, parseInt(document.getElementById('ugx-note-5000')?.value  || '0', 10) || 0);
+      const n2  = Math.max(0, parseInt(document.getElementById('ugx-note-2000')?.value  || '0', 10) || 0);
+      const n1  = Math.max(0, parseInt(document.getElementById('ugx-note-1000')?.value  || '0', 10) || 0);
+      const coins = Math.max(0, parseInt(document.getElementById('ugx-coins')?.value || '0', 10) || 0);
+      const tendered = (n50 * 50000) + (n20 * 20000) + (n10 * 10000) + (n5 * 5000) + (n2 * 2000) + (n1 * 1000) + coins;
+      const parts = [['50k', n50], ['20k', n20], ['10k', n10], ['5k', n5], ['2k', n2], ['1k', n1]].filter(x => x[1] > 0).map(x => `${x[1]}×${x[0]}`);
+      if (coins > 0) parts.push(`+${coins.toLocaleString()} coins`);
+      return {
+        denominations: { '50000': n50, '20000': n20, '10000': n10, '5000': n5, '2000': n2, '1000': n1, coins_ugx: coins },
+        tendered_ugx: tendered,
+        change_ugx: tendered > 0 ? (tendered - orderUgx) : 0,
+        summary_text: parts.join(', ')
+      };
+    }
+
+    function updatePosCashDenoms() {
+      const totalValUsd = posCart.reduce((s, it) => s + it.price * it.quantity, 0);
+      const rate = (window.NorwellCurrency && typeof NorwellCurrency.getFxRate === 'function') ? NorwellCurrency.getFxRate() : (window.NorwellCurrency?.getRate?.() || 4350);
+      const orderUgx = Math.round(totalValUsd * (rate || 4350));
+      const st = getPosCashDenomState(orderUgx);
+      const tEl = document.getElementById('pos-cash-tendered-label');
+      const cEl = document.getElementById('pos-cash-change-label');
+      if (tEl) tEl.textContent = `UGX ${st.tendered_ugx.toLocaleString('en-US')}`;
+      if (cEl) {
+        if (st.tendered_ugx === 0) {
+          cEl.textContent = `Sale: UGX ${orderUgx.toLocaleString('en-US')}`;
+          cEl.className = 'text-[11px] font-bold text-slate-600 font-mono';
+        } else if (st.change_ugx < 0) {
+          cEl.textContent = `Short: UGX ${Math.abs(st.change_ugx).toLocaleString('en-US')}`;
+          cEl.className = 'text-[11px] font-black text-rose-600 font-mono';
+        } else {
+          cEl.textContent = `Change: UGX ${st.change_ugx.toLocaleString('en-US')}`;
+          cEl.className = 'text-[11px] font-black text-emerald-700 font-mono';
+        }
+      }
+    }
+
+    function resetPosCashDenoms() {
+      ['ugx-note-50000', 'ugx-note-20000', 'ugx-note-10000', 'ugx-note-5000', 'ugx-note-2000', 'ugx-note-1000', 'ugx-coins'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '0';
+      });
+      updatePosCashDenoms();
     }
 
     function renderPosCart() {
       const list = document.getElementById('pos-cart-list');
-      const isEw = (document.querySelector('input[name="pos_client_type"]:checked')?.value || 'CASH') === 'NORLAND_EWALLET';
+      const val = document.querySelector('input[name="pos_client_type"]:checked')?.value || 'CASH';
+      const isEw = val === 'NORLAND_EWALLET';
+      const isIo = val === 'IOTEC_MOMO';
       const totalVal = posCart.reduce((s, it) => s + it.price * it.quantity, 0);
       if (list) {
         list.innerHTML = posCart.length === 0
           ? '<p class="text-xs text-slate-400 text-center py-3">Click products on the left to add them to the POS sale.</p>'
-          : posCart.map((it, idx) => `
-            <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-lg border border-slate-200">
-              <div class="min-w-0">
-                <p class="text-xs font-bold text-slate-900 truncate">${it.name}</p>
-                <span class="text-[10px] text-slate-500">$${it.price.toFixed(2)} each</span>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="updatePosCartQty(${idx}, -1)" class="w-6 h-6 rounded bg-slate-100 font-bold text-xs">-</button>
-                <span class="text-xs font-black w-5 text-center">${it.quantity}</span>
-                <button type="button" onclick="updatePosCartQty(${idx}, 1)" class="w-6 h-6 rounded bg-slate-100 font-bold text-xs">+</button>
-              </div>
-            </div>
-          `).join('');
+          : posCart.map((it, idx) => {
+              const nowQty = Math.min(it.max, it.quantity);
+              const boQty = Math.max(0, it.quantity - nowQty);
+              return `
+                <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-lg border ${boQty > 0 ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200'}">
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900 truncate">${it.name}</p>
+                    <span class="text-[10px] text-slate-500">
+                      ${window.NorwellCurrency ? NorwellCurrency.format(it.price) : '$' + it.price.toFixed(2)} each
+                      ${boQty > 0 ? ` • <strong class="text-rose-700">${nowQty} now + ${boQty} BACKORDER</strong>` : ''}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="updatePosCartQty(${idx}, -1)" class="w-6 h-6 rounded bg-slate-100 font-bold text-xs">-</button>
+                    <span class="text-xs font-black w-5 text-center">${it.quantity}</span>
+                    <button type="button" onclick="updatePosCartQty(${idx}, 1)" class="w-6 h-6 rounded bg-slate-100 font-bold text-xs">+</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
       }
       const fmt = (v) => (window.NorwellCurrency ? NorwellCurrency.format(v) : `$${Number(v).toFixed(2)}`);
       const lbl = document.getElementById('pos-total-label');
       const cashEl = document.getElementById('pos-total-cash');
       const stockEl = document.getElementById('pos-total-stock-val');
       const varPrev = document.getElementById('pos-variance-preview');
-      if (lbl) lbl.textContent = isEw ? 'Cash Paid To Shop (E-Wallet)' : 'Cash To Collect';
+      if (lbl) lbl.textContent = isEw ? 'Cash Paid To Shop (E-Wallet)' : (isIo ? 'ioTec MoMo Prompt Amount' : 'Cash To Collect');
       if (cashEl) cashEl.textContent = isEw ? `${fmt(0)} (E-Wallet)` : fmt(totalVal);
       if (stockEl) stockEl.textContent = fmt(totalVal);
       if (varPrev) varPrev.textContent = fmt(totalVal);
+      updatePosCashDenoms();
     }
 
     function openNorwellDialog({
@@ -7099,6 +7400,9 @@
       window._norwellToastTimer = setTimeout(() => t.classList.add('hidden'), 5000);
     }
 
+    let _posIotecPollTimer = null;
+    let _posActiveIotecRef = '';
+
     async function submitPosCheckout(e) {
       e.preventDefault();
       if (!(await ensureShiftCheckedIn('process POS payment'))) return;
@@ -7108,42 +7412,82 @@
       }
       const clientType = document.querySelector('input[name="pos_client_type"]:checked')?.value || 'CASH';
       const isEw = clientType === 'NORLAND_EWALLET';
+      const isIo = clientType === 'IOTEC_MOMO';
+      const isCash = clientType === 'CASH';
+      const allowBackorder = Boolean(document.getElementById('pos-allow-backorder')?.checked);
       const custName = document.getElementById('pos-cust-name').value.trim() || 'Walk-in Client';
+      const custPhone = document.getElementById('pos-cust-phone').value.trim();
       const custNlid = document.getElementById('pos-norland-id').value.trim();
-      const totalUsd = posCart.reduce((s, it) => s + it.price * it.quantity, 0);
-      const rate = window.NorwellCurrency ? NorwellCurrency.getRate() : 3700;
-      const totalUgx = Math.round(totalUsd * rate).toLocaleString('en-US');
 
-      const itemsHtml = posCart.map(it =>
-        `<li class="flex justify-between text-xs py-1 border-b border-slate-100"><span>${it.quantity}× ${it.name}</span><span class="font-mono font-bold">$${(it.price * it.quantity).toFixed(2)}</span></li>`
-      ).join('');
+      if (isIo && !custPhone) {
+        showNorwellToast('Enter client Mobile Money phone number (+256...) for ioTec prompt.', 'error');
+        document.getElementById('pos-cust-phone')?.focus();
+        return;
+      }
+
+      const totalUsd = posCart.reduce((s, it) => s + it.price * it.quantity, 0);
+      const rate = (window.NorwellCurrency && typeof NorwellCurrency.getFxRate === 'function') ? NorwellCurrency.getFxRate() : (window.NorwellCurrency?.getRate?.() || 4350);
+      const orderUgxNum = Math.round(totalUsd * (rate || 4350));
+      const totalUgx = orderUgxNum.toLocaleString('en-US');
+
+      const totalBoUnits = posCart.reduce((s, it) => s + Math.max(0, it.quantity - it.max), 0);
+      if (totalBoUnits > 0 && !allowBackorder) {
+        showNorwellToast('Cart exceeds available shelf stock. Enable "Allow Backorder" or reduce quantities.', 'error');
+        return;
+      }
+      if (totalBoUnits > 0 && !custPhone && !custNlid) {
+        showNorwellToast('Please enter Client Phone (or Norland ID) so we can contact them when Backorder stock arrives.', 'warning');
+        document.getElementById('pos-cust-phone')?.focus();
+        return;
+      }
+
+      const cashState = getPosCashDenomState(orderUgxNum);
+      if (isCash && cashState.tendered_ugx > 0 && cashState.change_ugx < 0) {
+        showNorwellToast(`Cash notes entered (UGX ${cashState.tendered_ugx.toLocaleString()}) are short by UGX ${Math.abs(cashState.change_ugx).toLocaleString()}.`, 'error');
+        return;
+      }
+
+      const itemsHtml = posCart.map(it => {
+        const bo = Math.max(0, it.quantity - it.max);
+        return `<li class="flex justify-between text-xs py-1 border-b border-slate-100"><span>${it.quantity}× ${it.name} ${bo > 0 ? `<strong class="text-rose-600">(${bo} Backorder)</strong>` : ''}</span><span class="font-mono font-bold">UGX ${Math.round(it.price * it.quantity * (rate || 4350)).toLocaleString()}</span></li>`;
+      }).join('');
 
       const confirmRes = await openNorwellDialog({
-        badge: isEw ? 'NORLAND E-WALLET VARIANCE' : 'POS CASH CHECKOUT',
-        title: isEw ? 'Accept Norland E-Wallet Stock Pickup?' : 'Accept & Clear POS Cash Sale?',
-        isWarning: isEw,
-        acceptLabel: isEw ? 'Accept & Log Variance' : 'Accept & Clear Sale',
+        badge: isEw ? 'NORLAND E-WALLET VARIANCE' : (isIo ? 'IOTEC MOBILE MONEY PROMPT' : 'POS CASH CHECKOUT'),
+        title: isEw ? 'Accept Norland E-Wallet Stock Pickup?' : (isIo ? `Send ioTec MoMo Prompt to ${custPhone}?` : 'Accept & Clear POS Cash Sale?'),
+        isWarning: isEw || totalBoUnits > 0,
+        acceptLabel: isEw ? 'Accept & Log Variance' : (isIo ? 'Send PIN Prompt Now' : 'Accept & Clear Sale'),
         declineLabel: 'Decline',
         messageHtml: `
           <div class="space-y-3">
-            <p class="text-xs text-slate-600">Client: <strong class="text-slate-900">${custName}</strong> ${custNlid ? `(<span class="font-mono">${custNlid}</span>)` : ''}</p>
+            <p class="text-xs text-slate-600">Client: <strong class="text-slate-900">${custName}</strong> ${custPhone ? `• <span class="font-mono">${custPhone}</span>` : ''} ${custNlid ? `(<span class="font-mono">${custNlid}</span>)` : ''}</p>
             <ul class="max-h-36 overflow-y-auto divide-y divide-slate-100 bg-slate-50 rounded-xl p-2.5">${itemsHtml}</ul>
+            ${totalBoUnits > 0 ? `
+              <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs">
+                <strong>Backorder Included:</strong> <strong>${totalBoUnits} unit(s)</strong> exceed current shelf stock and will be logged in the <strong>Open Backorders Queue</strong> for priority fulfillment upon restock.
+              </div>
+            ` : ''}
             ${isEw ? `
               <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs">
-                <strong>Stock Variance Alert:</strong> Client does <strong>NOT</strong> pay cash to our shop ($0.00 cash). Deducting stock logs a <strong>$${totalUsd.toFixed(2)} USD (UGX ${totalUgx})</strong> E-Wallet variance for Norland HQ reconciliation.
+                <strong>Stock Variance Alert:</strong> Client does <strong>NOT</strong> pay cash to our shop ($0.00). Logs a <strong>UGX ${totalUgx} ($${totalUsd.toFixed(2)})</strong> variance.
+              </div>
+            ` : (isIo ? `
+              <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs flex justify-between items-center">
+                <span>ioTec MoMo STK Push (${custPhone}):</span>
+                <strong class="text-sm">UGX ${totalUgx}</strong>
               </div>
             ` : `
-              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex justify-between items-center">
-                <span>Cash To Collect:</span>
-                <strong class="text-sm">$${totalUsd.toFixed(2)} USD / UGX ${totalUgx}</strong>
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-1">
+                <div class="flex justify-between items-center"><span>Cash To Collect:</span><strong class="text-sm">UGX ${totalUgx} ($${totalUsd.toFixed(2)})</strong></div>
+                ${cashState.tendered_ugx > 0 ? `<div class="text-[11px] font-mono pt-1 border-t border-emerald-200/70">Notes Given: <strong>${cashState.summary_text}</strong> (= UGX ${cashState.tendered_ugx.toLocaleString()}) • Change: <strong>UGX ${cashState.change_ugx.toLocaleString()}</strong></div>` : ''}
               </div>
-            `}
+            `)}
           </div>
         `
       });
 
       if (!confirmRes.accepted) {
-        showNorwellToast('POS checkout declined/cancelled — no stock deducted.', 'warning');
+        showNorwellToast('POS checkout cancelled — no stock deducted.', 'warning');
         return;
       }
 
@@ -7153,27 +7497,119 @@
         body: {
           client_type: clientType,
           customer_name: custName,
-          customer_phone: document.getElementById('pos-cust-phone').value.trim(),
+          customer_phone: custPhone,
           customer_norland_id: custNlid,
           notes: document.getElementById('pos-notes').value.trim(),
+          allow_backorder: allowBackorder,
+          cash_denominations: isCash && cashState.tendered_ugx > 0 ? cashState.denominations : null,
+          cash_tendered_ugx: isCash ? cashState.tendered_ugx : 0,
+          change_due_ugx: isCash ? cashState.change_ugx : 0,
           items: posCart.map(it => ({ product_id: it.product_id, quantity: it.quantity }))
         }
       });
+
+      if (res.ok && res.data?.status === 'pending_iotec') {
+        startPosIotecPolling(res.data);
+        return;
+      }
+
       if (!res.ok || res.data?.status !== 'success') {
         showNorwellToast(res.data?.message || 'POS checkout failed.', 'error');
         return;
       }
-      posCart = [];
-      e.target.reset();
-      document.getElementById('pos-cust-name').value = 'Walk-in Client';
-      togglePosClientType();
+
+      finalizePosUiReset(e.target);
       await loadInventoryData();
       await loadPosData();
+      const boMsg = Number(res.data.backordered_units || 0) > 0 ? ` (${res.data.backordered_units} unit(s) queued in Backorders)` : '';
       showNorwellToast(isEw
-        ? `E-Wallet Variance Logged (${res.data.reference}): $${Number(res.data.ewallet_variance_usd).toFixed(2)} USD stock deducted.`
-        : `Cash Sale Cleared (${res.data.reference}): $${Number(res.data.cash_collected_usd).toFixed(2)} USD collected!`,
+        ? `E-Wallet Variance Logged (${res.data.reference})${boMsg}`
+        : `Cash Sale Cleared (${res.data.reference}): UGX ${totalUgx} collected!${boMsg}`,
         isEw ? 'warning' : 'success'
       );
+    }
+
+    function finalizePosUiReset(formEl) {
+      posCart = [];
+      if (formEl) formEl.reset();
+      const cn = document.getElementById('pos-cust-name');
+      if (cn) cn.value = 'Walk-in Client';
+      resetPosCashDenoms();
+      togglePosClientType();
+    }
+
+    function startPosIotecPolling(data) {
+      _posActiveIotecRef = data.reference;
+      const box = document.getElementById('pos-iotec-wait-box');
+      const refEl = document.getElementById('pos-iotec-wait-ref');
+      const msgEl = document.getElementById('pos-iotec-wait-msg');
+      if (refEl) refEl.textContent = data.reference;
+      if (msgEl) msgEl.textContent = data.message || `Prompt sent to ${data.phone} for UGX ${Number(data.amount_ugx || 0).toLocaleString()}.`;
+      box?.classList.remove('hidden');
+      showNorwellToast(data.message || 'ioTec Mobile Money prompt sent!');
+
+      if (_posIotecPollTimer) clearInterval(_posIotecPollTimer);
+      _posIotecPollTimer = setInterval(() => checkPosIotecPayment(false), 3500);
+    }
+
+    async function checkPosIotecPayment(manualConfirm = false) {
+      if (!_posActiveIotecRef) return;
+      const res = await NorwellApi.call('pos_verify_iotec', {
+        method: 'POST',
+        token: getToken(),
+        body: { reference: _posActiveIotecRef, manual_confirm: manualConfirm }
+      });
+      if (!res.ok) {
+        if (manualConfirm) showNorwellToast(res.data?.message || 'Could not confirm ioTec payment.', 'error');
+        return;
+      }
+      const st = res.data?.payment_state;
+      if (st === 'COMPLETED') {
+        cancelPosIotecWait();
+        finalizePosUiReset(document.querySelector('#tab-pos form'));
+        await loadInventoryData();
+        await loadPosData();
+        const boMsg = Number(res.data.backordered_units || 0) > 0 ? ` (${res.data.backordered_units} on Backorder)` : '';
+        showNorwellToast(`ioTec MoMo Paid & Stock Updated (${res.data.reference})${boMsg}!`);
+      } else if (st === 'FAILED') {
+        cancelPosIotecWait();
+        showNorwellToast(res.data?.message || 'ioTec Mobile Money payment failed/cancelled.', 'error');
+      }
+    }
+
+    async function manualConfirmPosIotec() {
+      await checkPosIotecPayment(true);
+    }
+
+    function cancelPosIotecWait() {
+      if (_posIotecPollTimer) { clearInterval(_posIotecPollTimer); _posIotecPollTimer = null; }
+      _posActiveIotecRef = '';
+      document.getElementById('pos-iotec-wait-box')?.classList.add('hidden');
+    }
+
+    async function fulfillBackorderItem(boId, prodName, owedQty, shelfStock) {
+      if (!(await ensureShiftCheckedIn('fulfill client backorder'))) return;
+      const relQty = Math.min(owedQty, shelfStock);
+      const dlg = await openNorwellDialog({
+        badge: 'FULFILL BACKORDER',
+        title: `Release ${relQty}× ${prodName} from Shelf Stock?`,
+        acceptLabel: `Release ${relQty} Unit(s) Now`,
+        declineLabel: 'Cancel',
+        messageHtml: `<p class="text-xs text-slate-600">This hands over <strong>${relQty} unit(s)</strong> (of ${owedQty} owed) from your current shelf stock (${shelfStock} available) and records the release in Inventory &amp; DataLogs.</p>`
+      });
+      if (!dlg.accepted) return;
+      const res = await NorwellApi.call('fulfill_backorder', {
+        method: 'POST',
+        token: getToken(),
+        body: { backorder_id: boId, quantity: relQty }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not fulfill backorder.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Backorder fulfilled!');
+      await loadInventoryData();
+      await loadPosData();
     }
 
     function syncAdminCurrencyUi() {
@@ -7300,13 +7736,17 @@
             name: p.name,
             previous_stock: Number(p.stock_quantity || 0),
             quantity: 0,
-            new_stock: Number(p.stock_quantity || 0)
+            new_stock: Number(p.stock_quantity || 0),
+            pending_backorders: Number(p.pending_backorders || 0)
           }));
         }
       }
 
+      const totStock = items.reduce((s, x) => s + Number(x.new_stock || 0), 0);
+      const totBo = items.reduce((s, x) => s + Number(x.pending_backorders || 0), 0);
+
       document.getElementById('sip-title').textContent = isPreCheck
-        ? 'STORE & E-COMMERCE PHYSICAL STOCK VERIFICATION SHEET'
+        ? 'STORE & E-COMMERCE PHYSICAL STOCK VERIFICATION SHEET (A4)'
         : 'STOCK-IN GOODS RECEIVED & PHYSICAL VERIFICATION VOUCHER';
       document.getElementById('sip-inv').textContent = invNo;
       document.getElementById('sip-date').textContent = dateVal;
@@ -7314,17 +7754,25 @@
       document.getElementById('sip-receiver').textContent = receivedBy;
       document.getElementById('sip-printed').textContent = new Date().toLocaleString();
       document.getElementById('sip-tbody').innerHTML = items.length === 0
-        ? '<tr><td colspan="6" class="p-4 text-center text-slate-400">No products selected.</td></tr>'
-        : items.map(it => `
-          <tr class="border-b border-slate-200">
-            <td class="py-2 px-3 font-mono font-bold">${it.code}</td>
-            <td class="py-2 px-3 font-semibold">${it.name}</td>
-            <td class="py-2 px-3 text-center">${it.previous_stock}</td>
-            <td class="py-2 px-3 text-center font-black text-emerald-700">+${it.quantity}</td>
-            <td class="py-2 px-3 text-center font-black">${it.new_stock}</td>
-            <td class="py-2 px-3 text-center font-mono">[ &nbsp;&nbsp; ]</td>
+        ? '<tr><td colspan="7" class="p-3 text-center text-slate-400">No products selected.</td></tr>'
+        : items.map((it, i) => `
+          <tr class="border-b border-slate-200 ${i % 2 === 1 ? 'bg-slate-50/50' : ''}">
+            <td class="py-1.5 px-2 font-mono font-bold">${it.code}</td>
+            <td class="py-1.5 px-2 font-semibold">${it.name}</td>
+            <td class="py-1.5 px-2 text-center">${it.previous_stock}</td>
+            <td class="py-1.5 px-2 text-center font-black text-emerald-700">+${it.quantity}</td>
+            <td class="py-1.5 px-2 text-center font-black">${it.new_stock}</td>
+            <td class="py-1.5 px-2 text-center font-bold ${Number(it.pending_backorders || 0) > 0 ? 'text-rose-700' : 'text-slate-400'}">${Number(it.pending_backorders || 0)}</td>
+            <td class="py-1.5 px-2 text-center font-mono">[ &nbsp;&nbsp; ]</td>
           </tr>
-        `).join('');
+        `).join('') + `
+          <tr class="bg-slate-100 font-black border-t-2 border-slate-400">
+            <td colspan="4" class="py-1.5 px-2 text-right uppercase">Totals (${items.length} SKUs):</td>
+            <td class="py-1.5 px-2 text-center">${totStock}</td>
+            <td class="py-1.5 px-2 text-center ${totBo > 0 ? 'text-rose-700' : ''}">${totBo}</td>
+            <td class="py-1.5 px-2 text-center">—</td>
+          </tr>
+        `;
       modal.classList.remove('hidden');
     }
 
@@ -8095,36 +8543,46 @@
         </div>
         <div class="text-right">
           <p class="text-xs font-black tracking-wider text-slate-900 uppercase">WAREHOUSE INVENTORY CONTROL</p>
-          <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Physical Stock Verification</p>
+          <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Cham Towers, Kampala Rd • Rm 159, Lvl 1</p>
         </div>
       </div>
 
       <div class="text-center">
-        <h2 id="sip-title" class="text-base font-black uppercase tracking-wider text-slate-900">STOCK-IN GOODS RECEIVED &amp; PHYSICAL VERIFICATION VOUCHER</h2>
+        <h2 id="sip-title" class="text-sm font-black uppercase tracking-wider text-slate-900">STOCK-IN GOODS RECEIVED &amp; PHYSICAL VERIFICATION VOUCHER</h2>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
-        <div><span class="text-[10px] text-slate-500 uppercase block">Invoice No. (Date)</span><strong id="sip-inv" class="font-mono text-slate-900">—</strong></div>
-        <div><span class="text-[10px] text-slate-500 uppercase block">Date Brought In</span><strong id="sip-date" class="text-slate-900">—</strong></div>
-        <div><span class="text-[10px] text-slate-500 uppercase block">Supplier</span><strong id="sip-supplier" class="text-slate-900">—</strong></div>
-        <div><span class="text-[10px] text-slate-500 uppercase block">Received By</span><strong id="sip-receiver" class="text-slate-900">—</strong></div>
+      <div class="a4-meta-grid grid grid-cols-4 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs">
+        <div><span class="text-[9px] text-slate-500 uppercase block">Invoice / Ref</span><strong id="sip-inv" class="font-mono text-slate-900">—</strong></div>
+        <div><span class="text-[9px] text-slate-500 uppercase block">Date</span><strong id="sip-date" class="text-slate-900">—</strong></div>
+        <div><span class="text-[9px] text-slate-500 uppercase block">Supplier / Desk</span><strong id="sip-supplier" class="text-slate-900">—</strong></div>
+        <div><span class="text-[9px] text-slate-500 uppercase block">Verified By</span><strong id="sip-receiver" class="text-slate-900">—</strong></div>
       </div>
 
-      <table class="w-full text-left text-xs border border-slate-200">
-        <thead class="bg-slate-100 uppercase text-[10px] font-black text-slate-600 border-b border-slate-200">
+      <table class="w-full text-left text-xs border border-slate-300">
+        <colgroup>
+          <col style="width:13%" />
+          <col style="width:39%" />
+          <col style="width:10%" />
+          <col style="width:9%" />
+          <col style="width:11%" />
+          <col style="width:9%" />
+          <col style="width:9%" />
+        </colgroup>
+        <thead class="bg-slate-100 uppercase text-[9px] font-black text-slate-700 border-b border-slate-300">
           <tr>
-            <th class="py-2.5 px-3">Code</th>
-            <th class="py-2.5 px-3">Product Name</th>
-            <th class="py-2.5 px-3 text-center">Prev Stock</th>
-            <th class="py-2.5 px-3 text-center">+Qty In</th>
-            <th class="py-2.5 px-3 text-center">New Stock</th>
-            <th class="py-2.5 px-3 text-center">Physical Check</th>
+            <th class="py-1.5 px-2">Code</th>
+            <th class="py-1.5 px-2">Product Name</th>
+            <th class="py-1.5 px-2 text-center">Prev</th>
+            <th class="py-1.5 px-2 text-center">+In</th>
+            <th class="py-1.5 px-2 text-center">Shelf</th>
+            <th class="py-1.5 px-2 text-center">Backord</th>
+            <th class="py-1.5 px-2 text-center">Check</th>
           </tr>
         </thead>
         <tbody id="sip-tbody"></tbody>
       </table>
 
-      <div class="grid grid-cols-3 gap-4 pt-6 text-xs text-slate-600">
+      <div class="a4-signatures grid grid-cols-3 gap-4 pt-4 text-xs text-slate-600">
         <div class="border-t border-slate-400 pt-2"><strong>Delivered By:</strong><br/>Signature &amp; Date</div>
         <div class="border-t border-slate-400 pt-2"><strong>Received By (Manager):</strong><br/>Signature &amp; Date</div>
         <div class="border-t border-slate-400 pt-2"><strong>Physical Verification:</strong><br/><span id="sip-printed" class="text-[10px] text-slate-400"></span></div>

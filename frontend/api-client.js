@@ -1217,7 +1217,7 @@
     }
 
     if (action === 'pos_summary') {
-      const rows = (db.payments || []).filter(p => p.item_type === 'pos_cash' || p.item_type === 'pos_ewallet_variance');
+      const rows = (db.payments || []).filter(p => ['pos_cash', 'pos_iotec_momo', 'pos_ewallet_variance'].includes(p.item_type) && p.status === 'COMPLETED');
       let cashUsd = 0, ewalletUsd = 0, ewalletUnits = 0, cashCnt = 0, ewCnt = 0;
       rows.forEach(r => {
         if (r.item_type === 'pos_ewallet_variance') {
@@ -1229,6 +1229,10 @@
           cashUsd += Number(r.amount_usd || 0);
         }
       });
+      const openBos = (db._backorders || []).filter(b => b.status === 'OPEN').map(b => {
+        const pr = (db.products || []).find(p => Number(p.id) === Number(b.product_id));
+        return { ...b, current_shelf_stock: pr ? Number(pr.stock_quantity || 0) : 0 };
+      });
       return {
         ok: true,
         status: 200,
@@ -1239,8 +1243,11 @@
             cash_sales_count: cashCnt,
             ewallet_variance_usd: Number(ewalletUsd.toFixed(2)),
             ewallet_pickups_count: ewCnt,
-            ewallet_units_picked_up: ewalletUnits
+            ewallet_units_picked_up: ewalletUnits,
+            open_backorders_count: openBos.length,
+            open_backorders_units: openBos.reduce((s, b) => s + Number(b.qty_pending || 0), 0)
           },
+          open_backorders: openBos,
           recent_pos_sales: rows
         }
       };
@@ -1248,27 +1255,93 @@
 
     if (action === 'pos_checkout') {
       const clientType = String(body.client_type || 'CASH').toUpperCase();
+      const allowBo = body.allow_backorder !== false;
       const items = Array.isArray(body.items) ? body.items : [];
       if (!items.length) return { ok: false, status: 422, data: { status: 'error', message: 'Add at least one product to POS.' } };
       if (clientType === 'NORLAND_EWALLET' && !String(body.customer_norland_id || '').trim()) {
         return { ok: false, status: 422, data: { status: 'error', message: 'Norland Member ID is required for E-Wallet pickup.' } };
       }
-      let totalVal = 0, totalUnits = 0;
+      if (clientType === 'IOTEC_MOMO' && !String(body.customer_phone || '').trim()) {
+        return { ok: false, status: 422, data: { status: 'error', message: 'Client Mobile Money phone is required for ioTec prompt.' } };
+      }
+      if (clientType === 'IOTEC_MOMO') {
+        let calcUsd = 0, calcUnits = 0;
+        const names = [];
+        for (const it of items) {
+          const pr = (db.products || []).find(p => Number(p.id) === Number(it.product_id));
+          const q = Math.max(1, Number(it.quantity || 1));
+          if (!pr || (!allowBo && Number(pr.stock_quantity) < q)) {
+            return { ok: false, status: 422, data: { status: 'error', message: `Insufficient stock for ${pr ? pr.name : 'item'}.` } };
+          }
+          calcUsd += Number(pr.price || 0) * q;
+          calcUnits += q;
+          names.push(`${q}x ${pr.name}`);
+        }
+        const ref = 'POS-IOTEC-' + Math.random().toString(16).slice(2, 10).toUpperCase();
+        const ugxAmt = Math.round(calcUsd * activeFxRate);
+        if (!db.payments) db.payments = [];
+        db.payments.unshift({
+          id: db.payments.length + 1,
+          reference: ref,
+          gateway: 'iotech',
+          payment_method: 'mobile_money',
+          item_type: 'pos_iotec_momo',
+          amount_usd: Number(calcUsd.toFixed(2)),
+          customer_name: body.customer_name || 'Walk-in Client',
+          customer_phone: body.customer_phone || '',
+          product_name: names.join(', '),
+          quantity: calcUnits,
+          status: 'PENDING',
+          _pos_items: items,
+          _allow_bo: allowBo,
+          notes: body.notes || '',
+          created_at: new Date().toISOString().slice(0, 19).replace('T', ' ')
+        });
+        saveLocalDb(db);
+        return { ok: true, status: 200, data: { status: 'pending_iotec', reference: ref, amount_usd: Number(calcUsd.toFixed(2)), amount_ugx: ugxAmt, phone: body.customer_phone, is_demo: true, message: `Mobile Money prompt for UGX ${ugxAmt.toLocaleString()} sent to ${body.customer_phone}.` } };
+      }
+
+      let totalVal = 0, totalUnits = 0, boUnits = 0;
       const names = [];
+      if (!db._backorders) db._backorders = [];
+      const isEw = clientType === 'NORLAND_EWALLET';
+      const ref = (isEw ? 'POS-EWALLET-' : 'POS-CASH-') + Math.random().toString(16).slice(2, 10).toUpperCase();
+
       for (const it of items) {
         const pr = (db.products || []).find(p => Number(p.id) === Number(it.product_id));
         const qty = Math.max(1, Number(it.quantity || 1));
-        if (!pr || Number(pr.stock_quantity) < qty) {
+        if (!pr || (!allowBo && Number(pr.stock_quantity) < qty)) {
           return { ok: false, status: 422, data: { status: 'error', message: `Insufficient stock for ${pr ? pr.name : 'item'}.` } };
         }
-        pr.stock_quantity = Number(pr.stock_quantity) - qty;
-        pr.units_sold = Number(pr.units_sold || 0) + qty;
+        const cur = Math.max(0, Number(pr.stock_quantity || 0));
+        const nowQ = Math.min(cur, qty);
+        const boQ = Math.max(0, qty - nowQ);
+        pr.stock_quantity = cur - nowQ;
+        pr.units_sold = Number(pr.units_sold || 0) + nowQ;
+        if (boQ > 0) {
+          boUnits += boQ;
+          pr.pending_backorders = Number(pr.pending_backorders || 0) + boQ;
+          db._backorders.unshift({
+            id: db._backorders.length + 1,
+            reference: 'BO-' + Math.random().toString(16).slice(2, 8).toUpperCase(),
+            payment_reference: ref,
+            customer_name: body.customer_name || 'Walk-in Client',
+            customer_phone: body.customer_phone || '',
+            product_id: pr.id,
+            product_code: pr.code,
+            product_name: pr.name,
+            qty_ordered: qty,
+            qty_fulfilled: nowQ,
+            qty_pending: boQ,
+            client_type: clientType,
+            status: 'OPEN',
+            created_at: new Date().toISOString().slice(0, 19).replace('T', ' ')
+          });
+        }
         totalVal += Number(pr.price || 0) * qty;
         totalUnits += qty;
-        names.push(`${qty}x ${pr.name}`);
+        names.push(boQ > 0 ? `${qty}x ${pr.name} (${nowQ} now, ${boQ} BO)` : `${qty}x ${pr.name}`);
       }
-      const isEw = clientType === 'NORLAND_EWALLET';
-      const ref = (isEw ? 'POS-EWALLET-' : 'POS-CASH-') + Math.random().toString(16).slice(2, 10).toUpperCase();
       if (!db.payments) db.payments = [];
       db.payments.unshift({
         id: db.payments.length + 1,
@@ -1279,9 +1352,14 @@
         amount_usd: isEw ? 0 : Number(totalVal.toFixed(2)),
         ewallet_stock_value_usd: isEw ? Number(totalVal.toFixed(2)) : 0,
         customer_name: body.customer_name || 'Walk-in Client',
+        customer_phone: body.customer_phone || '',
         customer_norland_id: body.customer_norland_id || '',
         product_name: names.join(', '),
         quantity: totalUnits,
+        cash_denominations: body.cash_denominations || null,
+        cash_tendered_ugx: Number(body.cash_tendered_ugx || 0),
+        change_due_ugx: Number(body.change_due_ugx || 0),
+        backordered_units: boUnits,
         status: 'COMPLETED',
         notes: body.notes || '',
         created_at: new Date().toISOString().slice(0, 19).replace('T', ' ')
@@ -1295,11 +1373,58 @@
           reference: ref,
           client_type: clientType,
           total_units: totalUnits,
+          backordered_units: boUnits,
           total_stock_value_usd: Number(totalVal.toFixed(2)),
           cash_collected_usd: isEw ? 0 : Number(totalVal.toFixed(2)),
           ewallet_variance_usd: isEw ? Number(totalVal.toFixed(2)) : 0
         }
       };
+    }
+
+    if (action === 'pos_verify_iotec') {
+      const pay = (db.payments || []).find(p => p.reference === body.reference);
+      if (!pay) return { ok: false, status: 404, data: { status: 'error', message: 'Reference not found.' } };
+      if (!body.manual_confirm && pay.status !== 'COMPLETED') {
+        return { ok: true, status: 200, data: { status: 'success', payment_state: 'PENDING', is_demo: true } };
+      }
+      if (pay.status !== 'COMPLETED') {
+        let boUnits = 0;
+        if (!db._backorders) db._backorders = [];
+        for (const it of (pay._pos_items || [])) {
+          const pr = (db.products || []).find(p => Number(p.id) === Number(it.product_id));
+          if (!pr) continue;
+          const qty = Math.max(1, Number(it.quantity || 1));
+          const cur = Math.max(0, Number(pr.stock_quantity || 0));
+          const nowQ = Math.min(cur, qty);
+          const boQ = Math.max(0, qty - nowQ);
+          pr.stock_quantity = cur - nowQ;
+          pr.units_sold = Number(pr.units_sold || 0) + nowQ;
+          if (boQ > 0) {
+            boUnits += boQ;
+            db._backorders.unshift({ id: db._backorders.length + 1, reference: 'BO-' + Math.random().toString(16).slice(2, 8).toUpperCase(), payment_reference: pay.reference, customer_name: pay.customer_name, customer_phone: pay.customer_phone, product_id: pr.id, product_code: pr.code, product_name: pr.name, qty_ordered: qty, qty_fulfilled: nowQ, qty_pending: boQ, client_type: 'IOTEC_MOMO', status: 'OPEN', created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
+          }
+        }
+        pay.status = 'COMPLETED';
+        pay.backordered_units = boUnits;
+        saveLocalDb(db);
+      }
+      return { ok: true, status: 200, data: { status: 'success', payment_state: 'COMPLETED', reference: pay.reference, backordered_units: pay.backordered_units || 0 } };
+    }
+
+    if (action === 'fulfill_backorder') {
+      const bo = (db._backorders || []).find(b => Number(b.id) === Number(body.backorder_id));
+      if (!bo) return { ok: false, status: 404, data: { status: 'error', message: 'Backorder not found.' } };
+      const pr = (db.products || []).find(p => Number(p.id) === Number(bo.product_id));
+      const cur = pr ? Math.max(0, Number(pr.stock_quantity || 0)) : 0;
+      if (cur <= 0) return { ok: false, status: 422, data: { status: 'error', message: '0 on shelf — restock first.' } };
+      const rel = Math.min(cur, Number(bo.qty_pending || 0), Number(body.quantity || bo.qty_pending));
+      pr.stock_quantity = cur - rel;
+      pr.units_sold = Number(pr.units_sold || 0) + rel;
+      bo.qty_fulfilled = Number(bo.qty_fulfilled || 0) + rel;
+      bo.qty_pending = Math.max(0, Number(bo.qty_pending || 0) - rel);
+      if (bo.qty_pending === 0) bo.status = 'FULFILLED';
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', fulfilled_qty: rel, remaining_pending: bo.qty_pending, message: `Released ${rel}x ${bo.product_name}!` } };
     }
 
     if (action === 'payment_status') {
