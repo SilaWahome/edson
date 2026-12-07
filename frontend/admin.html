@@ -7141,7 +7141,9 @@
       setAptVisitType('IN_PERSON');
       await loadClinicData();
       await fetchAdminPayments();
-    }(id, status) {
+    }
+
+    async function updateAptStatus(id, status) {
       await NorwellApi.call('update_appointment_status', { method: 'POST', token: getToken(), body: { id, status } });
       await loadClinicData();
     }
@@ -8382,4 +8384,905 @@
         }
       }
 
-... [truncated for diff preview]
+
+      const grpEl = document.getElementById('wa-group-label');
+      if (grpEl) grpEl.textContent = d.group_jid ? `${d.group_name || 'Norwell'} (${d.group_jid})` : 'Not created yet';
+      const cobEl = document.getElementById('wa-last-cob-label');
+      if (cobEl) cobEl.textContent = `Last COB: ${d.last_cob_date || 'Not sent yet'}`;
+      const timeEl = document.getElementById('wa-cob-time');
+      if (timeEl && d.cob_time_eat) timeEl.value = d.cob_time_eat;
+
+      renderBillsPayableTable(d.bills || []);
+    }
+
+    async function connectWhatsAppBot() {
+      await NorwellApi.call('wa_bot_connect', { method: 'POST', token: getToken(), body: {} });
+      await loadWhatsAppBotStatus();
+    }
+
+    async function logoutWhatsAppBot() {
+      if (!confirm('Reset WhatsApp session and generate a fresh QR code?')) return;
+      await NorwellApi.call('wa_bot_logout', { method: 'POST', token: getToken(), body: {} });
+      await loadWhatsAppBotStatus();
+    }
+
+    async function createNorwellWhatsAppGroup(e) {
+      e.preventDefault();
+      const group_name = document.getElementById('wa-group-name').value.trim() || 'Norwell';
+      const phones = document.getElementById('wa-create-phones').value.trim();
+      const res = await NorwellApi.call('wa_create_group', { method: 'POST', token: getToken(), body: { group_name, phones } });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not create WhatsApp group.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Group created!');
+      e.target.reset();
+      document.getElementById('wa-group-name').value = 'Norwell';
+      await loadWhatsAppBotStatus();
+    }
+
+    async function addNorwellGroupMembers(e) {
+      e.preventDefault();
+      const phones = document.getElementById('wa-add-phones').value.trim();
+      const res = await NorwellApi.call('wa_add_group_members', { method: 'POST', token: getToken(), body: { phones } });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not add members.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Members added!');
+      e.target.reset();
+    }
+
+    async function saveWaCobSettings() {
+      const cob_time_eat = document.getElementById('wa-cob-time').value || '18:00';
+      const res = await NorwellApi.call('wa_save_settings', { method: 'POST', token: getToken(), body: { cob_time_eat } });
+      showNorwellToast(res.data?.message || 'COB schedule saved.', res.ok ? 'success' : 'error');
+    }
+
+    async function sendCobWhatsAppNow() {
+      const res = await NorwellApi.call('wa_send_cob_now', { method: 'POST', token: getToken(), body: {} });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Failed to send COB WhatsApp report.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'COB report sent to Norwell group!');
+      await loadWhatsAppBotStatus();
+    }
+
+    function renderBillsPayableTable(bills) {
+      const tbody = document.getElementById('bills-payable-tbody');
+      if (!tbody) return;
+      if (!bills.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">No bills configured yet. Add Rent, Internet, or Utilities above.</td></tr>';
+        return;
+      }
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const curMonth = todayStr.slice(0, 7);
+      tbody.innerHTML = bills.map(b => {
+        const hasCal = Boolean(b.next_due_date);
+        const paid = hasCal ? (b.next_due_date > todayStr && b.last_paid_month === curMonth) : (b.last_paid_month === curMonth);
+        const dueLabel = hasCal
+          ? `${b.next_due_date} <span class="text-[10px] text-indigo-600">(${b.period_months || 1}mo • -${b.remind_days_before}d warn)</span>`
+          : `Day ${b.due_day} <span class="text-[10px] text-slate-400">(-${b.remind_days_before}d warn)</span>`;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-bold text-slate-900">${b.title}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">${b.category}</span></td>
+            <td class="py-2.5 px-3 font-mono font-bold text-slate-800">UGX ${Number(b.amount_ugx || 0).toLocaleString()}</td>
+            <td class="py-2.5 px-3 font-mono text-slate-600">${dueLabel}</td>
+            <td class="py-2.5 px-3">
+              ${paid
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">PAID / CURRENT</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">UPCOMING / DUE</span>'}
+            </td>
+            <td class="py-2.5 px-3 text-right space-x-1">
+              <button type="button" onclick="markBillPaid(${b.id})" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold">Mark Paid</button>
+              <button type="button" onclick="deleteBillPayable(${b.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function saveBillPayable(e) {
+      e.preventDefault();
+      const nextDueDate = document.getElementById('bill-next-due-date')?.value || '';
+      const res = await NorwellApi.call('save_bill_payable', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          title: document.getElementById('bill-title').value.trim(),
+          category: document.getElementById('bill-category').value,
+          amount_ugx: Number(document.getElementById('bill-amount').value || 0),
+          next_due_date: nextDueDate,
+          period_months: Number(document.getElementById('bill-period-months')?.value || 1),
+          due_day: nextDueDate ? Number(nextDueDate.slice(8, 10)) : 1,
+          remind_days_before: Number(document.getElementById('bill-remind-days').value || 3)
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not save bill.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Bill saved!');
+      e.target.reset();
+      await loadWhatsAppBotStatus();
+    }
+
+    async function markBillPaid(id) {
+      await NorwellApi.call('mark_bill_paid', { method: 'POST', token: getToken(), body: { id } });
+      await loadWhatsAppBotStatus();
+    }
+
+    async function deleteBillPayable(id) {
+      if (!confirm('Delete this recurring bill?')) return;
+      await NorwellApi.call('delete_bill_payable', { method: 'POST', token: getToken(), body: { id } });
+      await loadWhatsAppBotStatus();
+    }
+
+    let _payrollItemsCache = [];
+    let _payrollProfilesCache = [];
+    let _payrollAdjustmentsCache = [];
+    let _payrollMembersCache = [];
+    let _payrollRunsCache = [];
+    let _payrollActiveRunId = 0;
+    let _payrollShiftsCache = [];
+    let _payrollAdvancesCache = [];
+    let _payrollCurrency = 'UGX';
+
+    function populatePayrollProfileForm() {
+      const nlId = document.getElementById('pr-staff-select')?.value || '';
+      const prof = _payrollProfilesCache.find(p => p.norland_id === nlId);
+      const member = _payrollMembersCache.find(m => m.norland_id === nlId);
+      if (prof) {
+        document.getElementById('pr-base-salary').value = Number(prof.base_salary || 0);
+        document.getElementById('pr-tax-allow').value = Number(prof.taxable_allowances || 0);
+        document.getElementById('pr-nontax-allow').value = Number(prof.non_taxable_allowances || 0);
+        document.getElementById('pr-bank-name').value = prof.bank_name || '';
+        document.getElementById('pr-bank-account').value = prof.bank_account || (member?.phone || '');
+        const payeCb = document.getElementById('pr-apply-paye');
+        if (payeCb) payeCb.checked = Number(prof.apply_paye ?? 1) === 1;
+        const nssfCb = document.getElementById('pr-apply-nssf');
+        if (nssfCb) nssfCb.checked = Number(prof.apply_nssf ?? 1) === 1;
+        const lstCb = document.getElementById('pr-apply-lst');
+        if (lstCb) lstCb.checked = Number(prof.apply_lst ?? 0) === 1;
+      } else if (member && document.getElementById('pr-bank-account') && !document.getElementById('pr-bank-account').value) {
+        document.getElementById('pr-bank-account').value = member.phone || '';
+      }
+    }
+
+    function syncAdjustmentPeriod(ym) {
+      const adjP = document.getElementById('adj-period');
+      if (adjP && ym) {
+        adjP.value = ym;
+        populateAdjustmentForm();
+      }
+    }
+
+    function populateAdjustmentForm() {
+      const nlId = document.getElementById('adj-staff-select')?.value || '';
+      const ym = document.getElementById('adj-period')?.value || '';
+      const adj = _payrollAdjustmentsCache.find(a => a.norland_id === nlId && a.period_label === ym);
+      document.getElementById('adj-commissions').value = adj ? Number(adj.commissions || 0) : 0;
+      document.getElementById('adj-absenteeism').value = adj ? Number(adj.absenteeism || 0) : 0;
+      document.getElementById('adj-irreg').value = adj ? Number(adj.attendance_irregularities || 0) : 0;
+      document.getElementById('adj-early').value = adj ? Number(adj.early_checkout || 0) : 0;
+      document.getElementById('adj-lateness').value = adj ? Number(adj.lateness || 0) : 0;
+      document.getElementById('adj-penalties').value = adj ? Number(adj.task_penalties || 0) : 0;
+      document.getElementById('adj-other-post').value = adj ? Number(adj.other_post_tax || 0) : 0;
+      document.getElementById('adj-notes').value = adj ? (adj.notes || '') : '';
+    }
+
+    async function loadPayrollData(runId = '') {
+      const curYm = new Date().toISOString().slice(0, 7);
+      const periodInput = document.getElementById('pr-period');
+      if (periodInput && !periodInput.value) periodInput.value = curYm;
+      const adjPeriodInput = document.getElementById('adj-period');
+      if (adjPeriodInput && !adjPeriodInput.value) adjPeriodInput.value = periodInput?.value || curYm;
+      const advStartInput = document.getElementById('adv-start-period');
+      if (advStartInput && !advStartInput.value) advStartInput.value = curYm;
+
+      const res = await NorwellApi.call('payroll_dashboard', {
+        token: getToken(),
+        query: runId ? { run_id: runId } : undefined
+      });
+      if (!res.ok || res.data?.status !== 'success') return;
+
+      _payrollMembersCache = res.data.staff_members || [];
+      _payrollProfilesCache = res.data.profiles || [];
+      _payrollAdjustmentsCache = res.data.adjustments || [];
+      _payrollRunsCache = res.data.runs || [];
+      _payrollActiveRunId = Number(res.data.active_run_id || (_payrollRunsCache[0]?.id || 0));
+
+      const optsHtml = _payrollMembersCache.map(m => `<option value="${m.norland_id}">${m.name} (${m.role}) — ${m.norland_id}</option>`).join('');
+      ['pr-staff-select', 'adj-staff-select', 'adv-staff-select'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          const prev = el.value;
+          el.innerHTML = optsHtml;
+          if (prev && _payrollMembersCache.some(m => m.norland_id === prev)) el.value = prev;
+        }
+      });
+      populatePayrollProfileForm();
+      populateAdjustmentForm();
+
+      const runs = _payrollRunsCache;
+      const runsSel = document.getElementById('pr-runs-select');
+      if (runsSel) {
+        runsSel.innerHTML = runs.length === 0
+          ? '<option value="">No payroll runs generated yet</option>'
+          : runs.map(r => `<option value="${r.id}" ${Number(r.id) === _payrollActiveRunId ? 'selected' : ''}>${r.run_code} • ${r.period_label} (UGX ${Number(r.total_net || 0).toLocaleString()})</option>`).join('');
+      }
+
+      const activeRun = runs.find(r => Number(r.id) === _payrollActiveRunId) || runs[0];
+      _payrollCurrency = 'UGX';
+      const fmtP = (v) => `UGX ${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+
+      document.getElementById('pr-kpi-gross').textContent = activeRun ? fmtP(activeRun.total_gross) : '—';
+      document.getElementById('pr-kpi-paye').textContent = activeRun ? fmtP(activeRun.total_paye) : '—';
+      document.getElementById('pr-kpi-nssf').textContent = activeRun ? fmtP(activeRun.total_nssf) : '—';
+      const advKpi = document.getElementById('pr-kpi-advances');
+      if (advKpi) advKpi.textContent = fmtP(res.data.outstanding_advances_total || 0);
+      document.getElementById('pr-kpi-net').textContent = activeRun ? fmtP(activeRun.total_net) : '—';
+
+      _payrollAdvancesCache = res.data.advances || [];
+      const advBody = document.getElementById('salary-advances-tbody');
+      if (advBody) {
+        advBody.innerHTML = _payrollAdvancesCache.length === 0
+          ? '<tr><td colspan="8" class="py-5 text-center text-slate-400">No salary advances recorded yet.</td></tr>'
+          : _payrollAdvancesCache.map(a => {
+              const f = (n) => `UGX ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+              const stCls = a.status === 'RECOVERED'
+                ? 'bg-emerald-100 text-emerald-700'
+                : (a.status === 'CANCELLED' ? 'bg-slate-100 text-slate-400' : 'bg-amber-100 text-amber-900');
+              const canCancel = a.status === 'ACTIVE' && Number(a.amount_recovered || 0) === 0;
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="py-2.5 px-3"><span class="font-mono font-bold text-slate-800 block">${a.reference}</span><span class="text-[10px] text-slate-400">From ${a.start_period} • ${a.disbursement_method || 'Cash'}</span></td>
+                  <td class="py-2.5 px-3"><p class="font-bold text-slate-900">${a.staff_name}</p>${a.reason ? `<span class="text-[10px] text-slate-500">${a.reason}</span>` : ''}</td>
+                  <td class="py-2.5 px-3 text-right font-mono font-bold">${f(a.amount_advanced)}</td>
+                  <td class="py-2.5 px-3 text-right font-mono text-slate-600">${f(a.monthly_installment)} <span class="text-[10px] text-slate-400">(${a.repayment_months}m)</span></td>
+                  <td class="py-2.5 px-3 text-right font-mono text-emerald-700">${f(a.amount_recovered)}</td>
+                  <td class="py-2.5 px-3 text-right font-mono font-black ${Number(a.balance_remaining) > 0 ? 'text-amber-800' : 'text-slate-400'}">${f(a.balance_remaining)}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${stCls}">${a.status}</span></td>
+                  <td class="py-2.5 px-3 text-right">
+                    ${canCancel ? `<button type="button" onclick="cancelSalaryAdvance(${a.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Cancel</button>` : '<span class="text-[10px] text-slate-300">—</span>'}
+                  </td>
+                </tr>
+              `;
+            }).join('');
+      }
+
+      _payrollItemsCache = res.data.run_items || [];
+      const itemsBody = document.getElementById('payroll-items-tbody');
+      if (itemsBody) {
+        itemsBody.innerHTML = _payrollItemsCache.length === 0
+          ? '<tr><td colspan="11" class="py-6 text-center text-slate-400">Save staff salary profiles and click "Generate Payroll Run".</td></tr>'
+          : _payrollItemsCache.map(it => {
+            const allowPlusComm = Number(it.allowances || 0) + Number(it.bonuses || 0);
+            const adj = Number(it.earnings_adjustments || 0);
+            const lstNote = Number(it.lst_deduction || 0) > 0 ? `<span class="block text-[9px] text-slate-400">+LST ${fmtP(it.lst_deduction)}</span>` : '';
+            const attDays = Number(it.attendance_days || 0);
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 px-3 font-bold text-slate-900">${it.staff_name}</td>
+                <td class="py-2.5 px-3 uppercase text-[10px] font-bold text-slate-500">${it.role}</td>
+                <td class="py-2.5 px-3 text-right font-mono">${fmtP(it.base_salary)}</td>
+                <td class="py-2.5 px-3 text-right font-mono">${fmtP(allowPlusComm)}</td>
+                <td class="py-2.5 px-3 text-right font-mono font-bold">${fmtP(it.gross_pay)}</td>
+                <td class="py-2.5 px-3 text-right font-mono ${adj < 0 ? 'font-bold text-rose-600' : 'text-slate-400'}">${adj < 0 ? '-' + fmtP(Math.abs(adj)) : 'UGX 0'}</td>
+                <td class="py-2.5 px-3 text-right font-mono text-rose-600">${fmtP(it.paye_tax)}${lstNote}</td>
+                <td class="py-2.5 px-3 text-right font-mono text-amber-700">${fmtP(it.nssf_employee)}</td>
+                <td class="py-2.5 px-3 text-right font-mono ${Number(it.advance_deduction || 0) > 0 ? 'font-black text-amber-800' : 'text-slate-400'}">${fmtP(it.advance_deduction || 0)}</td>
+                <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-700">${fmtP(it.net_pay)}</td>
+                <td class="py-2.5 px-3 text-center font-mono">${attDays}d / ${Number(it.shift_hours || 0).toFixed(1)}h</td>
+              </tr>
+            `;
+          }).join('');
+      }
+
+      _payrollShiftsCache = res.data.shifts || [];
+      const shiftsBody = document.getElementById('payroll-shifts-tbody');
+      if (shiftsBody) {
+        shiftsBody.innerHTML = _payrollShiftsCache.length === 0
+          ? '<tr><td colspan="7" class="py-6 text-center text-slate-400">No staff shifts recorded yet.</td></tr>'
+          : _payrollShiftsCache.map(s => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 font-bold text-slate-900">${s.staff_name}</td>
+              <td class="py-2.5 px-3 uppercase text-[10px] font-bold text-slate-500">${s.role}</td>
+              <td class="py-2.5 px-3 font-mono">${s.shift_date}</td>
+              <td class="py-2.5 px-3 font-mono text-[11px]">${s.checked_in_at}</td>
+              <td class="py-2.5 px-3 font-mono text-[11px]">${s.checked_out_at || '—'}</td>
+              <td class="py-2.5 px-3 text-center font-mono">${s.duration_minutes ? s.duration_minutes + ' min' : 'Active'}</td>
+              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'ACTIVE' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">${s.status}</span></td>
+            </tr>
+          `).join('');
+      }
+    }
+
+    async function savePayrollProfile(e) {
+      e.preventDefault();
+      const sel = document.getElementById('pr-staff-select');
+      const res = await NorwellApi.call('save_payroll_profile', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          norland_id: sel.value,
+          staff_name: sel.options[sel.selectedIndex]?.text?.split(' (')[0] || '',
+          country_code: 'UG',
+          base_salary: Number(document.getElementById('pr-base-salary').value || 0),
+          taxable_allowances: Number(document.getElementById('pr-tax-allow').value || 0),
+          non_taxable_allowances: Number(document.getElementById('pr-nontax-allow').value || 0),
+          apply_paye: document.getElementById('pr-apply-paye')?.checked ? 1 : 0,
+          apply_nssf: document.getElementById('pr-apply-nssf')?.checked ? 1 : 0,
+          apply_lst: document.getElementById('pr-apply-lst')?.checked ? 1 : 0,
+          bank_name: document.getElementById('pr-bank-name').value.trim(),
+          bank_account: document.getElementById('pr-bank-account').value.trim()
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not save payroll profile.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Uganda payroll profile saved!');
+      await loadPayrollData(_payrollActiveRunId || '');
+    }
+
+    async function savePayrollAdjustment(e) {
+      e.preventDefault();
+      const sel = document.getElementById('adj-staff-select');
+      const res = await NorwellApi.call('save_payroll_adjustment', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          norland_id: sel.value,
+          staff_name: sel.options[sel.selectedIndex]?.text?.split(' (')[0] || '',
+          period_label: document.getElementById('adj-period').value,
+          commissions: Number(document.getElementById('adj-commissions').value || 0),
+          absenteeism: Number(document.getElementById('adj-absenteeism').value || 0),
+          attendance_irregularities: Number(document.getElementById('adj-irreg').value || 0),
+          early_checkout: Number(document.getElementById('adj-early').value || 0),
+          lateness: Number(document.getElementById('adj-lateness').value || 0),
+          task_penalties: Number(document.getElementById('adj-penalties').value || 0),
+          other_post_tax: Number(document.getElementById('adj-other-post').value || 0),
+          notes: document.getElementById('adj-notes').value.trim()
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not save monthly adjustments.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Monthly commissions & adjustments saved!');
+      await loadPayrollData(_payrollActiveRunId || '');
+    }
+
+    async function generatePayrollRun(e) {
+      e.preventDefault();
+      const res = await NorwellApi.call('generate_payroll_run', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          period_label: document.getElementById('pr-period').value,
+          default_bonus: Number(document.getElementById('pr-bonus').value || 0),
+          default_deduction: Number(document.getElementById('pr-deduction').value || 0)
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not generate payroll run.', 'error');
+        return;
+      }
+      showNorwellToast(`Uganda Payroll Run ${res.data.run_code || ''} finalized!`);
+      await loadPayrollData(res.data.run_id);
+    }
+
+    function downloadCsvFile(filename, headers, rows) {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function submitSalaryAdvance(e) {
+      e.preventDefault();
+      const sel = document.getElementById('adv-staff-select');
+      const amt = Number(document.getElementById('adv-amount').value || 0);
+      const mos = Math.max(1, Number(document.getElementById('adv-months').value || 1));
+      const startPeriod = document.getElementById('adv-start-period').value;
+      const method = document.getElementById('adv-method').value;
+      const reason = document.getElementById('adv-reason').value.trim();
+      const staffLabel = sel.options[sel.selectedIndex]?.text?.split(' (')[0] || sel.value;
+
+      const dlg = await openNorwellDialog({
+        badge: 'ISSUE SALARY ADVANCE',
+        title: `Disburse Advance to ${staffLabel}?`,
+        isWarning: true,
+        acceptLabel: 'Confirm & Record Advance',
+        declineLabel: 'Cancel',
+        messageHtml: `<p class="text-xs text-slate-600">Amount: <strong>${_payrollCurrency} ${amt.toLocaleString()}</strong> via <strong>${method}</strong>.<br/>Recovery: <strong>${_payrollCurrency} ${Math.round(amt / mos).toLocaleString()}/month</strong> over <strong>${mos} month(s)</strong> starting <strong>${startPeriod}</strong> (deducted post-tax from Net Pay).</p>`
+      });
+      if (!dlg.accepted) return;
+
+      const res = await NorwellApi.call('record_salary_advance', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          norland_id: sel.value,
+          staff_name: staffLabel,
+          amount_advanced: amt,
+          repayment_months: mos,
+          start_period: startPeriod,
+          disbursement_method: method,
+          reason
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not record salary advance.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Salary advance recorded!');
+      document.getElementById('adv-amount').value = '';
+      document.getElementById('adv-reason').value = '';
+      await loadPayrollData();
+    }
+
+    async function cancelSalaryAdvance(id) {
+      if (!confirm('Cancel this unrecovered salary advance?')) return;
+      const res = await NorwellApi.call('cancel_salary_advance', { method: 'POST', token: getToken(), body: { id } });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not cancel advance.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Advance cancelled.');
+      await loadPayrollData();
+    }
+
+    function exportAdvancesCsv() {
+      if (!_payrollAdvancesCache.length) { showNorwellToast('No salary advances to export.', 'error'); return; }
+      downloadCsvFile(
+        `norwell_salary_advances_${new Date().toISOString().slice(0, 10)}.csv`,
+        ['Reference', 'Norland ID', 'Staff Name', 'Role', 'Currency', 'Amount Advanced', 'Months', 'Monthly Installment', 'Recovered', 'Balance Remaining', 'Start Period', 'Method', 'Status', 'Reason', 'Created At'],
+        _payrollAdvancesCache.map(a => [a.reference, a.norland_id, a.staff_name, a.role, a.currency_code, a.amount_advanced, a.repayment_months, a.monthly_installment, a.amount_recovered, a.balance_remaining, a.start_period, a.disbursement_method, a.status, a.reason || '', a.created_at || ''])
+      );
+    }
+
+    function countSundaysForMonthJs(periodYm) {
+      const m = /^(\d{4})-(\d{2})$/.exec(periodYm || '');
+      const y = m ? Number(m[1]) : new Date().getFullYear();
+      const mo = m ? Number(m[2]) - 1 : new Date().getMonth();
+      const days = new Date(y, mo + 1, 0).getDate();
+      let cnt = 0;
+      for (let d = 1; d <= days; d++) {
+        if (new Date(y, mo, d).getDay() === 0) cnt++;
+      }
+      return cnt;
+    }
+
+    function buildClientZipStore(filesMap) {
+      const enc = new TextEncoder();
+      const crcTable = (() => {
+        const t = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          t[n] = c >>> 0;
+        }
+        return t;
+      })();
+      const crc32 = (u8) => {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      };
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+      for (const [name, content] of Object.entries(filesMap)) {
+        const nameBytes = enc.encode(name);
+        const dataBytes = enc.encode(content);
+        const crc = crc32(dataBytes);
+        const lh = new Uint8Array(30 + nameBytes.length);
+        const lhv = new DataView(lh.buffer);
+        lhv.setUint32(0, 0x04034b50, true);
+        lhv.setUint16(4, 20, true);
+        lhv.setUint32(14, crc, true);
+        lhv.setUint32(18, dataBytes.length, true);
+        lhv.setUint32(22, dataBytes.length, true);
+        lhv.setUint16(26, nameBytes.length, true);
+        lh.set(nameBytes, 30);
+        localParts.push(lh, dataBytes);
+
+        const ch = new Uint8Array(46 + nameBytes.length);
+        const chv = new DataView(ch.buffer);
+        chv.setUint32(0, 0x02014b50, true);
+        chv.setUint16(4, 20, true);
+        chv.setUint16(6, 20, true);
+        chv.setUint32(16, crc, true);
+        chv.setUint32(20, dataBytes.length, true);
+        chv.setUint32(24, dataBytes.length, true);
+        chv.setUint16(28, nameBytes.length, true);
+        chv.setUint32(42, offset, true);
+        ch.set(nameBytes, 46);
+        centralParts.push(ch);
+        offset += lh.length + dataBytes.length;
+      }
+      const cdSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, centralParts.length, true);
+      ev.setUint16(10, centralParts.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+      return new Blob([...localParts, ...centralParts, eocd], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    }
+
+    function buildClientPayrollXlsxBlob(run, items) {
+      const period = run?.period_label || document.getElementById('pr-period')?.value || new Date().toISOString().slice(0, 7);
+      const sundaysDefault = countSundaysForMonthJs(period);
+      const paidOn = (run?.created_at || new Date().toISOString()).slice(0, 10);
+
+      const ssList = [];
+      const ssMap = new Map();
+      const addStr = (s) => {
+        const k = String(s);
+        if (!ssMap.has(k)) { ssMap.set(k, ssList.length); ssList.push(k); }
+        return ssMap.get(k);
+      };
+      const colLet = (c) => {
+        let s = '';
+        while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - m - 1) / 26); }
+        return s;
+      };
+      const cell = (c, r, v, st = null, forceStr = false) => {
+        const ref = colLet(c) + r;
+        const sa = st !== null ? ` s="${st}"` : '';
+        if (v === null || v === undefined || v === '') return `<c r="${ref}"${sa}/>`;
+        if (!forceStr && typeof v === 'number' && Number.isFinite(v)) {
+          const n = Math.round(v * 100) / 100;
+          return `<c r="${ref}"${sa}><v>${Object.is(n, -0) ? 0 : n}</v></c>`;
+        }
+        return `<c r="${ref}"${sa} t="s"><v>${addStr(v)}</v></c>`;
+      };
+
+      const s1Rows = [];
+      const s1Merges = ['A2:E2'];
+      s1Rows.push(`<row r="1" spans="1:5">${cell(1,1,'Name',1,true)}${cell(2,1,'Phone',1,true)}${cell(3,1,'Category',1,true)}${cell(4,1,'Type',1,true)}${cell(5,1,'Amount',1,true)}</row>`);
+      s1Rows.push(`<row r="2" spans="1:5">${cell(1,2,'Employees',2,true)}${cell(2,2,null,2)}${cell(3,2,null,2)}${cell(4,2,null,2)}${cell(5,2,null,2)}</row>`);
+      let r = 2;
+
+      const banner = (txt, st) => {
+        r++;
+        s1Rows.push(`<row r="${r}" spans="1:5">${cell(1,r,txt,st,true)}${cell(2,r,null,st)}${cell(3,r,null,st)}${cell(4,r,null,st)}${cell(5,r,null,st)}</row>`);
+        s1Merges.push(`A${r}:E${r}`);
+      };
+      const lv = (lbl, val, st = null, strVal = false) => {
+        r++;
+        if (st !== null) {
+          s1Rows.push(`<row r="${r}" spans="1:5">${cell(1,r,lbl,st,true)}${cell(2,r,null,st)}${cell(3,r,null,st)}${cell(4,r,null,st)}${cell(5,r,val,st,strVal)}</row>`);
+        } else {
+          s1Rows.push(`<row r="${r}" spans="1:5">${cell(1,r,lbl,null,true)}${cell(5,r,val,null,strVal)}</row>`);
+        }
+        s1Merges.push(`A${r}:D${r}`);
+      };
+      const detRow = (nm, ph, phIsNum, cat, tp, amt) => {
+        r++;
+        s1Rows.push(`<row r="${r}" spans="1:5">${cell(1,r,nm,null,true)}${cell(2,r,ph,null,!phIsNum)}${cell(3,r,cat,null,true)}${cell(4,r,tp,null,true)}${cell(5,r,Number(amt || 0))}</row>`);
+      };
+
+      const commRows = [];
+      items.forEach((it, idx) => {
+        let det = {};
+        try { det = typeof it.details_json === 'string' ? JSON.parse(it.details_json || '{}') : (it.details_json || {}); } catch {}
+        const nm = it.staff_name || 'Staff Member';
+        const mem = _payrollMembersCache.find(m => m.norland_id === it.norland_id) || {};
+        const prof = _payrollProfilesCache.find(p => p.norland_id === it.norland_id) || {};
+        const phRaw = String(det.phone || mem.phone || prof.bank_account || '256700000000').trim();
+        const digits = phRaw.replace(/\D+/g, '');
+        const phIsNum = digits.length >= 9 && digits.length <= 15;
+        const phVal = phIsNum ? Number(digits) : phRaw;
+        const regStr = det.date_registered || (mem.created_at ? new Date(mem.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Jan 13, 2026');
+
+        const basic = Number(it.base_salary || 0);
+        const taxAl = Number(det.taxable_allowances ?? it.taxable_allowances ?? prof.taxable_allowances ?? it.allowances ?? 0);
+        const nonTaxAl = Number(det.non_taxable_allowances ?? it.non_taxable_allowances ?? prof.non_taxable_allowances ?? 0);
+        const totAl = taxAl + nonTaxAl;
+        const comm = Number(det.commissions ?? it.bonuses ?? 0);
+        const gross = basic + totAl + comm;
+
+        const abs = Math.abs(Number(det.absenteeism || 0));
+        const irr = Math.abs(Number(det.attendance_irregularities || 0));
+        const ear = Math.abs(Number(det.early_checkout || 0));
+        const lat = Math.abs(Number(det.lateness || 0));
+        const pen = Math.abs(Number(det.task_penalties || 0));
+        const totAdj = -(abs + irr + ear + lat + pen);
+
+        const lst = Math.abs(Number(det.lst_deduction ?? it.lst_deduction ?? 0));
+        const taxableInc = Number(det.taxable_income ?? it.taxable_income ?? Math.max(0, basic + taxAl + comm + totAdj - lst));
+        const paye = Math.abs(Number(it.paye_tax || 0));
+        const nssf = Math.abs(Number(it.nssf_employee || 0));
+        const otherPost = Math.abs(Number(det.other_post_tax ?? it.other_deductions ?? 0));
+        const postTaxNeg = -(nssf + otherPost);
+        const adv = Math.abs(Number(it.advance_deduction || 0));
+        const empDedNeg = -(lst + nssf + otherPost);
+        const totDedNeg = -(lst + nssf + otherPost + Math.abs(totAdj) + adv + paye);
+        const net = Number(it.net_pay ?? Math.max(0, gross + totDedNeg));
+        const attDays = Number(det.attendance_days ?? it.attendance_days ?? 0);
+        const offSun = Number(det.off_days_sundays ?? it.off_days_sundays ?? sundaysDefault);
+
+        if (comm > 0) commRows.push({ nm, phVal, phIsNum, acc: prof.bank_account || it.norland_id || '', comm });
+
+        banner(`${nm}'s Payroll Data - Norwell (NW)`, 3);
+        lv('Date Registered', regStr, 1, true);
+        lv('Net Pay', net, 4);
+        banner('Earnings', 5);
+        detRow(nm, phVal, phIsNum, 'Earnings', 'Basic Pay', basic);
+        lv('Allowances', totAl);
+        lv('Taxable Allowances', taxAl);
+        lv('Non-Taxable Allowances', nonTaxAl);
+        lv('Commissions', comm);
+        lv('Gross Earnings', gross);
+
+        banner('Earnings Adjustments', 5);
+        detRow(nm, phVal, phIsNum, 'Earnings Adjustments', 'Absenteeism', abs > 0 ? -abs : 0);
+        detRow(nm, phVal, phIsNum, 'Earnings Adjustments', 'Attendance Irregularities', irr > 0 ? -irr : 0);
+        detRow(nm, phVal, phIsNum, 'Earnings Adjustments', 'Early Checkout', ear > 0 ? -ear : 0);
+        detRow(nm, phVal, phIsNum, 'Earnings Adjustments', 'Lateness', lat > 0 ? -lat : 0);
+        detRow(nm, phVal, phIsNum, 'Earnings Adjustments', 'Task Penalties', pen > 0 ? -pen : 0);
+        lv('Total Earnings Adjustments', totAdj);
+
+        banner('Pre-Tax Deductions', 5);
+        if (lst > 0) detRow(nm, phVal, phIsNum, 'Pre-Tax Deductions', 'Local Service Tax (LST - Uganda)', -lst);
+        else lv('No pre-tax deductions.', 0);
+        lv('Total Pre-Tax Deductions', lst > 0 ? -lst : 0);
+
+        lv('Taxable Income', taxableInc, 1);
+
+        banner('Tax Calculation', 5);
+        lv('Gross Tax', paye);
+        lv('Tax Relief', 0);
+        lv('Tax Payable', paye);
+
+        banner('Post-Tax Deductions', 5);
+        if (nssf > 0 || otherPost > 0) {
+          if (nssf > 0) detRow(nm, phVal, phIsNum, 'Post-Tax Deductions', 'NSSF Employee (5% - Uganda NSSF Act)', -nssf);
+          if (otherPost > 0) detRow(nm, phVal, phIsNum, 'Post-Tax Deductions', 'Other Post-Tax Deductions', -otherPost);
+        } else {
+          lv('No post-tax deductions.', 0);
+        }
+        lv('Total Post-Tax Deductions', postTaxNeg);
+        lv('Salary Advances', adv > 0 ? -adv : 0);
+
+        banner('Deduction Summary', 5);
+        lv('Employee Deductions', empDedNeg);
+        lv('Earnings Adjustments', totAdj);
+        lv('Salary Advances', adv > 0 ? -adv : 0);
+        lv('Tax Payable', paye > 0 ? -paye : 0);
+        lv('Total Deductions', totDedNeg);
+
+        lv('Net Pay', net, 4);
+
+        banner('Attendance Information', 5);
+        detRow(nm, phVal, phIsNum, 'Attendances', 'Attendances', attDays);
+        detRow(nm, phVal, phIsNum, 'Attendances', 'Configured Off Days (sunday)', offSun);
+
+        if (idx < items.length - 1) {
+          for (let sp = 0; sp < 2; sp++) {
+            r++;
+            s1Rows.push(`<row r="${r}" spans="1:5">${cell(1,r,null)}</row>`);
+            s1Merges.push(`A${r}:E${r}`);
+          }
+        }
+      });
+
+      const s2Headers = ['Name','Phone','Tenant','Commissionable Type','Commissionable ID','Client Name','Client Phone Number','Account Number','Type','Commission','Status','Tax','Amount','Paid','Paid On','Earned On'];
+      const s2Rows = [`<row r="1" spans="1:16">${s2Headers.map((h, i) => cell(i + 1, 1, h, 1, true)).join('')}</row>`];
+      const s2Merges = [];
+      let r2 = 1;
+      if (!commRows.length) {
+        r2 = 4;
+        s2Rows.push(`<row r="2" spans="1:16">${cell(1,2,null)}</row>`);
+        s2Merges.push('A2:P2');
+        s2Rows.push(`<row r="4" spans="1:16">${cell(1,4,'Tenant',1,true)}${cell(2,4,'Total Commission',1,true)}${cell(3,4,'Total Tax',1,true)}${cell(4,4,'Total Amount',1,true)}</row>`);
+      } else {
+        let totC = 0;
+        commRows.forEach((cr, i) => {
+          r2++; totC += cr.comm;
+          s2Rows.push(`<row r="${r2}" spans="1:16">${cell(1,r2,cr.nm,null,true)}${cell(2,r2,cr.phVal,null,!cr.phIsNum)}${cell(3,r2,'Norwell (NW)',null,true)}${cell(4,r2,'Payroll Commission',null,true)}${cell(5,r2,'PR-'+(i+1),null,true)}${cell(6,r2,'Norwell Operations',null,true)}${cell(7,r2,'—',null,true)}${cell(8,r2,cr.acc,null,true)}${cell(9,r2,'Commission',null,true)}${cell(10,r2,cr.comm)}${cell(11,r2,'APPROVED',null,true)}${cell(12,r2,0)}${cell(13,r2,cr.comm)}${cell(14,r2,'Yes',null,true)}${cell(15,r2,paidOn,null,true)}${cell(16,r2,period,null,true)}</row>`);
+        });
+        r2 += 2;
+        s2Rows.push(`<row r="${r2}" spans="1:16">${cell(1,r2,'Tenant',1,true)}${cell(2,r2,'Total Commission',1,true)}${cell(3,r2,'Total Tax',1,true)}${cell(4,r2,'Total Amount',1,true)}</row>`);
+        r2++;
+        s2Rows.push(`<row r="${r2}" spans="1:16">${cell(1,r2,'Norwell (NW) - UGX',null,true)}${cell(2,r2,totC)}${cell(3,r2,0)}${cell(4,r2,totC)}</row>`);
+      }
+
+      const xmlEsc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      const ssXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${ssList.length}" uniqueCount="${ssList.length}">${ssList.map(s => `<si><t>${xmlEsc(s)}</t></si>`).join('')}</sst>`;
+      const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="0"/><fonts count="3"><font><b val="0"/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font><font><b val="1"/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font><font><b val="1"/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F2937"/><bgColor rgb="FF1F2937"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF000000"/><bgColor rgb="FF000000"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor rgb="FFDCFCE7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/><bgColor rgb="FFE5E7EB"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf xfId="0" fontId="0" numFmtId="0" fillId="0" borderId="0" applyFont="0" applyFill="0"/><xf xfId="0" fontId="1" numFmtId="0" fillId="0" borderId="0" applyFont="1" applyFill="0"/><xf xfId="0" fontId="2" numFmtId="0" fillId="2" borderId="0" applyFont="1" applyFill="1"/><xf xfId="0" fontId="2" numFmtId="0" fillId="3" borderId="0" applyFont="1" applyFill="1"/><xf xfId="0" fontId="1" numFmtId="0" fillId="4" borderId="0" applyFont="1" applyFill="1"/><xf xfId="0" fontId="1" numFmtId="0" fillId="5" borderId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+      const sheet1Xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:E${r}"/><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="3" width="25" customWidth="1"/><col min="4" max="4" width="37.14" customWidth="1"/><col min="5" max="5" width="25" customWidth="1"/></cols><sheetData>${s1Rows.join('')}</sheetData><mergeCells count="${s1Merges.length}">${s1Merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells></worksheet>`;
+      const sheet2Xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:P${r2}"/><sheetViews><sheetView tabSelected="0" workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="35.71" customWidth="1"/><col min="2" max="16" width="25" customWidth="1"/></cols><sheetData>${s2Rows.join('')}</sheetData>${s2Merges.length ? `<mergeCells count="${s2Merges.length}">${s2Merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}</worksheet>`;
+
+      return buildClientZipStore({
+        '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+        '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Norwell (NW) - UGX" sheetId="1" r:id="rId3"/><sheet name="Commissions - UGX" sheetId="2" r:id="rId4"/></sheets></workbook>',
+        'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>',
+        'xl/styles.xml': stylesXml,
+        'xl/sharedStrings.xml': ssXml,
+        'xl/worksheets/sheet1.xml': sheet1Xml,
+        'xl/worksheets/sheet2.xml': sheet2Xml
+      });
+    }
+
+    async function exportPayrollExcel() {
+      if (!_payrollItemsCache.length) {
+        showNorwellToast('Generate a payroll run first before exporting Excel.', 'error');
+        return;
+      }
+      const activeRun = _payrollRunsCache.find(r => Number(r.id) === Number(_payrollActiveRunId)) || _payrollRunsCache[0];
+      const period = activeRun?.period_label || document.getElementById('pr-period')?.value || new Date().toISOString().slice(0, 7);
+      const pm = /^(\d{4})-(\d{2})$/.exec(period);
+      const lastDay = pm ? new Date(Number(pm[1]), Number(pm[2]), 0).getDate() : 30;
+      const filename = pm
+        ? `Norwell_Uganda_-_Payroll_for_${pm[1]}-${pm[2]}-01_00_00_00_to_${pm[1]}-${pm[2]}-${String(lastDay).padStart(2, '0')}_23_59_59_-_UGX.xlsx`
+        : `Norwell_Uganda_-_Payroll_${period}_-_UGX.xlsx`;
+
+      const tok = getToken();
+      if (window.location.protocol.startsWith('http') && tok && !String(tok).startsWith('local_tok_')) {
+        try {
+          const url = `../api.php?action=export_payroll_xlsx&run_id=${encodeURIComponent(String(_payrollActiveRunId || ''))}`;
+          const resp = await fetch(url, { headers: { 'Authorization': `Bearer ${tok}` } });
+          const ct = resp.headers.get('content-type') || '';
+          if (resp.ok && ct.includes('spreadsheetml')) {
+            const blob = await resp.blob();
+            const dlUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(dlUrl);
+            showNorwellToast('Downloaded Uganda Payroll Excel (.xlsx)!');
+            return;
+          }
+        } catch {}
+      }
+
+      const fallbackBlob = buildClientPayrollXlsxBlob(activeRun, _payrollItemsCache);
+      const dlUrl = URL.createObjectURL(fallbackBlob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(dlUrl);
+      showNorwellToast('Downloaded Uganda Payroll Excel (.xlsx)!');
+    }
+
+    function exportPayrollCsv() {
+      if (!_payrollItemsCache.length) { showNorwellToast('Generate a payroll run first.', 'error'); return; }
+      downloadCsvFile(
+        `norwell_uganda_payroll_${document.getElementById('pr-period')?.value || 'export'}_UGX.csv`,
+        ['Norland ID', 'Staff Name', 'Role', 'Currency', 'Basic Pay', 'Allowances', 'Commissions', 'Gross Earnings', 'Earnings Adjustments', 'LST Pre-Tax', 'Taxable Income', 'URA PAYE', 'NSSF Employee (5%)', 'Other Post-Tax', 'Salary Advances', 'Net Pay', 'Attendances (Days)', 'Shift Hours'],
+        _payrollItemsCache.map(it => [it.norland_id, it.staff_name, it.role, 'UGX', it.base_salary, it.allowances, it.bonuses, it.gross_pay, it.earnings_adjustments || 0, it.lst_deduction || 0, it.taxable_income || 0, it.paye_tax, it.nssf_employee, it.other_deductions, it.advance_deduction || 0, it.net_pay, it.attendance_days || 0, it.shift_hours])
+      );
+    }
+
+    function exportShiftsCsv() {
+      if (!_payrollShiftsCache.length) { showNorwellToast('No shift logs to export yet.', 'error'); return; }
+      downloadCsvFile(
+        `norwell_staff_shifts_${new Date().toISOString().slice(0, 10)}.csv`,
+        ['Norland ID', 'Staff Name', 'Role', 'Date', 'Checked In', 'Checked Out', 'Duration (min)', 'Status', 'Notes'],
+        _payrollShiftsCache.map(s => [s.norland_id, s.staff_name, s.role, s.shift_date, s.checked_in_at, s.checked_out_at || '', s.duration_minutes || 0, s.status, s.notes || ''])
+      );
+    }
+
+    initChart();
+    loadDailyBriefing();
+    loadDashboardFromApi();
+    loadInventoryData();
+    loadAdminBlogData();
+    loadAdminGalleryData();
+    fetchAdminPayments();
+    fetchEventBookings();
+    fetchStaffUsers();
+    loadClinicData();
+    applyStaffRoleLanding();
+  </script>
+
+  <!-- ================= IN-APP ACCEPT / DECLINE CONFIRMATION DIALOG & TOAST ================= -->
+  <dialog id="norwell-confirm-dialog" class="rounded-3xl max-w-md w-full p-0 bg-white border border-slate-200 shadow-2xl backdrop:bg-slate-900/70 backdrop:backdrop-blur-sm">
+    <div class="p-6 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <span id="ncd-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800">Confirm</span>
+      </div>
+      <h3 id="ncd-title" class="text-lg font-black text-slate-900">Please Confirm</h3>
+      <div id="ncd-body"></div>
+      <div id="ncd-input-wrap" class="hidden space-y-1.5">
+        <label id="ncd-input-label" for="ncd-input" class="block text-[11px] font-bold text-slate-700"></label>
+        <input id="ncd-input" type="text" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-emerald-600" />
+      </div>
+      <p id="ncd-error" class="hidden text-xs font-bold text-red-600"></p>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button id="ncd-decline" type="button" class="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">Decline</button>
+        <button id="ncd-accept" type="button" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider">Accept</button>
+      </div>
+    </div>
+  </dialog>
+  <div id="norwell-toast" class="hidden"></div>
+
+  <!-- ================= DUAL-LOGO PRINTABLE STOCK-IN VERIFICATION MODAL ================= -->
+  <div id="stockin-print-modal" class="fixed inset-0 z-[90] bg-slate-900/75 backdrop-blur-sm hidden flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+    <div id="stockin-print-sheet" class="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 sm:p-8 space-y-5" onclick="event.stopPropagation()">
+      <!-- DOCUMENT HEADER: EDSON PRUCKA LOGO (LEFT) & DOCUMENT TITLE (RIGHT) -->
+      <div class="flex items-center justify-between gap-4 pb-4 border-b-2 border-slate-900">
+        <div class="flex items-center gap-3">
+          <img src="./logo.png" alt="Edson Prucka Logo" class="h-12 w-auto object-contain" />
+          <div>
+            <p class="text-sm font-black tracking-wider text-slate-900 uppercase">EDSON PRUCKA</p>
+            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Norwell Regional Operations</p>
+          </div>
+        </div>
+        <div class="text-right">
+          <p class="text-xs font-black tracking-wider text-slate-900 uppercase">WAREHOUSE INVENTORY CONTROL</p>
+          <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Cham Towers, Kampala Rd • Rm 159, Lvl 1</p>
+        </div>
+      </div>
+
+      <div class="text-center">
+        <h2 id="sip-title" class="text-sm font-black uppercase tracking-wider text-slate-900">STOCK-IN GOODS RECEIVED &amp; PHYSICAL VERIFICATION VOUCHER</h2>
+      </div>
+
+      <div class="a4-meta-grid grid grid-cols-4 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs">
+        <div><span class="text-[9px] text-slate-500 uppercase block">Invoice / Ref</span><strong id="sip-inv" class="font-mono text-slate-900">—</strong></div>
+        <div><span class="text-[9px] text-slate-500 uppercase block">Date</span><strong id="sip-date" class="text-slate-900">—</strong></div>
+        <div><span class="text-[9px] text-slate-500 uppercase block">Supplier / Desk</span><strong id="sip-supplier" class="text-slate-900">—</strong></div>
+        <div><span class="text-[9px] text-slate-500 uppercase block">Verified By</span><strong id="sip-receiver" class="text-slate-900">—</strong></div>
+      </div>
+
+      <table class="w-full text-left text-xs border border-slate-300">
+        <colgroup>
+          <col style="width:13%" />
+          <col style="width:39%" />
+          <col style="width:10%" />
+          <col style="width:9%" />
+          <col style="width:11%" />
+          <col style="width:9%" />
+          <col style="width:9%" />
+        </colgroup>
+        <thead class="bg-slate-100 uppercase text-[9px] font-black text-slate-700 border-b border-slate-300">
+          <tr>
+            <th class="py-1.5 px-2">Code</th>
+            <th class="py-1.5 px-2">Product Name</th>
+            <th class="py-1.5 px-2 text-center">Prev</th>
+            <th class="py-1.5 px-2 text-center">+In</th>
+            <th class="py-1.5 px-2 text-center">Shelf</th>
+            <th class="py-1.5 px-2 text-center">Backord</th>
+            <th class="py-1.5 px-2 text-center">Check</th>
+          </tr>
+        </thead>
+        <tbody id="sip-tbody"></tbody>
+      </table>
+
+      <div class="a4-signatures grid grid-cols-3 gap-4 pt-4 text-xs text-slate-600">
+        <div class="border-t border-slate-400 pt-2"><strong>Delivered By:</strong><br/>Signature &amp; Date</div>
+        <div class="border-t border-slate-400 pt-2"><strong>Received By (Manager):</strong><br/>Signature &amp; Date</div>
+        <div class="border-t border-slate-400 pt-2"><strong>Physical Verification:</strong><br/><span id="sip-printed" class="text-[10px] text-slate-400"></span></div>
+      </div>
+
+      <div class="flex justify-end gap-2.5 pt-2 print:hidden">
+        <button type="button" onclick="document.getElementById('stockin-print-modal').classList.add('hidden')" class="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Close</button>
+        <button type="button" onclick="window.print()" class="min-h-[40px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-extrabold"><i class="fas fa-print mr-1" aria-hidden="true"></i> Print Document</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
