@@ -1651,7 +1651,32 @@
       const staff = (db.distributors || []).filter(d => (d.role || 'distributor') !== 'distributor');
       const advs = db._salary_advances || [];
       const outAdv = advs.filter(a => ['ACTIVE', 'PARTIAL'].includes(a.status)).reduce((s, a) => s + Number(a.balance_remaining || 0), 0);
-      return { ok: true, status: 200, data: { status: 'success', staff_members: staff, profiles: db._payroll_profiles || [], runs: db._payroll_runs || [], active_run_id: (db._payroll_runs?.[0]?.id || 0), run_items: db._payroll_items || [], shifts: db._staff_shifts || [], advances: advs, outstanding_advances_total: outAdv } };
+      const runs = db._payroll_runs || [];
+      const reqRunId = Number(options?.query?.run_id || 0) || Number(runs[0]?.id || 0);
+      const items = (db._payroll_items || []).filter(it => !reqRunId || Number(it.run_id) === reqRunId);
+      return { ok: true, status: 200, data: { status: 'success', country_code: 'UG', currency_code: 'UGX', staff_members: staff, profiles: db._payroll_profiles || [], adjustments: db._payroll_adjustments || [], runs, active_run_id: reqRunId, run_items: items, shifts: db._staff_shifts || [], advances: advs, outstanding_advances_total: outAdv } };
+    }
+
+    if (action === 'save_payroll_adjustment') {
+      if (!db._payroll_adjustments) db._payroll_adjustments = [];
+      const period = body.period_label || new Date().toISOString().slice(0, 7);
+      const rec = {
+        norland_id: body.norland_id,
+        staff_name: body.staff_name || body.norland_id,
+        period_label: period,
+        commissions: Math.max(0, Number(body.commissions || 0)),
+        absenteeism: Math.max(0, Number(body.absenteeism || 0)),
+        attendance_irregularities: Math.max(0, Number(body.attendance_irregularities || 0)),
+        early_checkout: Math.max(0, Number(body.early_checkout || 0)),
+        lateness: Math.max(0, Number(body.lateness || 0)),
+        task_penalties: Math.max(0, Number(body.task_penalties || 0)),
+        other_post_tax: Math.max(0, Number(body.other_post_tax || 0)),
+        notes: body.notes || ''
+      };
+      const idx = db._payroll_adjustments.findIndex(a => a.norland_id === rec.norland_id && a.period_label === rec.period_label);
+      if (idx >= 0) db._payroll_adjustments[idx] = rec; else db._payroll_adjustments.unshift(rec);
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', message: `Monthly commissions & adjustments saved for ${rec.staff_name} (${period}).` } };
     }
 
     if (action === 'record_salary_advance') {
@@ -1678,7 +1703,7 @@
         created_at: new Date().toISOString().slice(0, 19).replace('T', ' ')
       });
       saveLocalDb(db);
-      return { ok: true, status: 200, data: { status: 'success', reference: ref, message: `Salary Advance ${ref} recorded.` } };
+      return { ok: true, status: 200, data: { status: 'success', reference: ref, message: `Salary Advance ${ref} (UGX ${amt.toLocaleString()}) recorded.` } };
     }
 
     if (action === 'cancel_salary_advance') {
@@ -1694,22 +1719,62 @@
     if (action === 'save_payroll_profile') {
       if (!db._payroll_profiles) db._payroll_profiles = [];
       const idx = db._payroll_profiles.findIndex(p => p.norland_id === body.norland_id);
-      const prof = { norland_id: body.norland_id, staff_name: body.staff_name || body.norland_id, role: body.role || 'staff', country_code: body.country_code || 'UG', currency_code: body.country_code === 'KE' ? 'KES' : 'UGX', base_salary: Number(body.base_salary || 0), taxable_allowances: Number(body.taxable_allowances || 0), non_taxable_allowances: Number(body.non_taxable_allowances || 0), apply_paye: 1, apply_nssf: 1, bank_name: body.bank_name || '', bank_account: body.bank_account || '' };
+      const prof = {
+        norland_id: body.norland_id,
+        staff_name: body.staff_name || body.norland_id,
+        role: body.role || 'staff',
+        country_code: 'UG',
+        currency_code: 'UGX',
+        base_salary: Number(body.base_salary || 0),
+        taxable_allowances: Number(body.taxable_allowances || 0),
+        non_taxable_allowances: Number(body.non_taxable_allowances || 0),
+        apply_paye: body.apply_paye !== undefined ? (body.apply_paye ? 1 : 0) : 1,
+        apply_nssf: body.apply_nssf !== undefined ? (body.apply_nssf ? 1 : 0) : 1,
+        apply_lst: body.apply_lst ? 1 : 0,
+        bank_name: body.bank_name || '',
+        bank_account: body.bank_account || ''
+      };
       if (idx >= 0) db._payroll_profiles[idx] = prof; else db._payroll_profiles.push(prof);
       saveLocalDb(db);
-      return { ok: true, status: 200, data: { status: 'success', message: 'Payroll profile saved.' } };
+      return { ok: true, status: 200, data: { status: 'success', message: `Uganda (UGX) payroll profile saved for ${prof.staff_name}.` } };
     }
 
     if (action === 'generate_payroll_run') {
       const profs = db._payroll_profiles || [];
       if (!profs.length) return { ok: false, status: 422, data: { status: 'error', message: 'Add at least one payroll profile first.' } };
       const runId = Date.now();
-      const period = body.period_label || '2026-12';
+      const period = body.period_label || new Date().toISOString().slice(0, 7);
+      const calcUgLst = (inc) => inc <= 100000 ? 0 : inc <= 200000 ? 1250 : inc <= 300000 ? 2500 : inc <= 400000 ? 5000 : inc <= 500000 ? 7500 : inc <= 600000 ? 10000 : inc <= 750000 ? 15000 : inc <= 1000000 ? 18750 : 25000;
+      const calcUgPaye = (taxInc) => {
+        if (taxInc <= 235000) return 0;
+        if (taxInc <= 335000) return Math.round((taxInc - 235000) * 0.10 * 100) / 100;
+        if (taxInc <= 410000) return Math.round((10000 + (taxInc - 335000) * 0.20) * 100) / 100;
+        let t = 25000 + (taxInc - 410000) * 0.30;
+        if (taxInc > 10000000) t += (taxInc - 10000000) * 0.10;
+        return Math.round(t * 100) / 100;
+      };
+
       const items = profs.map(p => {
-        const gross = Number(p.base_salary) + Number(p.taxable_allowances) + Number(p.non_taxable_allowances) + Number(body.default_bonus || 0);
-        const nssf = Math.round(gross * 0.05);
-        const paye = gross > 235000 ? Math.round((gross - 235000) * 0.2) : 0;
-        let availNet = Math.max(0, gross - nssf - paye - Number(body.default_deduction || 0));
+        const adj = (db._payroll_adjustments || []).find(a => a.norland_id === p.norland_id && a.period_label === period) || {};
+        const mem = (db.distributors || []).find(d => d.norland_id === p.norland_id) || {};
+        const base = Number(p.base_salary || 0);
+        const taxAl = Number(p.taxable_allowances || 0);
+        const nonTaxAl = Number(p.non_taxable_allowances || 0);
+        const comm = Number(body.default_bonus || 0) + Number(adj.commissions || 0);
+        const gross = base + taxAl + nonTaxAl + comm;
+        const abs = Number(adj.absenteeism || 0);
+        const irr = Number(adj.attendance_irregularities || 0);
+        const ear = Number(adj.early_checkout || 0);
+        const lat = Number(adj.lateness || 0);
+        const pen = Number(adj.task_penalties || 0);
+        const totAdj = -(abs + irr + ear + lat + pen);
+        const chargeableWages = Math.max(0, base + taxAl + comm + totAdj);
+        const lst = Number(p.apply_lst) ? calcUgLst(chargeableWages) : 0;
+        const taxableIncome = Math.max(0, chargeableWages - lst);
+        const paye = Number(p.apply_paye ?? 1) ? calcUgPaye(taxableIncome) : 0;
+        const nssf = Number(p.apply_nssf ?? 1) ? Math.round(chargeableWages * 0.05 * 100) / 100 : 0;
+        const otherPost = Number(body.default_deduction || 0) + Number(adj.other_post_tax || 0);
+        let availNet = Math.max(0, gross + totAdj - lst - paye - nssf - otherPost);
         let advDed = 0;
         (db._salary_advances || []).forEach(a => {
           if (a.norland_id === p.norland_id && ['ACTIVE', 'PARTIAL'].includes(a.status) && a.balance_remaining > 0 && a.start_period <= period && a.last_deducted_period !== period && availNet > 0) {
@@ -1722,13 +1787,38 @@
             availNet -= take;
           }
         });
-        return { run_id: runId, norland_id: p.norland_id, staff_name: p.staff_name, role: p.role, base_salary: p.base_salary, allowances: Number(p.taxable_allowances) + Number(p.non_taxable_allowances), bonuses: Number(body.default_bonus || 0), gross_pay: gross, nssf_employee: nssf, paye_tax: paye, other_deductions: Number(body.default_deduction || 0), advance_deduction: advDed, net_pay: availNet, shift_hours: 160, status: 'APPROVED' };
+        const details = {
+          phone: mem.phone || p.bank_account || '256700000000',
+          date_registered: mem.created_at || 'Jan 13, 2026',
+          taxable_allowances: taxAl,
+          non_taxable_allowances: nonTaxAl,
+          commissions: comm,
+          absenteeism: abs,
+          attendance_irregularities: irr,
+          early_checkout: ear,
+          lateness: lat,
+          task_penalties: pen,
+          total_earnings_adjustments: totAdj,
+          lst_deduction: lst,
+          taxable_income: taxableIncome,
+          other_post_tax: otherPost
+        };
+        return {
+          run_id: runId, norland_id: p.norland_id, staff_name: p.staff_name, role: p.role,
+          base_salary: base, taxable_allowances: taxAl, non_taxable_allowances: nonTaxAl,
+          allowances: taxAl + nonTaxAl, bonuses: comm, earnings_adjustments: totAdj,
+          taxable_income: taxableIncome, gross_pay: gross, nssf_employee: nssf,
+          lst_deduction: lst, paye_tax: paye, other_deductions: otherPost,
+          advance_deduction: advDed, net_pay: availNet, shift_hours: 160, attendance_days: 22,
+          details_json: JSON.stringify(details), status: 'APPROVED'
+        };
       });
       const totNet = items.reduce((s, x) => s + x.net_pay, 0);
-      db._payroll_runs = [{ id: runId, run_code: 'PR-' + (body.period_label || '2026-12'), period_label: body.period_label || '2026-12', currency_code: profs[0].currency_code || 'UGX', total_gross: items.reduce((s, x) => s + x.gross_pay, 0), total_paye: items.reduce((s, x) => s + x.paye_tax, 0), total_nssf: items.reduce((s, x) => s + x.nssf_employee, 0), total_net: totNet, status: 'FINALIZED' }, ...(db._payroll_runs || [])];
-      db._payroll_items = items;
+      const runCode = 'PR-' + period.replace('-', '');
+      db._payroll_runs = [{ id: runId, run_code: runCode, period_label: period, country_code: 'UG', currency_code: 'UGX', total_gross: items.reduce((s, x) => s + x.gross_pay, 0), total_paye: items.reduce((s, x) => s + x.paye_tax, 0), total_nssf: items.reduce((s, x) => s + x.nssf_employee, 0), total_net: totNet, status: 'FINALIZED' }, ...(db._payroll_runs || [])];
+      db._payroll_items = [...items, ...(db._payroll_items || [])];
       saveLocalDb(db);
-      return { ok: true, status: 200, data: { status: 'success', run_id: runId, total_net: totNet } };
+      return { ok: true, status: 200, data: { status: 'success', run_id: runId, run_code: runCode, total_net: totNet, currency: 'UGX' } };
     }
 
     if (action === 'verify_staff_otp') {

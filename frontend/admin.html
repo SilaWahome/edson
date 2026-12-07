@@ -2322,91 +2322,166 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <!-- Staff Salary Profile -->
+            <!-- Staff Salary Profile (Uganda URA PAYE & NSSF Only) -->
             <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <div>
-                <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase">Retailstore Statutory Engine</span>
-                <h2 class="text-base font-extrabold text-slate-900 mt-1">Staff Payroll Profile</h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase">Uganda Statutory Engine • URA &amp; NSSF</span>
+                  <h2 class="text-base font-extrabold text-slate-900 mt-1">Staff Payroll Profile (UGX)</h2>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider">UGX Only</span>
               </div>
               <form onsubmit="savePayrollProfile(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div class="sm:col-span-2">
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Staff Member</label>
-                  <select id="pr-staff-select" required class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+                  <select id="pr-staff-select" required onchange="populatePayrollProfileForm()" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Tax Jurisdiction</label>
-                  <select id="pr-country" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
-                    <option value="UG">Uganda (UGX • URA PAYE + 5% NSSF)</option>
-                    <option value="KE">Kenya (KES • KRA PAYE + NSSF + SHIF + AHL)</option>
-                    <option value="US">International (USD • Flat 10% + 5% SS)</option>
-                  </select>
+                  <input id="pr-country-display" type="text" readonly value="Uganda (UGX • URA PAYE &amp; 5% NSSF)" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold cursor-not-allowed" />
+                  <input id="pr-country" type="hidden" value="UG" />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Base Monthly Salary</label>
-                  <input id="pr-base-salary" type="number" min="0" step="0.01" required placeholder="e.g. 1500000" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Basic Monthly Pay (UGX)</label>
+                  <input id="pr-base-salary" type="number" min="0" step="0.01" required placeholder="e.g. 1500000" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-bold font-mono" />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Taxable Allowances</label>
-                  <input id="pr-tax-allow" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Taxable Allowances (UGX)</label>
+                  <input id="pr-tax-allow" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-mono" />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Non-Taxable Allowances</label>
-                  <input id="pr-nontax-allow" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Non-Taxable Allowances (UGX)</label>
+                  <input id="pr-nontax-allow" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-mono" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Bank / Mobile Money</label>
                   <input id="pr-bank-name" type="text" placeholder="e.g. Stanbic / MTN MoMo" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Account / Wallet Number</label>
-                  <input id="pr-bank-account" type="text" placeholder="Account or Phone" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Account / Wallet Phone</label>
+                  <input id="pr-bank-account" type="text" placeholder="e.g. 256770000000" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-mono" />
+                </div>
+                <div class="sm:col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-4 text-[11px] font-bold text-slate-700">
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input id="pr-apply-paye" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600" />
+                    <span>URA PAYE (0–30% + &gt;10M 10%)</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input id="pr-apply-nssf" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600" />
+                    <span>Uganda NSSF (5% Emp / 10% Empr)</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer" title="Uganda Local Service Tax (annual tax deducted in 4 equal installments, allowable pre-tax under Income Tax Act s.22(1)(ca))">
+                    <input id="pr-apply-lst" type="checkbox" class="w-4 h-4 rounded text-indigo-600" />
+                    <span>LST Installment (Optional)</span>
+                  </label>
                 </div>
                 <div class="sm:col-span-2">
-                  <button type="submit" class="w-full min-h-[42px] py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-extrabold uppercase tracking-wider">Save Payroll Profile</button>
+                  <button type="submit" class="w-full min-h-[42px] py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-extrabold uppercase tracking-wider">Save Uganda Payroll Profile</button>
                 </div>
               </form>
             </div>
 
-            <!-- Generate Payroll Run -->
+            <!-- Generate Payroll Run & Styled Excel (.xlsx) Export -->
             <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div>
-                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase">Monthly Batch Run</span>
-                <h2 class="text-base font-extrabold text-slate-900 mt-1">Run &amp; Export Payroll</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Automatically computes Gross Pay, NSSF, PAYE, Net Pay, and totals Shift Hours from Check-In/Out logs.</p>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase">Monthly Batch Run • Excel (.xlsx)</span>
+                <h2 class="text-base font-extrabold text-slate-900 mt-1">Run &amp; Export Uganda Payroll (UGX)</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Computes URA PAYE (NSSF non-deductible per Uganda Income Tax Act), 5% Employee NSSF, Earnings Adjustments, Salary Advances, and Shift Attendances.</p>
               </div>
               <form onsubmit="generatePayrollRun(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Pay Period</label>
-                  <input id="pr-period" type="month" required class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+                  <input id="pr-period" type="month" required onchange="syncAdjustmentPeriod(this.value)" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-bold" />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Default Bonus</label>
-                  <input id="pr-bonus" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Global Commission (UGX)</label>
+                  <input id="pr-bonus" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-mono" />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Other Deduction</label>
-                  <input id="pr-deduction" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Global Post-Tax Ded. (UGX)</label>
+                  <input id="pr-deduction" type="number" min="0" step="0.01" value="0" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-mono" />
                 </div>
                 <div class="sm:col-span-3 flex flex-wrap gap-2">
                   <button type="submit" class="flex-1 min-h-[42px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold uppercase tracking-wider">Generate Payroll Run</button>
-                  <button type="button" onclick="exportPayrollCsv()" class="min-h-[42px] px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center gap-1.5"><i class="fas fa-file-csv"></i> Export CSV</button>
-                  <button type="button" onclick="exportShiftsCsv()" class="min-h-[42px] px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center gap-1.5"><i class="fas fa-clock"></i> Export Shifts CSV</button>
+                  <button type="button" onclick="exportPayrollExcel()" class="min-h-[42px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-extrabold flex items-center gap-1.5 shadow-sm"><i class="fas fa-file-excel text-emerald-400"></i> Export Excel (.xlsx)</button>
+                  <button type="button" onclick="exportPayrollCsv()" class="min-h-[42px] px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center gap-1.5" title="Download flat CSV"><i class="fas fa-file-csv"></i> CSV</button>
+                  <button type="button" onclick="exportShiftsCsv()" class="min-h-[42px] px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center gap-1.5" title="Download Shift Check-In CSV"><i class="fas fa-clock"></i> Shifts</button>
                 </div>
               </form>
+              <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-[11px] text-emerald-950 space-y-0.5">
+                <p class="font-extrabold">URA Monthly Resident PAYE Bands (UGX):</p>
+                <p class="text-[10px] text-emerald-800">0–235,000: <strong>0%</strong> • 235,001–335,000: <strong>10%</strong> • 335,001–410,000: <strong>UGX 10k + 20%</strong> • &gt;410,000: <strong>UGX 25k + 30%</strong> (+10% above UGX 10M).</p>
+              </div>
               <div>
-                <label class="block text-[11px] font-bold text-slate-700 mb-1">View Previous Payroll Run</label>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">View / Export Previous Payroll Run</label>
                 <select id="pr-runs-select" onchange="loadPayrollData(this.value)" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"></select>
               </div>
             </div>
+          </div>
+
+          <!-- Monthly Commissions & Earnings Adjustments (Populates Excel Sections) -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black uppercase">Per-Employee Monthly Sheet Inputs</span>
+                <h3 class="text-base font-extrabold text-slate-900 mt-1">Commissions &amp; Earnings Adjustments (UGX)</h3>
+                <p class="text-xs text-slate-500">Optional monthly commissions or attendance/task penalties per staff member before running payroll — maps directly into the Excel <em>Commissions</em> and <em>Earnings Adjustments</em> blocks.</p>
+              </div>
+            </div>
+            <form onsubmit="savePayrollAdjustment(event)" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 items-end text-xs">
+              <div class="col-span-2">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Staff Member</label>
+                <select id="adj-staff-select" required onchange="populateAdjustmentForm()" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Month</label>
+                <input id="adj-period" type="month" required onchange="populateAdjustmentForm()" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-emerald-700 mb-1">Commissions (+)</label>
+                <input id="adj-commissions" type="number" min="0" step="0.01" value="0" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-emerald-300 font-mono font-bold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-rose-700 mb-1">Absenteeism (-)</label>
+                <input id="adj-absenteeism" type="number" min="0" step="0.01" value="0" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-rose-700 mb-1">Att. Irreg. (-)</label>
+                <input id="adj-irreg" type="number" min="0" step="0.01" value="0" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-rose-700 mb-1">Early Out (-)</label>
+                <input id="adj-early" type="number" min="0" step="0.01" value="0" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-rose-700 mb-1">Lateness (-)</label>
+                <input id="adj-lateness" type="number" min="0" step="0.01" value="0" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono" />
+              </div>
+              <div class="col-span-2 sm:col-span-1">
+                <label class="block text-[11px] font-bold text-rose-700 mb-1">Task Penalty (-)</label>
+                <input id="adj-penalties" type="number" min="0" step="0.01" value="0" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono" />
+              </div>
+              <div class="col-span-2 sm:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Other Post-Tax Ded. (-)</label>
+                <input id="adj-other-post" type="number" min="0" step="0.01" value="0" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono" />
+              </div>
+              <div class="col-span-2 sm:col-span-3">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Adjustment Note (Optional)</label>
+                <input id="adj-notes" type="text" placeholder="e.g. Sales bonus / late arrival log..." class="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-300" />
+              </div>
+              <div class="col-span-2">
+                <button type="submit" class="w-full min-h-[38px] px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold uppercase tracking-wider">Save Monthly Adjustments</button>
+              </div>
+            </form>
           </div>
 
           <!-- Staff Salary Advances (Mid-Month Advance & Post-Tax Recovery) -->
           <div class="bg-white rounded-2xl border-2 border-amber-200 p-6 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase">Post-Tax Net Recovery • URA / KRA Compliant</span>
-                <h3 class="text-base font-extrabold text-slate-900 mt-1">Staff Salary Advances &amp; Installment Recovery</h3>
-                <p class="text-xs text-slate-500">Record mid-month advances here. Statutory PAYE &amp; NSSF still calculate on full Gross Pay; the advance deducts automatically from Net Pay (all at once or across 2–12 months).</p>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase">Post-Tax Net Recovery • Uganda URA Compliant</span>
+                <h3 class="text-base font-extrabold text-slate-900 mt-1">Staff Salary Advances &amp; Installment Recovery (UGX)</h3>
+                <p class="text-xs text-slate-500">Record mid-month UGX advances here. Statutory URA PAYE &amp; 5% NSSF calculate on Gross Earnings; the advance deducts automatically from Net Pay (1–12 months).</p>
               </div>
               <button type="button" onclick="exportAdvancesCsv()" class="min-h-[38px] px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold flex items-center gap-1.5">
                 <i class="fas fa-file-csv"></i> Export Advances CSV
@@ -2465,21 +2540,25 @@
 
           <!-- Payroll Items Table -->
           <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
-            <h3 class="text-sm font-extrabold text-slate-900">Payroll Breakdown</h3>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-slate-900">Uganda Payroll Breakdown (UGX)</h3>
+              <button type="button" onclick="exportPayrollExcel()" class="min-h-[34px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5"><i class="fas fa-file-excel"></i> Download Styled Excel (.xlsx)</button>
+            </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-200">
                   <tr>
                     <th class="py-2.5 px-3">Staff</th>
                     <th class="py-2.5 px-3">Role</th>
-                    <th class="py-2.5 px-3 text-right">Base Salary</th>
-                    <th class="py-2.5 px-3 text-right">Allowances</th>
-                    <th class="py-2.5 px-3 text-right">Gross Pay</th>
-                    <th class="py-2.5 px-3 text-right">NSSF</th>
-                    <th class="py-2.5 px-3 text-right">PAYE</th>
+                    <th class="py-2.5 px-3 text-right">Basic Pay</th>
+                    <th class="py-2.5 px-3 text-right">Allow. + Comm.</th>
+                    <th class="py-2.5 px-3 text-right">Gross Earnings</th>
+                    <th class="py-2.5 px-3 text-right">Adjustments</th>
+                    <th class="py-2.5 px-3 text-right">URA PAYE</th>
+                    <th class="py-2.5 px-3 text-right">NSSF (5%)</th>
                     <th class="py-2.5 px-3 text-right">Advance Ded.</th>
                     <th class="py-2.5 px-3 text-right">Net Pay</th>
-                    <th class="py-2.5 px-3 text-center">Shift Hrs</th>
+                    <th class="py-2.5 px-3 text-center">Attend.</th>
                   </tr>
                 </thead>
                 <tbody id="payroll-items-tbody" class="divide-y divide-slate-100"></tbody>
@@ -8412,14 +8491,64 @@
     }
 
     let _payrollItemsCache = [];
+    let _payrollProfilesCache = [];
+    let _payrollAdjustmentsCache = [];
+    let _payrollMembersCache = [];
+    let _payrollRunsCache = [];
+    let _payrollActiveRunId = 0;
     let _payrollShiftsCache = [];
     let _payrollAdvancesCache = [];
     let _payrollCurrency = 'UGX';
+
+    function populatePayrollProfileForm() {
+      const nlId = document.getElementById('pr-staff-select')?.value || '';
+      const prof = _payrollProfilesCache.find(p => p.norland_id === nlId);
+      const member = _payrollMembersCache.find(m => m.norland_id === nlId);
+      if (prof) {
+        document.getElementById('pr-base-salary').value = Number(prof.base_salary || 0);
+        document.getElementById('pr-tax-allow').value = Number(prof.taxable_allowances || 0);
+        document.getElementById('pr-nontax-allow').value = Number(prof.non_taxable_allowances || 0);
+        document.getElementById('pr-bank-name').value = prof.bank_name || '';
+        document.getElementById('pr-bank-account').value = prof.bank_account || (member?.phone || '');
+        const payeCb = document.getElementById('pr-apply-paye');
+        if (payeCb) payeCb.checked = Number(prof.apply_paye ?? 1) === 1;
+        const nssfCb = document.getElementById('pr-apply-nssf');
+        if (nssfCb) nssfCb.checked = Number(prof.apply_nssf ?? 1) === 1;
+        const lstCb = document.getElementById('pr-apply-lst');
+        if (lstCb) lstCb.checked = Number(prof.apply_lst ?? 0) === 1;
+      } else if (member && document.getElementById('pr-bank-account') && !document.getElementById('pr-bank-account').value) {
+        document.getElementById('pr-bank-account').value = member.phone || '';
+      }
+    }
+
+    function syncAdjustmentPeriod(ym) {
+      const adjP = document.getElementById('adj-period');
+      if (adjP && ym) {
+        adjP.value = ym;
+        populateAdjustmentForm();
+      }
+    }
+
+    function populateAdjustmentForm() {
+      const nlId = document.getElementById('adj-staff-select')?.value || '';
+      const ym = document.getElementById('adj-period')?.value || '';
+      const adj = _payrollAdjustmentsCache.find(a => a.norland_id === nlId && a.period_label === ym);
+      document.getElementById('adj-commissions').value = adj ? Number(adj.commissions || 0) : 0;
+      document.getElementById('adj-absenteeism').value = adj ? Number(adj.absenteeism || 0) : 0;
+      document.getElementById('adj-irreg').value = adj ? Number(adj.attendance_irregularities || 0) : 0;
+      document.getElementById('adj-early').value = adj ? Number(adj.early_checkout || 0) : 0;
+      document.getElementById('adj-lateness').value = adj ? Number(adj.lateness || 0) : 0;
+      document.getElementById('adj-penalties').value = adj ? Number(adj.task_penalties || 0) : 0;
+      document.getElementById('adj-other-post').value = adj ? Number(adj.other_post_tax || 0) : 0;
+      document.getElementById('adj-notes').value = adj ? (adj.notes || '') : '';
+    }
 
     async function loadPayrollData(runId = '') {
       const curYm = new Date().toISOString().slice(0, 7);
       const periodInput = document.getElementById('pr-period');
       if (periodInput && !periodInput.value) periodInput.value = curYm;
+      const adjPeriodInput = document.getElementById('adj-period');
+      if (adjPeriodInput && !adjPeriodInput.value) adjPeriodInput.value = periodInput?.value || curYm;
       const advStartInput = document.getElementById('adv-start-period');
       if (advStartInput && !advStartInput.value) advStartInput.value = curYm;
 
@@ -8429,24 +8558,35 @@
       });
       if (!res.ok || res.data?.status !== 'success') return;
 
-      const members = res.data.staff_members || [];
-      const optsHtml = members.map(m => `<option value="${m.norland_id}">${m.name} (${m.role}) — ${m.norland_id}</option>`).join('');
-      const staffSel = document.getElementById('pr-staff-select');
-      if (staffSel) staffSel.innerHTML = optsHtml;
-      const advStaffSel = document.getElementById('adv-staff-select');
-      if (advStaffSel) advStaffSel.innerHTML = optsHtml;
+      _payrollMembersCache = res.data.staff_members || [];
+      _payrollProfilesCache = res.data.profiles || [];
+      _payrollAdjustmentsCache = res.data.adjustments || [];
+      _payrollRunsCache = res.data.runs || [];
+      _payrollActiveRunId = Number(res.data.active_run_id || (_payrollRunsCache[0]?.id || 0));
 
-      const runs = res.data.runs || [];
+      const optsHtml = _payrollMembersCache.map(m => `<option value="${m.norland_id}">${m.name} (${m.role}) — ${m.norland_id}</option>`).join('');
+      ['pr-staff-select', 'adj-staff-select', 'adv-staff-select'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          const prev = el.value;
+          el.innerHTML = optsHtml;
+          if (prev && _payrollMembersCache.some(m => m.norland_id === prev)) el.value = prev;
+        }
+      });
+      populatePayrollProfileForm();
+      populateAdjustmentForm();
+
+      const runs = _payrollRunsCache;
       const runsSel = document.getElementById('pr-runs-select');
       if (runsSel) {
         runsSel.innerHTML = runs.length === 0
           ? '<option value="">No payroll runs generated yet</option>'
-          : runs.map(r => `<option value="${r.id}" ${Number(r.id) === Number(res.data.active_run_id) ? 'selected' : ''}>${r.run_code} • ${r.period_label} (${r.currency_code} ${Number(r.total_net || 0).toLocaleString()})</option>`).join('');
+          : runs.map(r => `<option value="${r.id}" ${Number(r.id) === _payrollActiveRunId ? 'selected' : ''}>${r.run_code} • ${r.period_label} (UGX ${Number(r.total_net || 0).toLocaleString()})</option>`).join('');
       }
 
-      const activeRun = runs.find(r => Number(r.id) === Number(res.data.active_run_id)) || runs[0];
-      _payrollCurrency = activeRun?.currency_code || (res.data.profiles?.[0]?.currency_code || 'UGX');
-      const fmtP = (v) => `${_payrollCurrency} ${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+      const activeRun = runs.find(r => Number(r.id) === _payrollActiveRunId) || runs[0];
+      _payrollCurrency = 'UGX';
+      const fmtP = (v) => `UGX ${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
       document.getElementById('pr-kpi-gross').textContent = activeRun ? fmtP(activeRun.total_gross) : '—';
       document.getElementById('pr-kpi-paye').textContent = activeRun ? fmtP(activeRun.total_paye) : '—';
@@ -8461,8 +8601,7 @@
         advBody.innerHTML = _payrollAdvancesCache.length === 0
           ? '<tr><td colspan="8" class="py-5 text-center text-slate-400">No salary advances recorded yet.</td></tr>'
           : _payrollAdvancesCache.map(a => {
-              const cur = a.currency_code || _payrollCurrency;
-              const f = (n) => `${cur} ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+              const f = (n) => `UGX ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
               const stCls = a.status === 'RECOVERED'
                 ? 'bg-emerald-100 text-emerald-700'
                 : (a.status === 'CANCELLED' ? 'bg-slate-100 text-slate-400' : 'bg-amber-100 text-amber-900');
@@ -8488,21 +8627,28 @@
       const itemsBody = document.getElementById('payroll-items-tbody');
       if (itemsBody) {
         itemsBody.innerHTML = _payrollItemsCache.length === 0
-          ? '<tr><td colspan="10" class="py-6 text-center text-slate-400">Save staff salary profiles and click "Generate Payroll Run".</td></tr>'
-          : _payrollItemsCache.map(it => `
-            <tr class="hover:bg-slate-50">
-              <td class="py-2.5 px-3 font-bold text-slate-900">${it.staff_name}</td>
-              <td class="py-2.5 px-3 uppercase text-[10px] font-bold text-slate-500">${it.role}</td>
-              <td class="py-2.5 px-3 text-right font-mono">${fmtP(it.base_salary)}</td>
-              <td class="py-2.5 px-3 text-right font-mono">${fmtP(it.allowances)}</td>
-              <td class="py-2.5 px-3 text-right font-mono font-bold">${fmtP(it.gross_pay)}</td>
-              <td class="py-2.5 px-3 text-right font-mono text-amber-700">${fmtP(it.nssf_employee)}</td>
-              <td class="py-2.5 px-3 text-right font-mono text-rose-600">${fmtP(it.paye_tax)}</td>
-              <td class="py-2.5 px-3 text-right font-mono ${Number(it.advance_deduction || 0) > 0 ? 'font-black text-amber-800' : 'text-slate-400'}">${fmtP(it.advance_deduction || 0)}</td>
-              <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-700">${fmtP(it.net_pay)}</td>
-              <td class="py-2.5 px-3 text-center font-mono">${Number(it.shift_hours || 0).toFixed(1)}h</td>
-            </tr>
-          `).join('');
+          ? '<tr><td colspan="11" class="py-6 text-center text-slate-400">Save staff salary profiles and click "Generate Payroll Run".</td></tr>'
+          : _payrollItemsCache.map(it => {
+            const allowPlusComm = Number(it.allowances || 0) + Number(it.bonuses || 0);
+            const adj = Number(it.earnings_adjustments || 0);
+            const lstNote = Number(it.lst_deduction || 0) > 0 ? `<span class="block text-[9px] text-slate-400">+LST ${fmtP(it.lst_deduction)}</span>` : '';
+            const attDays = Number(it.attendance_days || 0);
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 px-3 font-bold text-slate-900">${it.staff_name}</td>
+                <td class="py-2.5 px-3 uppercase text-[10px] font-bold text-slate-500">${it.role}</td>
+                <td class="py-2.5 px-3 text-right font-mono">${fmtP(it.base_salary)}</td>
+                <td class="py-2.5 px-3 text-right font-mono">${fmtP(allowPlusComm)}</td>
+                <td class="py-2.5 px-3 text-right font-mono font-bold">${fmtP(it.gross_pay)}</td>
+                <td class="py-2.5 px-3 text-right font-mono ${adj < 0 ? 'font-bold text-rose-600' : 'text-slate-400'}">${adj < 0 ? '-' + fmtP(Math.abs(adj)) : 'UGX 0'}</td>
+                <td class="py-2.5 px-3 text-right font-mono text-rose-600">${fmtP(it.paye_tax)}${lstNote}</td>
+                <td class="py-2.5 px-3 text-right font-mono text-amber-700">${fmtP(it.nssf_employee)}</td>
+                <td class="py-2.5 px-3 text-right font-mono ${Number(it.advance_deduction || 0) > 0 ? 'font-black text-amber-800' : 'text-slate-400'}">${fmtP(it.advance_deduction || 0)}</td>
+                <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-700">${fmtP(it.net_pay)}</td>
+                <td class="py-2.5 px-3 text-center font-mono">${attDays}d / ${Number(it.shift_hours || 0).toFixed(1)}h</td>
+              </tr>
+            `;
+          }).join('');
       }
 
       _payrollShiftsCache = res.data.shifts || [];
@@ -8533,10 +8679,13 @@
         body: {
           norland_id: sel.value,
           staff_name: sel.options[sel.selectedIndex]?.text?.split(' (')[0] || '',
-          country_code: document.getElementById('pr-country').value,
+          country_code: 'UG',
           base_salary: Number(document.getElementById('pr-base-salary').value || 0),
           taxable_allowances: Number(document.getElementById('pr-tax-allow').value || 0),
           non_taxable_allowances: Number(document.getElementById('pr-nontax-allow').value || 0),
+          apply_paye: document.getElementById('pr-apply-paye')?.checked ? 1 : 0,
+          apply_nssf: document.getElementById('pr-apply-nssf')?.checked ? 1 : 0,
+          apply_lst: document.getElementById('pr-apply-lst')?.checked ? 1 : 0,
           bank_name: document.getElementById('pr-bank-name').value.trim(),
           bank_account: document.getElementById('pr-bank-account').value.trim()
         }
@@ -8545,8 +8694,36 @@
         showNorwellToast(res.data?.message || 'Could not save payroll profile.', 'error');
         return;
       }
-      showNorwellToast(res.data.message || 'Payroll profile saved!');
-      await loadPayrollData();
+      showNorwellToast(res.data.message || 'Uganda payroll profile saved!');
+      await loadPayrollData(_payrollActiveRunId || '');
+    }
+
+    async function savePayrollAdjustment(e) {
+      e.preventDefault();
+      const sel = document.getElementById('adj-staff-select');
+      const res = await NorwellApi.call('save_payroll_adjustment', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          norland_id: sel.value,
+          staff_name: sel.options[sel.selectedIndex]?.text?.split(' (')[0] || '',
+          period_label: document.getElementById('adj-period').value,
+          commissions: Number(document.getElementById('adj-commissions').value || 0),
+          absenteeism: Number(document.getElementById('adj-absenteeism').value || 0),
+          attendance_irregularities: Number(document.getElementById('adj-irreg').value || 0),
+          early_checkout: Number(document.getElementById('adj-early').value || 0),
+          lateness: Number(document.getElementById('adj-lateness').value || 0),
+          task_penalties: Number(document.getElementById('adj-penalties').value || 0),
+          other_post_tax: Number(document.getElementById('adj-other-post').value || 0),
+          notes: document.getElementById('adj-notes').value.trim()
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not save monthly adjustments.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Monthly commissions & adjustments saved!');
+      await loadPayrollData(_payrollActiveRunId || '');
     }
 
     async function generatePayrollRun(e) {
@@ -8564,7 +8741,7 @@
         showNorwellToast(res.data?.message || 'Could not generate payroll run.', 'error');
         return;
       }
-      showNorwellToast(`Payroll Run ${res.data.run_code || ''} finalized!`);
+      showNorwellToast(`Uganda Payroll Run ${res.data.run_code || ''} finalized!`);
       await loadPayrollData(res.data.run_id);
     }
 
@@ -8645,12 +8822,327 @@
       );
     }
 
+    function countSundaysForMonthJs(periodYm) {
+      const m = /^(\d{4})-(\d{2})$/.exec(periodYm || '');
+      const y = m ? Number(m[1]) : new Date().getFullYear();
+      const mo = m ? Number(m[2]) - 1 : new Date().getMonth();
+      const days = new Date(y, mo + 1, 0).getDate();
+      let cnt = 0;
+      for (let d = 1; d <= days; d++) {
+        if (new Date(y, mo, d).getDay() === 0) cnt++;
+      }
+      return cnt;
+    }
+
+    function buildClientZipStore(filesMap) {
+      const enc = new TextEncoder();
+      const crcTable = (() => {
+        const t = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) {
+          let c = n;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          t[n] = c >>> 0;
+        }
+        return t;
+      })();
+      const crc32 = (u8) => {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      };
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+      for (const [name, content] of Object.entries(filesMap)) {
+        const nameBytes = enc.encode(name);
+        const dataBytes = enc.encode(content);
+        const crc = crc32(dataBytes);
+        const lh = new Uint8Array(30 + nameBytes.length);
+        const lhv = new DataView(lh.buffer);
+        lhv.setUint32(0, 0x04034b50, true);
+        lhv.setUint16(4, 20, true);
+        lhv.setUint32(14, crc, true);
+        lhv.setUint32(18, dataBytes.length, true);
+        lhv.setUint32(22, dataBytes.length, true);
+        lhv.setUint16(26, nameBytes.length, true);
+        lh.set(nameBytes, 30);
+        localParts.push(lh, dataBytes);
+
+        const ch = new Uint8Array(46 + nameBytes.length);
+        const chv = new DataView(ch.buffer);
+        chv.setUint32(0, 0x02014b50, true);
+        chv.setUint16(4, 20, true);
+        chv.setUint16(6, 20, true);
+        chv.setUint32(16, crc, true);
+        chv.setUint32(20, dataBytes.length, true);
+        chv.setUint32(24, dataBytes.length, true);
+        chv.setUint16(28, nameBytes.length, true);
+        chv.setUint32(42, offset, true);
+        ch.set(nameBytes, 46);
+        centralParts.push(ch);
+        offset += lh.length + dataBytes.length;
+      }
+      const cdSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, centralParts.length, true);
+      ev.setUint16(10, centralParts.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+      return new Blob([...localParts, ...centralParts, eocd], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    }
+
+    function buildClientPayrollXlsxBlob(run, items) {
+      const period = run?.period_label || document.getElementById('pr-period')?.value || new Date().toISOString().slice(0, 7);
+      const sundaysDefault = countSundaysForMonthJs(period);
+      const paidOn = (run?.created_at || new Date().toISOString()).slice(0, 10);
+
+      const ssList = [];
+      const ssMap = new Map();
+      const addStr = (s) => {
+        const k = String(s);
+        if (!ssMap.has(k)) { ssMap.set(k, ssList.length); ssList.push(k); }
+        return ssMap.get(k);
+      };
+      const colLet = (c) => {
+        let s = '';
+        while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - m - 1) / 26); }
+        return s;
+      };
+      const cell = (c, r, v, st = null, forceStr = false) => {
+        const ref = colLet(c) + r;
+        const sa = st !== null ? ` s="${st}"` : '';
+        if (v === null || v === undefined || v === '') return `<c r="${ref}"${sa}/>`;
+        if (!forceStr && typeof v === 'number' && Number.isFinite(v)) {
+          const n = Math.round(v * 100) / 100;
+          return `<c r="${ref}"${sa}><v>${Object.is(n, -0) ? 0 : n}</v></c>`;
+        }
+        return `<c r="${ref}"${sa} t="s"><v>${addStr(v)}</v></c>`;
+      };
+
+      const s1Rows = [];
+      const s1Merges = ['A2:E2'];
+      s1Rows.push(`<row r="1" spans="1:5">${cell(1,1,'Name',1,true)}${cell(2,1,'Phone',1,true)}${cell(3,1,'Category',1,true)}${cell(4,1,'Type',1,true)}${cell(5,1,'Amount',1,true)}</row>`);
+      s1Rows.push(`<row r="2" spans="1:5">${cell(1,2,'Employees',2,true)}${cell(2,2,null,2)}${cell(3,2,null,2)}${cell(4,2,null,2)}${cell(5,2,null,2)}</row>`);
+      let r = 2;
+
+      const banner = (txt, st) => {
+        r++;
+        s1Rows.push(`<row r="${r}" spans="1:5">${cell(1,r,txt,st,true)}${cell(2,r,null,st)}${cell(3,r,null,st)}${cell(4,r,null,st)}${cell(5,r,null,st)}</row>`);
+        s1Merges.push(`A${r}:E${r}`);
+      };
+      const lv = (lbl, val, st = null, strVal = false) => {
+        r++;
+        if (st !== null) {
+          s1Rows.push(`<row r="${r}" spans="1:5">${cell(1,r,lbl,st,true)}${cell(2,r,null,st)}${cell(3,r,null,st)}${cell(4,r,null,st)}${cell(5,r,val,st,strVal)}</row>`);
+        } else {
+          s1Rows.push(`<row r="${r}" spans="1:5">${cell(1,r,lbl,null,true)}${cell(5,r,val,null,strVal)}</row>`);
+        }
+        s1Merges.push(`A${r}:D${r}`);
+      };
+      const detRow = (nm, ph, phIsNum, cat, tp, amt) => {
+        r++;
+        s1Rows.push(`<row r="${r}" spans="1:5">${cell(1,r,nm,null,true)}${cell(2,r,ph,null,!phIsNum)}${cell(3,r,cat,null,true)}${cell(4,r,tp,null,true)}${cell(5,r,Number(amt || 0))}</row>`);
+      };
+
+      const commRows = [];
+      items.forEach((it, idx) => {
+        let det = {};
+        try { det = typeof it.details_json === 'string' ? JSON.parse(it.details_json || '{}') : (it.details_json || {}); } catch {}
+        const nm = it.staff_name || 'Staff Member';
+        const mem = _payrollMembersCache.find(m => m.norland_id === it.norland_id) || {};
+        const prof = _payrollProfilesCache.find(p => p.norland_id === it.norland_id) || {};
+        const phRaw = String(det.phone || mem.phone || prof.bank_account || '256700000000').trim();
+        const digits = phRaw.replace(/\D+/g, '');
+        const phIsNum = digits.length >= 9 && digits.length <= 15;
+        const phVal = phIsNum ? Number(digits) : phRaw;
+        const regStr = det.date_registered || (mem.created_at ? new Date(mem.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Jan 13, 2026');
+
+        const basic = Number(it.base_salary || 0);
+        const taxAl = Number(det.taxable_allowances ?? it.taxable_allowances ?? prof.taxable_allowances ?? it.allowances ?? 0);
+        const nonTaxAl = Number(det.non_taxable_allowances ?? it.non_taxable_allowances ?? prof.non_taxable_allowances ?? 0);
+        const totAl = taxAl + nonTaxAl;
+        const comm = Number(det.commissions ?? it.bonuses ?? 0);
+        const gross = basic + totAl + comm;
+
+        const abs = Math.abs(Number(det.absenteeism || 0));
+        const irr = Math.abs(Number(det.attendance_irregularities || 0));
+        const ear = Math.abs(Number(det.early_checkout || 0));
+        const lat = Math.abs(Number(det.lateness || 0));
+        const pen = Math.abs(Number(det.task_penalties || 0));
+        const totAdj = -(abs + irr + ear + lat + pen);
+
+        const lst = Math.abs(Number(det.lst_deduction ?? it.lst_deduction ?? 0));
+        const taxableInc = Number(det.taxable_income ?? it.taxable_income ?? Math.max(0, basic + taxAl + comm + totAdj - lst));
+        const paye = Math.abs(Number(it.paye_tax || 0));
+        const nssf = Math.abs(Number(it.nssf_employee || 0));
+        const otherPost = Math.abs(Number(det.other_post_tax ?? it.other_deductions ?? 0));
+        const postTaxNeg = -(nssf + otherPost);
+        const adv = Math.abs(Number(it.advance_deduction || 0));
+        const empDedNeg = -(lst + nssf + otherPost);
+        const totDedNeg = -(lst + nssf + otherPost + Math.abs(totAdj) + adv + paye);
+        const net = Number(it.net_pay ?? Math.max(0, gross + totDedNeg));
+        const attDays = Number(det.attendance_days ?? it.attendance_days ?? 0);
+        const offSun = Number(det.off_days_sundays ?? it.off_days_sundays ?? sundaysDefault);
+
+        if (comm > 0) commRows.push({ nm, phVal, phIsNum, acc: prof.bank_account || it.norland_id || '', comm });
+
+        banner(`${nm}'s Payroll Data - Norwell (NW)`, 3);
+        lv('Date Registered', regStr, 1, true);
+        lv('Net Pay', net, 4);
+        banner('Earnings', 5);
+        detRow(nm, phVal, phIsNum, 'Earnings', 'Basic Pay', basic);
+        lv('Allowances', totAl);
+        lv('Taxable Allowances', taxAl);
+        lv('Non-Taxable Allowances', nonTaxAl);
+        lv('Commissions', comm);
+        lv('Gross Earnings', gross);
+
+        banner('Earnings Adjustments', 5);
+        detRow(nm, phVal, phIsNum, 'Earnings Adjustments', 'Absenteeism', abs > 0 ? -abs : 0);
+        detRow(nm, phVal, phIsNum, 'Earnings Adjustments', 'Attendance Irregularities', irr > 0 ? -irr : 0);
+        detRow(nm, phVal, phIsNum, 'Earnings Adjustments', 'Early Checkout', ear > 0 ? -ear : 0);
+        detRow(nm, phVal, phIsNum, 'Earnings Adjustments', 'Lateness', lat > 0 ? -lat : 0);
+        detRow(nm, phVal, phIsNum, 'Earnings Adjustments', 'Task Penalties', pen > 0 ? -pen : 0);
+        lv('Total Earnings Adjustments', totAdj);
+
+        banner('Pre-Tax Deductions', 5);
+        if (lst > 0) detRow(nm, phVal, phIsNum, 'Pre-Tax Deductions', 'Local Service Tax (LST - Uganda)', -lst);
+        else lv('No pre-tax deductions.', 0);
+        lv('Total Pre-Tax Deductions', lst > 0 ? -lst : 0);
+
+        lv('Taxable Income', taxableInc, 1);
+
+        banner('Tax Calculation', 5);
+        lv('Gross Tax', paye);
+        lv('Tax Relief', 0);
+        lv('Tax Payable', paye);
+
+        banner('Post-Tax Deductions', 5);
+        if (nssf > 0 || otherPost > 0) {
+          if (nssf > 0) detRow(nm, phVal, phIsNum, 'Post-Tax Deductions', 'NSSF Employee (5% - Uganda NSSF Act)', -nssf);
+          if (otherPost > 0) detRow(nm, phVal, phIsNum, 'Post-Tax Deductions', 'Other Post-Tax Deductions', -otherPost);
+        } else {
+          lv('No post-tax deductions.', 0);
+        }
+        lv('Total Post-Tax Deductions', postTaxNeg);
+        lv('Salary Advances', adv > 0 ? -adv : 0);
+
+        banner('Deduction Summary', 5);
+        lv('Employee Deductions', empDedNeg);
+        lv('Earnings Adjustments', totAdj);
+        lv('Salary Advances', adv > 0 ? -adv : 0);
+        lv('Tax Payable', paye > 0 ? -paye : 0);
+        lv('Total Deductions', totDedNeg);
+
+        lv('Net Pay', net, 4);
+
+        banner('Attendance Information', 5);
+        detRow(nm, phVal, phIsNum, 'Attendances', 'Attendances', attDays);
+        detRow(nm, phVal, phIsNum, 'Attendances', 'Configured Off Days (sunday)', offSun);
+
+        if (idx < items.length - 1) {
+          for (let sp = 0; sp < 2; sp++) {
+            r++;
+            s1Rows.push(`<row r="${r}" spans="1:5">${cell(1,r,null)}</row>`);
+            s1Merges.push(`A${r}:E${r}`);
+          }
+        }
+      });
+
+      const s2Headers = ['Name','Phone','Tenant','Commissionable Type','Commissionable ID','Client Name','Client Phone Number','Account Number','Type','Commission','Status','Tax','Amount','Paid','Paid On','Earned On'];
+      const s2Rows = [`<row r="1" spans="1:16">${s2Headers.map((h, i) => cell(i + 1, 1, h, 1, true)).join('')}</row>`];
+      const s2Merges = [];
+      let r2 = 1;
+      if (!commRows.length) {
+        r2 = 4;
+        s2Rows.push(`<row r="2" spans="1:16">${cell(1,2,null)}</row>`);
+        s2Merges.push('A2:P2');
+        s2Rows.push(`<row r="4" spans="1:16">${cell(1,4,'Tenant',1,true)}${cell(2,4,'Total Commission',1,true)}${cell(3,4,'Total Tax',1,true)}${cell(4,4,'Total Amount',1,true)}</row>`);
+      } else {
+        let totC = 0;
+        commRows.forEach((cr, i) => {
+          r2++; totC += cr.comm;
+          s2Rows.push(`<row r="${r2}" spans="1:16">${cell(1,r2,cr.nm,null,true)}${cell(2,r2,cr.phVal,null,!cr.phIsNum)}${cell(3,r2,'Norwell (NW)',null,true)}${cell(4,r2,'Payroll Commission',null,true)}${cell(5,r2,'PR-'+(i+1),null,true)}${cell(6,r2,'Norwell Operations',null,true)}${cell(7,r2,'—',null,true)}${cell(8,r2,cr.acc,null,true)}${cell(9,r2,'Commission',null,true)}${cell(10,r2,cr.comm)}${cell(11,r2,'APPROVED',null,true)}${cell(12,r2,0)}${cell(13,r2,cr.comm)}${cell(14,r2,'Yes',null,true)}${cell(15,r2,paidOn,null,true)}${cell(16,r2,period,null,true)}</row>`);
+        });
+        r2 += 2;
+        s2Rows.push(`<row r="${r2}" spans="1:16">${cell(1,r2,'Tenant',1,true)}${cell(2,r2,'Total Commission',1,true)}${cell(3,r2,'Total Tax',1,true)}${cell(4,r2,'Total Amount',1,true)}</row>`);
+        r2++;
+        s2Rows.push(`<row r="${r2}" spans="1:16">${cell(1,r2,'Norwell (NW) - UGX',null,true)}${cell(2,r2,totC)}${cell(3,r2,0)}${cell(4,r2,totC)}</row>`);
+      }
+
+      const xmlEsc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      const ssXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${ssList.length}" uniqueCount="${ssList.length}">${ssList.map(s => `<si><t>${xmlEsc(s)}</t></si>`).join('')}</sst>`;
+      const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="0"/><fonts count="3"><font><b val="0"/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font><font><b val="1"/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font><font><b val="1"/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F2937"/><bgColor rgb="FF1F2937"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF000000"/><bgColor rgb="FF000000"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor rgb="FFDCFCE7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/><bgColor rgb="FFE5E7EB"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf xfId="0" fontId="0" numFmtId="0" fillId="0" borderId="0" applyFont="0" applyFill="0"/><xf xfId="0" fontId="1" numFmtId="0" fillId="0" borderId="0" applyFont="1" applyFill="0"/><xf xfId="0" fontId="2" numFmtId="0" fillId="2" borderId="0" applyFont="1" applyFill="1"/><xf xfId="0" fontId="2" numFmtId="0" fillId="3" borderId="0" applyFont="1" applyFill="1"/><xf xfId="0" fontId="1" numFmtId="0" fillId="4" borderId="0" applyFont="1" applyFill="1"/><xf xfId="0" fontId="1" numFmtId="0" fillId="5" borderId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+      const sheet1Xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:E${r}"/><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="3" width="25" customWidth="1"/><col min="4" max="4" width="37.14" customWidth="1"/><col min="5" max="5" width="25" customWidth="1"/></cols><sheetData>${s1Rows.join('')}</sheetData><mergeCells count="${s1Merges.length}">${s1Merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells></worksheet>`;
+      const sheet2Xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:P${r2}"/><sheetViews><sheetView tabSelected="0" workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="35.71" customWidth="1"/><col min="2" max="16" width="25" customWidth="1"/></cols><sheetData>${s2Rows.join('')}</sheetData>${s2Merges.length ? `<mergeCells count="${s2Merges.length}">${s2Merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}</worksheet>`;
+
+      return buildClientZipStore({
+        '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+        '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Norwell (NW) - UGX" sheetId="1" r:id="rId3"/><sheet name="Commissions - UGX" sheetId="2" r:id="rId4"/></sheets></workbook>',
+        'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>',
+        'xl/styles.xml': stylesXml,
+        'xl/sharedStrings.xml': ssXml,
+        'xl/worksheets/sheet1.xml': sheet1Xml,
+        'xl/worksheets/sheet2.xml': sheet2Xml
+      });
+    }
+
+    async function exportPayrollExcel() {
+      if (!_payrollItemsCache.length) {
+        showNorwellToast('Generate a payroll run first before exporting Excel.', 'error');
+        return;
+      }
+      const activeRun = _payrollRunsCache.find(r => Number(r.id) === Number(_payrollActiveRunId)) || _payrollRunsCache[0];
+      const period = activeRun?.period_label || document.getElementById('pr-period')?.value || new Date().toISOString().slice(0, 7);
+      const pm = /^(\d{4})-(\d{2})$/.exec(period);
+      const lastDay = pm ? new Date(Number(pm[1]), Number(pm[2]), 0).getDate() : 30;
+      const filename = pm
+        ? `Norwell_Uganda_-_Payroll_for_${pm[1]}-${pm[2]}-01_00_00_00_to_${pm[1]}-${pm[2]}-${String(lastDay).padStart(2, '0')}_23_59_59_-_UGX.xlsx`
+        : `Norwell_Uganda_-_Payroll_${period}_-_UGX.xlsx`;
+
+      const tok = getToken();
+      if (window.location.protocol.startsWith('http') && tok && !String(tok).startsWith('local_tok_')) {
+        try {
+          const url = `../api.php?action=export_payroll_xlsx&run_id=${encodeURIComponent(String(_payrollActiveRunId || ''))}`;
+          const resp = await fetch(url, { headers: { 'Authorization': `Bearer ${tok}` } });
+          const ct = resp.headers.get('content-type') || '';
+          if (resp.ok && ct.includes('spreadsheetml')) {
+            const blob = await resp.blob();
+            const dlUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(dlUrl);
+            showNorwellToast('Downloaded Uganda Payroll Excel (.xlsx)!');
+            return;
+          }
+        } catch {}
+      }
+
+      const fallbackBlob = buildClientPayrollXlsxBlob(activeRun, _payrollItemsCache);
+      const dlUrl = URL.createObjectURL(fallbackBlob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(dlUrl);
+      showNorwellToast('Downloaded Uganda Payroll Excel (.xlsx)!');
+    }
+
     function exportPayrollCsv() {
       if (!_payrollItemsCache.length) { showNorwellToast('Generate a payroll run first.', 'error'); return; }
       downloadCsvFile(
-        `norwell_payroll_${document.getElementById('pr-period')?.value || 'export'}.csv`,
-        ['Norland ID', 'Staff Name', 'Role', 'Currency', 'Base Salary', 'Allowances', 'Bonuses', 'Gross Pay', 'NSSF Employee', 'PAYE Tax', 'Other Deductions', 'Advance Deduction', 'Net Pay', 'Shift Hours'],
-        _payrollItemsCache.map(it => [it.norland_id, it.staff_name, it.role, _payrollCurrency, it.base_salary, it.allowances, it.bonuses, it.gross_pay, it.nssf_employee, it.paye_tax, it.other_deductions, it.advance_deduction || 0, it.net_pay, it.shift_hours])
+        `norwell_uganda_payroll_${document.getElementById('pr-period')?.value || 'export'}_UGX.csv`,
+        ['Norland ID', 'Staff Name', 'Role', 'Currency', 'Basic Pay', 'Allowances', 'Commissions', 'Gross Earnings', 'Earnings Adjustments', 'LST Pre-Tax', 'Taxable Income', 'URA PAYE', 'NSSF Employee (5%)', 'Other Post-Tax', 'Salary Advances', 'Net Pay', 'Attendances (Days)', 'Shift Hours'],
+        _payrollItemsCache.map(it => [it.norland_id, it.staff_name, it.role, 'UGX', it.base_salary, it.allowances, it.bonuses, it.gross_pay, it.earnings_adjustments || 0, it.lst_deduction || 0, it.taxable_income || 0, it.paye_tax, it.nssf_employee, it.other_deductions, it.advance_deduction || 0, it.net_pay, it.attendance_days || 0, it.shift_hours])
       );
     }
 

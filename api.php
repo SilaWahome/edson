@@ -4730,7 +4730,7 @@ if ($action === 'run_daily_eat_report' && $requestMethod === 'POST') {
     respond($result);
 }
 
-// ================= SUPER ADMIN PAYROLL MODULE (RETAILSTORE MODEL + CSV EXPORT) =================
+// ================= SUPER ADMIN PAYROLL MODULE (UGANDA URA PAYE / NSSF + STYLED XLSX EXPORT) =================
 
 function ensurePayrollTables(PDO $pdo): void {
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
@@ -4749,9 +4749,28 @@ function ensurePayrollTables(PDO $pdo): void {
             non_taxable_allowances DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             apply_paye INT NOT NULL DEFAULT 1,
             apply_nssf INT NOT NULL DEFAULT 1,
+            apply_lst INT NOT NULL DEFAULT 0,
             bank_name VARCHAR(120) DEFAULT '',
             bank_account VARCHAR(80) DEFAULT '',
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS payroll_adjustments (
+            id {$autoInc},
+            norland_id VARCHAR(32) NOT NULL,
+            staff_name VARCHAR(120) NOT NULL,
+            period_label VARCHAR(16) NOT NULL,
+            commissions DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            absenteeism DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            attendance_irregularities DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            early_checkout DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            lateness DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            task_penalties DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            other_post_tax DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            notes TEXT DEFAULT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(norland_id, period_label)
         )
     ");
     $pdo->exec("
@@ -4780,16 +4799,24 @@ function ensurePayrollTables(PDO $pdo): void {
             staff_name VARCHAR(120) NOT NULL,
             role VARCHAR(32) NOT NULL,
             base_salary DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            taxable_allowances DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            non_taxable_allowances DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             allowances DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             bonuses DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            earnings_adjustments DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            taxable_income DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             gross_pay DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             nssf_employee DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             nssf_employer DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            lst_deduction DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             paye_tax DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             other_deductions DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             advance_deduction DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             net_pay DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             shift_hours DECIMAL(8,2) NOT NULL DEFAULT 0.00,
+            attendance_days INT NOT NULL DEFAULT 0,
+            off_days_sundays INT NOT NULL DEFAULT 4,
+            details_json TEXT DEFAULT NULL,
             status VARCHAR(24) NOT NULL DEFAULT 'APPROVED'
         )
     ");
@@ -4815,78 +4842,133 @@ function ensurePayrollTables(PDO $pdo): void {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ");
-    try { $pdo->exec("ALTER TABLE payroll_runs ADD COLUMN total_advances DECIMAL(16,2) NOT NULL DEFAULT 0.00"); } catch (Throwable $e) {}
-    try { $pdo->exec("ALTER TABLE payroll_run_items ADD COLUMN advance_deduction DECIMAL(14,2) NOT NULL DEFAULT 0.00"); } catch (Throwable $e) {}
+    $migrations = [
+        "ALTER TABLE payroll_profiles ADD COLUMN apply_lst INT NOT NULL DEFAULT 0",
+        "ALTER TABLE payroll_runs ADD COLUMN total_advances DECIMAL(16,2) NOT NULL DEFAULT 0.00",
+        "ALTER TABLE payroll_run_items ADD COLUMN advance_deduction DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+        "ALTER TABLE payroll_run_items ADD COLUMN taxable_allowances DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+        "ALTER TABLE payroll_run_items ADD COLUMN non_taxable_allowances DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+        "ALTER TABLE payroll_run_items ADD COLUMN earnings_adjustments DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+        "ALTER TABLE payroll_run_items ADD COLUMN taxable_income DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+        "ALTER TABLE payroll_run_items ADD COLUMN lst_deduction DECIMAL(14,2) NOT NULL DEFAULT 0.00",
+        "ALTER TABLE payroll_run_items ADD COLUMN attendance_days INT NOT NULL DEFAULT 0",
+        "ALTER TABLE payroll_run_items ADD COLUMN off_days_sundays INT NOT NULL DEFAULT 4",
+        "ALTER TABLE payroll_run_items ADD COLUMN details_json TEXT DEFAULT NULL"
+    ];
+    foreach ($migrations as $sql) {
+        try { $pdo->exec($sql); } catch (Throwable $e) {}
+    }
+    try {
+        $pdo->exec("UPDATE payroll_profiles SET country_code = 'UG', currency_code = 'UGX' WHERE country_code != 'UG' OR currency_code != 'UGX'");
+    } catch (Throwable $e) {}
 }
 
-function calculateStatutoryPayroll(float $baseSalary, float $taxableAllow, float $nonTaxableAllow, float $bonuses, float $otherDed, string $countryCode = 'UG', bool $applyPaye = true, bool $applyNssf = true): array {
-    $cc = strtoupper(trim($countryCode ?: 'UG'));
-    $taxableGross = max(0.0, $baseSalary + $taxableAllow + $bonuses);
-    $grossPay = round($taxableGross + max(0.0, $nonTaxableAllow), 2);
+function calculateUgandaLstInstallment(float $monthlyEmoluments): float {
+    // Uganda Local Governments (Amendment) Act — Fifth Schedule (Annual LST recovered in 4 equal installments)
+    if ($monthlyEmoluments <= 100000.0) return 0.0;
+    if ($monthlyEmoluments <= 200000.0) return 1250.0;
+    if ($monthlyEmoluments <= 300000.0) return 2500.0;
+    if ($monthlyEmoluments <= 400000.0) return 5000.0;
+    if ($monthlyEmoluments <= 500000.0) return 7500.0;
+    if ($monthlyEmoluments <= 600000.0) return 10000.0;
+    if ($monthlyEmoluments <= 750000.0) return 15000.0;
+    if ($monthlyEmoluments <= 1000000.0) return 18750.0;
+    return 25000.0;
+}
 
-    $nssfEmp = 0.0;
-    $nssfEmpr = 0.0;
-    $paye = 0.0;
-
-    if ($cc === 'KE') {
-        if ($applyNssf && $taxableGross > 0) {
-            $t1 = min($taxableGross, 9000.0) * 0.06;
-            $t2 = max(0.0, min($taxableGross, 108000.0) - 9000.0) * 0.06;
-            $nssfEmp = round($t1 + $t2, 2);
-            $nssfEmpr = $nssfEmp;
-        }
-        $taxableAfterNssf = max(0.0, $taxableGross - $nssfEmp);
-        if ($applyPaye && $taxableAfterNssf > 0) {
-            $tax = min($taxableAfterNssf, 24000.0) * 0.10;
-            if ($taxableAfterNssf > 24000.0) $tax += min($taxableAfterNssf - 24000.0, 8333.0) * 0.25;
-            if ($taxableAfterNssf > 32333.0) $tax += min($taxableAfterNssf - 32333.0, 467667.0) * 0.30;
-            if ($taxableAfterNssf > 500000.0) $tax += min($taxableAfterNssf - 500000.0, 300000.0) * 0.325;
-            if ($taxableAfterNssf > 800000.0) $tax += ($taxableAfterNssf - 800000.0) * 0.35;
-            $paye = round(max(0.0, $tax - 2400.0), 2);
-        }
-        $shif = round(max(300.0, $taxableGross * 0.0275), 2);
-        $ahl = round($taxableGross * 0.015, 2);
-        $otherDed = round($otherDed + $shif + $ahl, 2);
-    } elseif ($cc === 'UG') {
-        if ($applyNssf && $taxableGross > 0) {
-            $nssfEmp = round($taxableGross * 0.05, 2);
-            $nssfEmpr = round($taxableGross * 0.10, 2);
-        }
-        // URA Monthly PAYE Bands (UGX)
-        if ($applyPaye && $taxableGross > 235000.0) {
-            if ($taxableGross <= 335000.0) {
-                $paye = ($taxableGross - 235000.0) * 0.10;
-            } elseif ($taxableGross <= 410000.0) {
-                $paye = 10000.0 + ($taxableGross - 335000.0) * 0.20;
-            } else {
-                $paye = 25000.0 + ($taxableGross - 410000.0) * 0.30;
-                if ($taxableGross > 10000000.0) {
-                    $paye += ($taxableGross - 10000000.0) * 0.10;
-                }
-            }
-            $paye = round($paye, 2);
-        }
-    } else {
-        if ($applyNssf && $taxableGross > 0) {
-            $nssfEmp = round($taxableGross * 0.05, 2);
-            $nssfEmpr = round($taxableGross * 0.10, 2);
-        }
-        if ($applyPaye && $taxableGross > 0) {
-            $paye = round($taxableGross * 0.10, 2);
+function countSundaysInPeriod(string $periodYm): int {
+    if (!preg_match('/^(\d{4})-(\d{2})$/', $periodYm, $m)) {
+        $periodYm = date('Y-m');
+        preg_match('/^(\d{4})-(\d{2})$/', $periodYm, $m);
+    }
+    $year = (int)$m[1];
+    $month = (int)$m[2];
+    $daysInMonth = (int)date('t', mktime(0, 0, 0, $month, 1, $year));
+    $sundays = 0;
+    for ($d = 1; $d <= $daysInMonth; $d++) {
+        if ((int)date('w', mktime(0, 0, 0, $month, $d, $year)) === 0) {
+            $sundays++;
         }
     }
+    return $sundays;
+}
 
-    $totalDeductions = round($nssfEmp + $paye + max(0.0, $otherDed), 2);
-    $netPay = round(max(0.0, $grossPay - $totalDeductions), 2);
+function calculateStatutoryPayroll(
+    float $baseSalary,
+    float $taxableAllow,
+    float $nonTaxableAllow,
+    float $commissions,
+    float $otherPostTaxDed,
+    string $countryCode = 'UG',
+    bool $applyPaye = true,
+    bool $applyNssf = true,
+    float $earningsAdjustmentsNegative = 0.0,
+    bool $applyLst = false
+): array {
+    // Strictly Uganda (UGX) statutory laws:
+    // 1. Income Tax Act Cap 340 (URA Resident Monthly PAYE Bands; employee 5% NSSF is NOT pre-tax deductible; LST is allowable pre-tax under s.22(1)(ca))
+    // 2. NSSF Act Cap 222 (5% Employee contribution, 10% Employer contribution)
+    $base = max(0.0, $baseSalary);
+    $taxAllow = max(0.0, $taxableAllow);
+    $nonTaxAllow = max(0.0, $nonTaxableAllow);
+    $comm = max(0.0, $commissions);
+    $adjNeg = min(0.0, $earningsAdjustmentsNegative); // 0 or negative
+
+    $grossEarnings = round($base + $taxAllow + $nonTaxAllow + $comm, 2);
+    $chargeableBeforeLst = max(0.0, $base + $taxAllow + $comm + $adjNeg);
+
+    // Pre-tax deduction: Uganda Local Service Tax (when enabled for the installment period)
+    $lstDed = $applyLst ? calculateUgandaLstInstallment($chargeableBeforeLst) : 0.0;
+    $preTaxTotal = round($lstDed, 2);
+
+    // URA Chargeable / Taxable Income (Note: Employee 5% NSSF does NOT reduce Taxable Income in Uganda)
+    $taxableIncome = round(max(0.0, $chargeableBeforeLst - $preTaxTotal), 2);
+
+    // URA Monthly PAYE Bands (Resident Individuals, UGX)
+    $paye = 0.0;
+    if ($applyPaye && $taxableIncome > 235000.0) {
+        if ($taxableIncome <= 335000.0) {
+            $paye = ($taxableIncome - 235000.0) * 0.10;
+        } elseif ($taxableIncome <= 410000.0) {
+            $paye = 10000.0 + ($taxableIncome - 335000.0) * 0.20;
+        } else {
+            $paye = 25000.0 + ($taxableIncome - 410000.0) * 0.30;
+            if ($taxableIncome > 10000000.0) {
+                $paye += ($taxableIncome - 10000000.0) * 0.10;
+            }
+        }
+        $paye = round($paye, 2);
+    }
+
+    // Uganda NSSF (5% Employee, 10% Employer on gross cash wages adjusted for unpaid absence/penalties)
+    $nssfWages = max(0.0, $chargeableBeforeLst);
+    $nssfEmp = 0.0;
+    $nssfEmpr = 0.0;
+    if ($applyNssf && $nssfWages > 0.0) {
+        $nssfEmp = round($nssfWages * 0.05, 2);
+        $nssfEmpr = round($nssfWages * 0.10, 2);
+    }
+
+    $otherDed = round(max(0.0, $otherPostTaxDed), 2);
+    $postTaxTotal = round($nssfEmp + $otherDed, 2);
+    $employeeDeductions = round($preTaxTotal + $postTaxTotal, 2); // LST + NSSF 5% + Other
+    $totalDeductionsBeforeAdvance = round($employeeDeductions + abs($adjNeg) + $paye, 2);
+    $netBeforeAdvance = round(max(0.0, $grossEarnings - $totalDeductionsBeforeAdvance), 2);
 
     return [
-        'gross_pay' => $grossPay,
+        'gross_pay' => $grossEarnings,
+        'earnings_adjustments' => round($adjNeg, 2),
+        'lst_deduction' => $lstDed,
+        'pre_tax_deductions' => $preTaxTotal,
+        'taxable_income' => $taxableIncome,
         'nssf_employee' => $nssfEmp,
         'nssf_employer' => $nssfEmpr,
         'paye_tax' => $paye,
-        'other_deductions' => round(max(0.0, $otherDed), 2),
-        'total_deductions' => $totalDeductions,
-        'net_pay' => $netPay
+        'other_deductions' => $otherDed,
+        'post_tax_deductions' => $postTaxTotal,
+        'employee_deductions' => $employeeDeductions,
+        'total_deductions' => $totalDeductionsBeforeAdvance,
+        'net_pay' => $netBeforeAdvance
     ];
 }
 
@@ -4898,25 +4980,36 @@ if ($action === 'payroll_dashboard' && $requestMethod === 'GET') {
     ensurePayrollTables($pdo);
     ensureStaffShiftsTable($pdo);
 
-    $staffRows = $pdo->query("SELECT norland_id, name, role, email, country FROM distributors WHERE LOWER(role) != 'distributor' ORDER BY id ASC")->fetchAll();
+    $staffRows = $pdo->query("SELECT norland_id, name, role, email, phone, country, created_at FROM distributors WHERE LOWER(role) != 'distributor' ORDER BY id ASC")->fetchAll();
     $profiles = $pdo->query("SELECT * FROM payroll_profiles ORDER BY id ASC")->fetchAll();
-    $runs = $pdo->query("SELECT * FROM payroll_runs ORDER BY id DESC LIMIT 20")->fetchAll();
+    $runs = $pdo->query("SELECT * FROM payroll_runs ORDER BY id DESC LIMIT 24")->fetchAll();
 
-    $runId = isset($_GET['run_id']) ? (int)$_GET['run_id'] : (!empty($runs) ? (int)$runs[0]['id'] : 0);
+    $runId = isset($_GET['run_id']) && (int)$_GET['run_id'] > 0 ? (int)$_GET['run_id'] : (!empty($runs) ? (int)$runs[0]['id'] : 0);
+    $activeRun = null;
+    foreach ($runs as $r) {
+        if ((int)$r['id'] === $runId) { $activeRun = $r; break; }
+    }
+    $periodFilter = trim($_GET['period'] ?? ($activeRun['period_label'] ?? date('Y-m')));
+
     $runItems = [];
     if ($runId > 0) {
         $st = $pdo->prepare("SELECT * FROM payroll_run_items WHERE run_id = ? ORDER BY id ASC");
         $st->execute([$runId]);
         $runItems = $st->fetchAll();
     }
+    $adjustments = $pdo->query("SELECT * FROM payroll_adjustments ORDER BY period_label DESC, id DESC LIMIT 100")->fetchAll();
     $shifts = $pdo->query("SELECT * FROM staff_shifts ORDER BY id DESC LIMIT 40")->fetchAll();
     $advances = $pdo->query("SELECT * FROM salary_advances ORDER BY id DESC LIMIT 60")->fetchAll();
     $outstandingAdv = (float)$pdo->query("SELECT COALESCE(SUM(balance_remaining), 0) FROM salary_advances WHERE status IN ('ACTIVE', 'PARTIAL')")->fetchColumn();
 
     respond([
         'status' => 'success',
+        'country_code' => 'UG',
+        'currency_code' => 'UGX',
+        'period_filter' => $periodFilter,
         'staff_members' => $staffRows,
         'profiles' => $profiles,
+        'adjustments' => $adjustments,
         'runs' => $runs,
         'active_run_id' => $runId,
         'run_items' => $runItems,
@@ -4941,27 +5034,69 @@ if ($action === 'save_payroll_profile' && $requestMethod === 'POST') {
     $staff = $stU->fetch();
     if (!$staff) respond(['status' => 'error', 'message' => 'Staff member not found.'], 404);
 
-    $cc = strtoupper(trim($input['country_code'] ?? 'UG'));
-    $curr = $cc === 'KE' ? 'KES' : ($cc === 'US' ? 'USD' : 'UGX');
+    // Locked to Uganda (UGX)
+    $cc = 'UG';
+    $curr = 'UGX';
     $baseSalary = max(0.0, (float)($input['base_salary'] ?? 0));
     $taxAllow = max(0.0, (float)($input['taxable_allowances'] ?? 0));
     $nonTaxAllow = max(0.0, (float)($input['non_taxable_allowances'] ?? 0));
     $applyPaye = !isset($input['apply_paye']) || !empty($input['apply_paye']) ? 1 : 0;
     $applyNssf = !isset($input['apply_nssf']) || !empty($input['apply_nssf']) ? 1 : 0;
+    $applyLst = !empty($input['apply_lst']) ? 1 : 0;
     $bankName = trim($input['bank_name'] ?? '');
     $bankAcc = trim($input['bank_account'] ?? '');
 
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     if ($driver === 'sqlite') {
-        $pdo->prepare("INSERT OR REPLACE INTO payroll_profiles (norland_id, staff_name, role, country_code, currency_code, pay_type, base_salary, taxable_allowances, non_taxable_allowances, apply_paye, apply_nssf, bank_name, bank_account, updated_at) VALUES (?, ?, ?, ?, ?, 'salaried', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)")
-            ->execute([$staff['norland_id'], $staff['name'], $staff['role'], $cc, $curr, $baseSalary, $taxAllow, $nonTaxAllow, $applyPaye, $applyNssf, $bankName, $bankAcc]);
+        $pdo->prepare("INSERT OR REPLACE INTO payroll_profiles (norland_id, staff_name, role, country_code, currency_code, pay_type, base_salary, taxable_allowances, non_taxable_allowances, apply_paye, apply_nssf, apply_lst, bank_name, bank_account, updated_at) VALUES (?, ?, ?, ?, ?, 'salaried', ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)")
+            ->execute([$staff['norland_id'], $staff['name'], $staff['role'], $cc, $curr, $baseSalary, $taxAllow, $nonTaxAllow, $applyPaye, $applyNssf, $applyLst, $bankName, $bankAcc]);
     } else {
-        $pdo->prepare("INSERT INTO payroll_profiles (norland_id, staff_name, role, country_code, currency_code, pay_type, base_salary, taxable_allowances, non_taxable_allowances, apply_paye, apply_nssf, bank_name, bank_account, updated_at) VALUES (?, ?, ?, ?, ?, 'salaried', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE staff_name=VALUES(staff_name), role=VALUES(role), country_code=VALUES(country_code), currency_code=VALUES(currency_code), base_salary=VALUES(base_salary), taxable_allowances=VALUES(taxable_allowances), non_taxable_allowances=VALUES(non_taxable_allowances), apply_paye=VALUES(apply_paye), apply_nssf=VALUES(apply_nssf), bank_name=VALUES(bank_name), bank_account=VALUES(bank_account), updated_at=CURRENT_TIMESTAMP")
-            ->execute([$staff['norland_id'], $staff['name'], $staff['role'], $cc, $curr, $baseSalary, $taxAllow, $nonTaxAllow, $applyPaye, $applyNssf, $bankName, $bankAcc]);
+        $pdo->prepare("INSERT INTO payroll_profiles (norland_id, staff_name, role, country_code, currency_code, pay_type, base_salary, taxable_allowances, non_taxable_allowances, apply_paye, apply_nssf, apply_lst, bank_name, bank_account, updated_at) VALUES (?, ?, ?, ?, ?, 'salaried', ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE staff_name=VALUES(staff_name), role=VALUES(role), country_code='UG', currency_code='UGX', base_salary=VALUES(base_salary), taxable_allowances=VALUES(taxable_allowances), non_taxable_allowances=VALUES(non_taxable_allowances), apply_paye=VALUES(apply_paye), apply_nssf=VALUES(apply_nssf), apply_lst=VALUES(apply_lst), bank_name=VALUES(bank_name), bank_account=VALUES(bank_account), updated_at=CURRENT_TIMESTAMP")
+            ->execute([$staff['norland_id'], $staff['name'], $staff['role'], $cc, $curr, $baseSalary, $taxAllow, $nonTaxAllow, $applyPaye, $applyNssf, $applyLst, $bankName, $bankAcc]);
     }
 
-    logTelemetry($pdo, 'PAYROLL_PROFILE', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Saved payroll profile for {$staff['name']} ({$curr} " . number_format($baseSalary, 2) . ")", 'SUCCESS', ['norland_id' => $nlId, 'base_salary' => $baseSalary, 'currency' => $curr]);
-    respond(['status' => 'success', 'message' => "Payroll profile saved for {$staff['name']}."]);
+    logTelemetry($pdo, 'PAYROLL_PROFILE', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Saved Uganda payroll profile for {$staff['name']} (UGX " . number_format($baseSalary, 2) . ")", 'SUCCESS', ['norland_id' => $nlId, 'base_salary' => $baseSalary, 'currency' => 'UGX', 'apply_paye' => $applyPaye, 'apply_nssf' => $applyNssf, 'apply_lst' => $applyLst]);
+    respond(['status' => 'success', 'message' => "Uganda (UGX) payroll profile saved for {$staff['name']}."]);
+}
+
+if ($action === 'save_payroll_adjustment' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) {
+        respond(['status' => 'error', 'message' => 'Super Admin or Manager access required.'], 403);
+    }
+    ensurePayrollTables($pdo);
+
+    $nlId = trim($input['norland_id'] ?? '');
+    $period = trim($input['period_label'] ?? date('Y-m'));
+    if (!preg_match('/^\d{4}-\d{2}$/', $period)) $period = date('Y-m');
+    if ($nlId === '') respond(['status' => 'error', 'message' => 'Select a staff member.'], 422);
+
+    $stU = $pdo->prepare("SELECT norland_id, name FROM distributors WHERE norland_id = ? LIMIT 1");
+    $stU->execute([$nlId]);
+    $staff = $stU->fetch();
+    if (!$staff) respond(['status' => 'error', 'message' => 'Staff member not found.'], 404);
+
+    $commissions = round(max(0.0, (float)($input['commissions'] ?? 0)), 2);
+    $absenteeism = round(max(0.0, (float)($input['absenteeism'] ?? 0)), 2);
+    $irreg = round(max(0.0, (float)($input['attendance_irregularities'] ?? 0)), 2);
+    $earlyOut = round(max(0.0, (float)($input['early_checkout'] ?? 0)), 2);
+    $lateness = round(max(0.0, (float)($input['lateness'] ?? 0)), 2);
+    $penalties = round(max(0.0, (float)($input['task_penalties'] ?? 0)), 2);
+    $otherPost = round(max(0.0, (float)($input['other_post_tax'] ?? 0)), 2);
+    $notes = trim($input['notes'] ?? '');
+
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    if ($driver === 'sqlite') {
+        $pdo->prepare("INSERT OR REPLACE INTO payroll_adjustments (norland_id, staff_name, period_label, commissions, absenteeism, attendance_irregularities, early_checkout, lateness, task_penalties, other_post_tax, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)")
+            ->execute([$staff['norland_id'], $staff['name'], $period, $commissions, $absenteeism, $irreg, $earlyOut, $lateness, $penalties, $otherPost, $notes]);
+    } else {
+        $pdo->prepare("INSERT INTO payroll_adjustments (norland_id, staff_name, period_label, commissions, absenteeism, attendance_irregularities, early_checkout, lateness, task_penalties, other_post_tax, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE staff_name=VALUES(staff_name), commissions=VALUES(commissions), absenteeism=VALUES(absenteeism), attendance_irregularities=VALUES(attendance_irregularities), early_checkout=VALUES(early_checkout), lateness=VALUES(lateness), task_penalties=VALUES(task_penalties), other_post_tax=VALUES(other_post_tax), notes=VALUES(notes), updated_at=CURRENT_TIMESTAMP")
+            ->execute([$staff['norland_id'], $staff['name'], $period, $commissions, $absenteeism, $irreg, $earlyOut, $lateness, $penalties, $otherPost, $notes]);
+    }
+
+    $totPen = $absenteeism + $irreg + $earlyOut + $lateness + $penalties;
+    logTelemetry($pdo, 'PAYROLL_ADJUSTMENT', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Saved {$period} adjustments for {$staff['name']} (Commissions: UGX " . number_format($commissions) . " • Penalties: -UGX " . number_format($totPen) . ")", 'INFO', ['norland_id' => $nlId, 'period' => $period, 'commissions' => $commissions, 'penalties' => $totPen]);
+    respond(['status' => 'success', 'message' => "Monthly commissions & adjustments saved for {$staff['name']} ({$period})."]);
 }
 
 if ($action === 'record_salary_advance' && $requestMethod === 'POST') {
@@ -4988,10 +5123,7 @@ if ($action === 'record_salary_advance' && $requestMethod === 'POST') {
     $staff = $stU->fetch();
     if (!$staff) respond(['status' => 'error', 'message' => 'Staff member not found.'], 404);
 
-    $stPr = $pdo->prepare("SELECT currency_code FROM payroll_profiles WHERE norland_id = ? LIMIT 1");
-    $stPr->execute([$nlId]);
-    $curr = (string)($stPr->fetchColumn() ?: 'UGX');
-
+    $curr = 'UGX';
     $installment = round($amount / $months, 2);
     $ref = 'ADV-' . str_replace('-', '', $startPeriod) . '-' . strtoupper(bin2hex(random_bytes(2)));
 
@@ -5000,12 +5132,12 @@ if ($action === 'record_salary_advance' && $requestMethod === 'POST') {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0.00, ?, ?, ?, ?, 'ACTIVE', ?)
     ")->execute([$ref, $staff['norland_id'], $staff['name'], $staff['role'], $curr, $amount, $months, $installment, $amount, $startPeriod, $method, $reason, $user['name']]);
 
-    logTelemetry($pdo, 'SALARY_ADVANCE', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Issued Salary Advance {$ref} to {$staff['name']} ({$curr} " . number_format($amount, 2) . " over {$months} mo via {$method})", 'WARNING', ['reference' => $ref, 'norland_id' => $nlId, 'amount' => $amount, 'months' => $months]);
+    logTelemetry($pdo, 'SALARY_ADVANCE', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Issued Salary Advance {$ref} to {$staff['name']} (UGX " . number_format($amount, 2) . " over {$months} mo via {$method})", 'WARNING', ['reference' => $ref, 'norland_id' => $nlId, 'amount' => $amount, 'months' => $months]);
 
     respond([
         'status' => 'success',
         'reference' => $ref,
-        'message' => "Salary Advance {$ref} ({$curr} " . number_format($amount) . ") recorded for {$staff['name']} — recovers {$curr} " . number_format($installment) . "/mo starting {$startPeriod}."
+        'message' => "Salary Advance {$ref} (UGX " . number_format($amount) . ") recorded for {$staff['name']} — recovers UGX " . number_format($installment) . "/mo starting {$startPeriod}."
     ]);
 }
 
@@ -5035,6 +5167,7 @@ if ($action === 'generate_payroll_run' && $requestMethod === 'POST') {
     ensureStaffShiftsTable($pdo);
 
     $period = trim($input['period_label'] ?? date('Y-m'));
+    if (!preg_match('/^\d{4}-\d{2}$/', $period)) $period = date('Y-m');
     $bonusesDefault = max(0.0, (float)($input['default_bonus'] ?? 0));
     $dedDefault = max(0.0, (float)($input['default_deduction'] ?? 0));
     $profiles = $pdo->query("SELECT * FROM payroll_profiles ORDER BY id ASC")->fetchAll();
@@ -5043,31 +5176,69 @@ if ($action === 'generate_payroll_run' && $requestMethod === 'POST') {
     }
 
     $runCode = 'PR-' . strtoupper(preg_replace('/[^A-Z0-9]/', '', $period)) . '-' . strtoupper(bin2hex(random_bytes(2)));
-    $cc = $profiles[0]['country_code'] ?? 'UG';
-    $curr = $profiles[0]['currency_code'] ?? 'UGX';
+    $cc = 'UG';
+    $curr = 'UGX';
+    $sundaysCount = countSundaysInPeriod($period);
 
     $pdo->beginTransaction();
     try {
-        $pdo->prepare("INSERT INTO payroll_runs (run_code, period_label, country_code, currency_code, status, created_by) VALUES (?, ?, ?, ?, 'FINALIZED', ?)")
-            ->execute([$runCode, $period, $cc, $curr, $user['name']]);
+        $pdo->prepare("INSERT INTO payroll_runs (run_code, period_label, country_code, currency_code, status, created_by) VALUES (?, ?, 'UG', 'UGX', 'FINALIZED', ?)")
+            ->execute([$runCode, $period, $user['name']]);
         $runId = (int)$pdo->lastInsertId();
 
         $totGross = 0.0; $totPaye = 0.0; $totNssf = 0.0; $totDed = 0.0; $totAdv = 0.0; $totNet = 0.0;
-        $shStmt = $pdo->prepare("SELECT COALESCE(SUM(duration_minutes), 0) FROM staff_shifts WHERE norland_id = ? AND shift_date LIKE ?");
+        $shStmt = $pdo->prepare("SELECT COALESCE(SUM(duration_minutes), 0) AS mins, COUNT(DISTINCT shift_date) AS days_cnt FROM staff_shifts WHERE norland_id = ? AND shift_date LIKE ?");
+        $distStmt = $pdo->prepare("SELECT phone, created_at FROM distributors WHERE norland_id = ? LIMIT 1");
+        $adjStmt = $pdo->prepare("SELECT * FROM payroll_adjustments WHERE norland_id = ? AND period_label = ? LIMIT 1");
         $advStmt = $pdo->prepare("SELECT * FROM salary_advances WHERE norland_id = ? AND status IN ('ACTIVE', 'PARTIAL') AND balance_remaining > 0 AND start_period <= ? AND COALESCE(last_deducted_period, '') != ? ORDER BY id ASC");
         $updAdvStmt = $pdo->prepare("UPDATE salary_advances SET amount_recovered = ?, balance_remaining = ?, last_deducted_period = ?, status = ? WHERE id = ?");
-        $insItem = $pdo->prepare("INSERT INTO payroll_run_items (run_id, norland_id, staff_name, role, base_salary, allowances, bonuses, gross_pay, nssf_employee, nssf_employer, paye_tax, other_deductions, advance_deduction, net_pay, shift_hours, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED')");
+        $insItem = $pdo->prepare("
+            INSERT INTO payroll_run_items (
+                run_id, norland_id, staff_name, role,
+                base_salary, taxable_allowances, non_taxable_allowances, allowances, bonuses,
+                earnings_adjustments, taxable_income, gross_pay,
+                nssf_employee, nssf_employer, lst_deduction, paye_tax, other_deductions, advance_deduction,
+                net_pay, shift_hours, attendance_days, off_days_sundays, details_json, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED')
+        ");
 
         foreach ($profiles as $pr) {
             $shStmt->execute([$pr['norland_id'], $period . '%']);
-            $shiftHours = round(((int)$shStmt->fetchColumn()) / 60.0, 2);
+            $shRow = $shStmt->fetch() ?: ['mins' => 0, 'days_cnt' => 0];
+            $shiftHours = round(((int)$shRow['mins']) / 60.0, 2);
+            $attDays = (int)($shRow['days_cnt'] ?? 0);
+
+            $distStmt->execute([$pr['norland_id']]);
+            $dRow = $distStmt->fetch() ?: ['phone' => '', 'created_at' => ''];
+            $phone = trim((string)($dRow['phone'] ?? '')) ?: ($pr['bank_account'] ?: '256700000000');
+            $regRaw = trim((string)($dRow['created_at'] ?? ''));
+            $dateRegFmt = $regRaw !== '' && strtotime($regRaw) ? date('M j, Y', strtotime($regRaw)) : date('M j, Y');
+
+            $adjStmt->execute([$pr['norland_id'], $period]);
+            $adj = $adjStmt->fetch() ?: null;
+
+            $commissions = round($bonusesDefault + (float)($adj['commissions'] ?? 0), 2);
+            $absenteeism = round(max(0.0, (float)($adj['absenteeism'] ?? 0)), 2);
+            $irreg = round(max(0.0, (float)($adj['attendance_irregularities'] ?? 0)), 2);
+            $earlyOut = round(max(0.0, (float)($adj['early_checkout'] ?? 0)), 2);
+            $lateness = round(max(0.0, (float)($adj['lateness'] ?? 0)), 2);
+            $taskPen = round(max(0.0, (float)($adj['task_penalties'] ?? 0)), 2);
+            $otherPostTax = round($dedDefault + max(0.0, (float)($adj['other_post_tax'] ?? 0)), 2);
+
+            $totalAdjNeg = -round($absenteeism + $irreg + $earlyOut + $lateness + $taskPen, 2);
+            if ($totalAdjNeg == -0.0) $totalAdjNeg = 0.0;
 
             $base = (float)$pr['base_salary'];
             $taxAllow = (float)$pr['taxable_allowances'];
             $nonTaxAllow = (float)$pr['non_taxable_allowances'];
-            $calc = calculateStatutoryPayroll($base, $taxAllow, $nonTaxAllow, $bonusesDefault, $dedDefault, $pr['country_code'] ?? 'UG', (bool)$pr['apply_paye'], (bool)$pr['apply_nssf']);
 
-            // Post-tax recovery of active Salary Advances (statutory PAYE & NSSF are unaffected)
+            $calc = calculateStatutoryPayroll(
+                $base, $taxAllow, $nonTaxAllow, $commissions, $otherPostTax,
+                'UG', (bool)$pr['apply_paye'], (bool)$pr['apply_nssf'],
+                $totalAdjNeg, !empty($pr['apply_lst'])
+            );
+
+            // Post-tax recovery of active Salary Advances (statutory PAYE & NSSF unaffected)
             $availableNet = $calc['net_pay'];
             $advDeducted = 0.0;
             $advStmt->execute([$pr['norland_id'], $period, $period]);
@@ -5088,12 +5259,34 @@ if ($action === 'generate_payroll_run' && $requestMethod === 'POST') {
             }
 
             $finalNet = round(max(0.0, $calc['net_pay'] - $advDeducted), 2);
+            $details = [
+                'phone' => $phone,
+                'date_registered' => $dateRegFmt,
+                'bank_name' => $pr['bank_name'] ?? '',
+                'bank_account' => $pr['bank_account'] ?? '',
+                'taxable_allowances' => round($taxAllow, 2),
+                'non_taxable_allowances' => round($nonTaxAllow, 2),
+                'commissions' => $commissions,
+                'absenteeism' => $absenteeism,
+                'attendance_irregularities' => $irreg,
+                'early_checkout' => $earlyOut,
+                'lateness' => $lateness,
+                'task_penalties' => $taskPen,
+                'total_earnings_adjustments' => $totalAdjNeg,
+                'lst_deduction' => $calc['lst_deduction'],
+                'taxable_income' => $calc['taxable_income'],
+                'other_post_tax' => $calc['other_deductions'],
+                'attendance_days' => $attDays,
+                'off_days_sundays' => $sundaysCount
+            ];
 
             $insItem->execute([
                 $runId, $pr['norland_id'], $pr['staff_name'], $pr['role'],
-                $base, round($taxAllow + $nonTaxAllow, 2), $bonusesDefault,
-                $calc['gross_pay'], $calc['nssf_employee'], $calc['nssf_employer'],
-                $calc['paye_tax'], $calc['other_deductions'], $advDeducted, $finalNet, $shiftHours
+                $base, round($taxAllow, 2), round($nonTaxAllow, 2), round($taxAllow + $nonTaxAllow, 2), $commissions,
+                $totalAdjNeg, $calc['taxable_income'], $calc['gross_pay'],
+                $calc['nssf_employee'], $calc['nssf_employer'], $calc['lst_deduction'], $calc['paye_tax'],
+                $calc['other_deductions'], $advDeducted, $finalNet, $shiftHours, $attDays, $sundaysCount,
+                json_encode($details)
             ]);
 
             $totGross += $calc['gross_pay'];
@@ -5108,13 +5301,566 @@ if ($action === 'generate_payroll_run' && $requestMethod === 'POST') {
             ->execute([round($totGross, 2), round($totPaye, 2), round($totNssf, 2), round($totDed, 2), round($totAdv, 2), round($totNet, 2), $runId]);
         $pdo->commit();
 
-        $advNote = $totAdv > 0 ? (" • Advances Recovered: {$curr} " . number_format($totAdv, 2)) : "";
-        logTelemetry($pdo, 'PAYROLL_RUN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Generated Payroll Run {$runCode} ({$period}) • Net: {$curr} " . number_format($totNet, 2) . $advNote, 'SUCCESS', ['run_id' => $runId, 'run_code' => $runCode, 'total_net' => $totNet, 'total_advances' => $totAdv]);
-        respond(['status' => 'success', 'run_id' => $runId, 'run_code' => $runCode, 'total_net' => round($totNet, 2), 'total_advances' => round($totAdv, 2), 'currency' => $curr]);
+        $advNote = $totAdv > 0 ? (" • Advances Recovered: UGX " . number_format($totAdv, 2)) : "";
+        logTelemetry($pdo, 'PAYROLL_RUN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Generated Uganda Payroll Run {$runCode} ({$period}) • Net: UGX " . number_format($totNet, 2) . $advNote, 'SUCCESS', ['run_id' => $runId, 'run_code' => $runCode, 'total_net' => $totNet, 'total_advances' => $totAdv]);
+        respond(['status' => 'success', 'run_id' => $runId, 'run_code' => $runCode, 'total_net' => round($totNet, 2), 'total_advances' => round($totAdv, 2), 'currency' => 'UGX']);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         respond(['status' => 'error', 'message' => $e->getMessage()], 500);
     }
+}
+
+function buildPayrollOpenXmlWorkbook(array $run, array $items, PDO $pdo): string {
+    if (!class_exists('ZipArchive')) {
+        throw new RuntimeException('PHP ZipArchive extension is required to build .xlsx files.');
+    }
+
+    $period = trim((string)($run['period_label'] ?? date('Y-m')));
+    $sundaysDefault = countSundaysInPeriod($period);
+    $paidOnStr = substr((string)($run['created_at'] ?? date('Y-m-d')), 0, 10);
+
+    // Shared strings registry
+    $ssList = [];
+    $ssIndex = [];
+    $addStr = function (string $val) use (&$ssList, &$ssIndex): int {
+        if (!array_key_exists($val, $ssIndex)) {
+            $idx = count($ssList);
+            $ssList[] = $val;
+            $ssIndex[$val] = $idx;
+        }
+        return $ssIndex[$val];
+    };
+
+    $colLetter = function (int $col1): string {
+        $s = '';
+        while ($col1 > 0) {
+            $m = ($col1 - 1) % 26;
+            $s = chr(65 + $m) . $s;
+            $col1 = intdiv($col1 - $m - 1, 26);
+        }
+        return $s;
+    };
+
+    $makeCell = function (int $col1, int $rowNum, $val, ?int $style = null, bool $forceString = false) use ($addStr, $colLetter): string {
+        $ref = $colLetter($col1) . $rowNum;
+        $sAttr = ($style !== null) ? ' s="' . $style . '"' : '';
+        if ($val === null || $val === '') {
+            return '<c r="' . $ref . '"' . $sAttr . '/>';
+        }
+        if (!$forceString && (is_int($val) || is_float($val))) {
+            $num = round((float)$val, 2);
+            if ($num == 0.0) $num = 0;
+            return '<c r="' . $ref . '"' . $sAttr . '><v>' . $num . '</v></c>';
+        }
+        $idx = $addStr((string)$val);
+        return '<c r="' . $ref . '"' . $sAttr . ' t="s"><v>' . $idx . '</v></c>';
+    };
+
+    // ==================== SHEET 1: Norwell (NW) - UGX ====================
+    $s1Rows = [];
+    $s1Merges = [];
+    $r = 1;
+
+    // Row 1: Column Headers (s=1 bold)
+    $s1Rows[] = '<row r="1" spans="1:5">'
+        . $makeCell(1, 1, 'Name', 1, true)
+        . $makeCell(2, 1, 'Phone', 1, true)
+        . $makeCell(3, 1, 'Category', 1, true)
+        . $makeCell(4, 1, 'Type', 1, true)
+        . $makeCell(5, 1, 'Amount', 1, true)
+        . '</row>';
+
+    // Row 2: Employees Banner (s=2 dark slate #1F2937, white bold text)
+    $r = 2;
+    $s1Rows[] = '<row r="2" spans="1:5">'
+        . $makeCell(1, 2, 'Employees', 2, true)
+        . $makeCell(2, 2, null, 2)
+        . $makeCell(3, 2, null, 2)
+        . $makeCell(4, 2, null, 2)
+        . $makeCell(5, 2, null, 2)
+        . '</row>';
+    $s1Merges[] = 'A2:E2';
+
+    $addMergedBanner = function (string $title, int $style) use (&$r, &$s1Rows, &$s1Merges, $makeCell): void {
+        $r++;
+        $s1Rows[] = '<row r="' . $r . '" spans="1:5">'
+            . $makeCell(1, $r, $title, $style, true)
+            . $makeCell(2, $r, null, $style)
+            . $makeCell(3, $r, null, $style)
+            . $makeCell(4, $r, null, $style)
+            . $makeCell(5, $r, null, $style)
+            . '</row>';
+        $s1Merges[] = "A{$r}:E{$r}";
+    };
+
+    $addMergedLabelValue = function (string $label, $val, ?int $style = null, bool $valIsString = false) use (&$r, &$s1Rows, &$s1Merges, $makeCell): void {
+        $r++;
+        if ($style !== null) {
+            $s1Rows[] = '<row r="' . $r . '" spans="1:5">'
+                . $makeCell(1, $r, $label, $style, true)
+                . $makeCell(2, $r, null, $style)
+                . $makeCell(3, $r, null, $style)
+                . $makeCell(4, $r, null, $style)
+                . $makeCell(5, $r, $val, $style, $valIsString)
+                . '</row>';
+        } else {
+            $s1Rows[] = '<row r="' . $r . '" spans="1:5">'
+                . $makeCell(1, $r, $label, null, true)
+                . $makeCell(5, $r, $val, null, $valIsString)
+                . '</row>';
+        }
+        $s1Merges[] = "A{$r}:D{$r}";
+    };
+
+    $addDetailRow = function (string $name, $phoneVal, bool $phoneAsNum, string $cat, string $type, $amount) use (&$r, &$s1Rows, $makeCell): void {
+        $r++;
+        $s1Rows[] = '<row r="' . $r . '" spans="1:5">'
+            . $makeCell(1, $r, $name, null, true)
+            . $makeCell(2, $r, $phoneVal, null, !$phoneAsNum)
+            . $makeCell(3, $r, $cat, null, true)
+            . $makeCell(4, $r, $type, null, true)
+            . $makeCell(5, $r, (float)$amount)
+            . '</row>';
+    };
+
+    $distStmt = $pdo->prepare("SELECT phone, created_at FROM distributors WHERE norland_id = ? LIMIT 1");
+    $profStmt = $pdo->prepare("SELECT taxable_allowances, non_taxable_allowances, bank_account FROM payroll_profiles WHERE norland_id = ? LIMIT 1");
+    $shStmt = $pdo->prepare("SELECT COUNT(DISTINCT shift_date) FROM staff_shifts WHERE norland_id = ? AND shift_date LIKE ?");
+
+    $commissionRows = [];
+    $empCount = count($items);
+
+    foreach ($items as $idx => $it) {
+        $det = json_decode((string)($it['details_json'] ?? '{}'), true);
+        if (!is_array($det)) $det = [];
+
+        $name = (string)($it['staff_name'] ?? 'Staff Member');
+        $nlId = (string)($it['norland_id'] ?? '');
+
+        $distStmt->execute([$nlId]);
+        $dRow = $distStmt->fetch() ?: [];
+        $profStmt->execute([$nlId]);
+        $pRow = $profStmt->fetch() ?: [];
+
+        $phoneRaw = trim((string)($det['phone'] ?? ($dRow['phone'] ?? ($pRow['bank_account'] ?? '256700000000'))));
+        $digitsOnly = preg_replace('/\D+/', '', $phoneRaw);
+        $phoneAsNum = ($digitsOnly !== '' && strlen($digitsOnly) >= 9 && strlen($digitsOnly) <= 15);
+        $phoneVal = $phoneAsNum ? (int)$digitsOnly : ($phoneRaw !== '' ? $phoneRaw : '256700000000');
+
+        $dateReg = trim((string)($det['date_registered'] ?? ''));
+        if ($dateReg === '') {
+            $cr = trim((string)($dRow['created_at'] ?? ''));
+            $dateReg = ($cr !== '' && strtotime($cr)) ? date('M j, Y', strtotime($cr)) : date('M j, Y');
+        }
+
+        $basicPay = round((float)($it['base_salary'] ?? 0), 2);
+        $taxAllow = isset($det['taxable_allowances']) ? round((float)$det['taxable_allowances'], 2) : round((float)($it['taxable_allowances'] ?? ($pRow['taxable_allowances'] ?? ($it['allowances'] ?? 0))), 2);
+        $nonTaxAllow = isset($det['non_taxable_allowances']) ? round((float)$det['non_taxable_allowances'], 2) : round((float)($it['non_taxable_allowances'] ?? ($pRow['non_taxable_allowances'] ?? 0)), 2);
+        $totalAllow = round($taxAllow + $nonTaxAllow, 2);
+        $commissions = isset($det['commissions']) ? round((float)$det['commissions'], 2) : round((float)($it['bonuses'] ?? 0), 2);
+        $grossEarnings = round($basicPay + $totalAllow + $commissions, 2);
+
+        $absenteeism = round(max(0.0, (float)($det['absenteeism'] ?? 0)), 2);
+        $irreg = round(max(0.0, (float)($det['attendance_irregularities'] ?? 0)), 2);
+        $earlyOut = round(max(0.0, (float)($det['early_checkout'] ?? 0)), 2);
+        $lateness = round(max(0.0, (float)($det['lateness'] ?? 0)), 2);
+        $taskPen = round(max(0.0, (float)($det['task_penalties'] ?? 0)), 2);
+        $totalAdjNeg = isset($det['total_earnings_adjustments'])
+            ? round((float)$det['total_earnings_adjustments'], 2)
+            : -round($absenteeism + $irreg + $earlyOut + $lateness + $taskPen, 2);
+        if ($totalAdjNeg > 0) $totalAdjNeg = -$totalAdjNeg;
+
+        $lstDed = round(max(0.0, (float)($det['lst_deduction'] ?? ($it['lst_deduction'] ?? 0))), 2);
+        $preTaxNeg = $lstDed > 0 ? -$lstDed : 0.0;
+
+        $taxableIncome = isset($det['taxable_income']) && (float)$det['taxable_income'] > 0
+            ? round((float)$det['taxable_income'], 2)
+            : round(max(0.0, $basicPay + $taxAllow + $commissions + $totalAdjNeg - $lstDed), 2);
+
+        $payeTax = round(max(0.0, (float)($it['paye_tax'] ?? 0)), 2);
+        $nssfEmp = round(max(0.0, (float)($it['nssf_employee'] ?? 0)), 2);
+        $otherPost = round(max(0.0, (float)($det['other_post_tax'] ?? ($it['other_deductions'] ?? 0))), 2);
+        $postTaxNeg = -round($nssfEmp + $otherPost, 2);
+        if ($postTaxNeg == -0.0) $postTaxNeg = 0.0;
+
+        $advDed = round(max(0.0, (float)($it['advance_deduction'] ?? 0)), 2);
+        $advNeg = $advDed > 0 ? -$advDed : 0.0;
+
+        $empDedNeg = -round($lstDed + $nssfEmp + $otherPost, 2);
+        if ($empDedNeg == -0.0) $empDedNeg = 0.0;
+        $taxPayableNeg = $payeTax > 0 ? -$payeTax : 0.0;
+        $totalDedNeg = -round($lstDed + $nssfEmp + $otherPost + abs($totalAdjNeg) + $advDed + $payeTax, 2);
+        if ($totalDedNeg == -0.0) $totalDedNeg = 0.0;
+
+        $netPay = round((float)($it['net_pay'] ?? max(0.0, $grossEarnings + $totalDedNeg)), 2);
+
+        $attDays = isset($det['attendance_days']) ? (int)$det['attendance_days'] : (int)($it['attendance_days'] ?? 0);
+        if ($attDays === 0 && $nlId !== '') {
+            $shStmt->execute([$nlId, $period . '%']);
+            $attDays = (int)$shStmt->fetchColumn();
+        }
+        $offSundays = isset($det['off_days_sundays']) && (int)$det['off_days_sundays'] > 0
+            ? (int)$det['off_days_sundays']
+            : ((int)($it['off_days_sundays'] ?? 0) ?: $sundaysDefault);
+
+        if ($commissions > 0) {
+            $commissionRows[] = [
+                'name' => $name,
+                'phone_val' => $phoneVal,
+                'phone_is_num' => $phoneAsNum,
+                'account' => (string)($det['bank_account'] ?? ($pRow['bank_account'] ?? $nlId)),
+                'commission' => $commissions,
+                'paid_on' => $paidOnStr
+            ];
+        }
+
+        // 1. Employee Black Header Bar (s=3)
+        $addMergedBanner("{$name}'s Payroll Data - Norwell (NW)", 3);
+        // 2. Date Registered (s=1 bold)
+        $addMergedLabelValue('Date Registered', $dateReg, 1, true);
+        // 3. Top Net Pay (s=4 emerald highlight)
+        $addMergedLabelValue('Net Pay', $netPay, 4);
+
+        // 4. Earnings Section (s=5 light gray)
+        $addMergedBanner('Earnings', 5);
+        $addDetailRow($name, $phoneVal, $phoneAsNum, 'Earnings', 'Basic Pay', $basicPay);
+        $addMergedLabelValue('Allowances', $totalAllow);
+        $addMergedLabelValue('Taxable Allowances', $taxAllow);
+        $addMergedLabelValue('Non-Taxable Allowances', $nonTaxAllow);
+        $addMergedLabelValue('Commissions', $commissions);
+        $addMergedLabelValue('Gross Earnings', $grossEarnings);
+
+        // 5. Earnings Adjustments Section (s=5)
+        $addMergedBanner('Earnings Adjustments', 5);
+        $addDetailRow($name, $phoneVal, $phoneAsNum, 'Earnings Adjustments', 'Absenteeism', $absenteeism > 0 ? -$absenteeism : 0);
+        $addDetailRow($name, $phoneVal, $phoneAsNum, 'Earnings Adjustments', 'Attendance Irregularities', $irreg > 0 ? -$irreg : 0);
+        $addDetailRow($name, $phoneVal, $phoneAsNum, 'Earnings Adjustments', 'Early Checkout', $earlyOut > 0 ? -$earlyOut : 0);
+        $addDetailRow($name, $phoneVal, $phoneAsNum, 'Earnings Adjustments', 'Lateness', $lateness > 0 ? -$lateness : 0);
+        $addDetailRow($name, $phoneVal, $phoneAsNum, 'Earnings Adjustments', 'Task Penalties', $taskPen > 0 ? -$taskPen : 0);
+        $addMergedLabelValue('Total Earnings Adjustments', $totalAdjNeg);
+
+        // 6. Pre-Tax Deductions Section (s=5) — Uganda Income Tax Act: NSSF 5% is NOT pre-tax; only LST (s.22(1)(ca)) if enabled
+        $addMergedBanner('Pre-Tax Deductions', 5);
+        if ($lstDed > 0) {
+            $addDetailRow($name, $phoneVal, $phoneAsNum, 'Pre-Tax Deductions', 'Local Service Tax (LST - Uganda)', -$lstDed);
+        } else {
+            $addMergedLabelValue('No pre-tax deductions.', 0);
+        }
+        $addMergedLabelValue('Total Pre-Tax Deductions', $preTaxNeg);
+
+        // 7. Taxable Income (s=1 bold)
+        $addMergedLabelValue('Taxable Income', $taxableIncome, 1);
+
+        // 8. Tax Calculation Section (s=5) — URA Monthly Resident PAYE
+        $addMergedBanner('Tax Calculation', 5);
+        $addMergedLabelValue('Gross Tax', $payeTax);
+        $addMergedLabelValue('Tax Relief', 0);
+        $addMergedLabelValue('Tax Payable', $payeTax);
+
+        // 9. Post-Tax Deductions Section (s=5) — Uganda NSSF Employee (5%) + Other Post-Tax
+        $addMergedBanner('Post-Tax Deductions', 5);
+        if ($nssfEmp > 0 || $otherPost > 0) {
+            if ($nssfEmp > 0) {
+                $addDetailRow($name, $phoneVal, $phoneAsNum, 'Post-Tax Deductions', 'NSSF Employee (5% - Uganda NSSF Act)', -$nssfEmp);
+            }
+            if ($otherPost > 0) {
+                $addDetailRow($name, $phoneVal, $phoneAsNum, 'Post-Tax Deductions', 'Other Post-Tax Deductions', -$otherPost);
+            }
+        } else {
+            $addMergedLabelValue('No post-tax deductions.', 0);
+        }
+        $addMergedLabelValue('Total Post-Tax Deductions', $postTaxNeg);
+
+        // 10. Salary Advances
+        $addMergedLabelValue('Salary Advances', $advNeg);
+
+        // 11. Deduction Summary Section (s=5)
+        $addMergedBanner('Deduction Summary', 5);
+        $addMergedLabelValue('Employee Deductions', $empDedNeg);
+        $addMergedLabelValue('Earnings Adjustments', $totalAdjNeg);
+        $addMergedLabelValue('Salary Advances', $advNeg);
+        $addMergedLabelValue('Tax Payable', $taxPayableNeg);
+        $addMergedLabelValue('Total Deductions', $totalDedNeg);
+
+        // 12. Bottom Net Pay (s=4 emerald highlight)
+        $addMergedLabelValue('Net Pay', $netPay, 4);
+
+        // 13. Attendance Information Section (s=5)
+        $addMergedBanner('Attendance Information', 5);
+        $addDetailRow($name, $phoneVal, $phoneAsNum, 'Attendances', 'Attendances', $attDays);
+        $addDetailRow($name, $phoneVal, $phoneAsNum, 'Attendances', 'Configured Off Days (sunday)', $offSundays);
+
+        // Two blank merged separator rows between employees (matching template)
+        if ($idx < $empCount - 1) {
+            for ($sp = 0; $sp < 2; $sp++) {
+                $r++;
+                $s1Rows[] = '<row r="' . $r . '" spans="1:5">' . $makeCell(1, $r, null) . '</row>';
+                $s1Merges[] = "A{$r}:E{$r}";
+            }
+        }
+    }
+
+    $s1MergeXml = '<mergeCells count="' . count($s1Merges) . '">';
+    foreach ($s1Merges as $mRef) {
+        $s1MergeXml .= '<mergeCell ref="' . $mRef . '"/>';
+    }
+    $s1MergeXml .= '</mergeCells>';
+
+    $sheet1Xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        . '<dimension ref="A1:E' . max(2, $r) . '"/>'
+        . '<sheetViews><sheetView tabSelected="1" workbookViewId="0" showGridLines="true" showRowColHeaders="1">'
+        . '<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/>'
+        . '<selection pane="topRight"/><selection pane="bottomLeft"/><selection pane="bottomRight" activeCell="A1" sqref="A1"/>'
+        . '</sheetView></sheetViews>'
+        . '<sheetFormatPr defaultRowHeight="14.4"/>'
+        . '<cols>'
+        . '<col min="1" max="1" width="25" customWidth="1"/>'
+        . '<col min="2" max="2" width="25" customWidth="1"/>'
+        . '<col min="3" max="3" width="25" customWidth="1"/>'
+        . '<col min="4" max="4" width="37.14" customWidth="1"/>'
+        . '<col min="5" max="5" width="25" customWidth="1"/>'
+        . '</cols>'
+        . '<sheetData>' . implode('', $s1Rows) . '</sheetData>'
+        . $s1MergeXml
+        . '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'
+        . '</worksheet>';
+
+    // ==================== SHEET 2: Commissions - UGX ====================
+    $s2Headers = [
+        'Name', 'Phone', 'Tenant', 'Commissionable Type', 'Commissionable ID',
+        'Client Name', 'Client Phone Number', 'Account Number', 'Type',
+        'Commission', 'Status', 'Tax', 'Amount', 'Paid', 'Paid On', 'Earned On'
+    ];
+    $s2Rows = [];
+    $hCells = '';
+    foreach ($s2Headers as $cIdx => $hText) {
+        $hCells .= $makeCell($cIdx + 1, 1, $hText, 1, true);
+    }
+    $s2Rows[] = '<row r="1" spans="1:16">' . $hCells . '</row>';
+    $s2Merges = [];
+
+    $r2 = 1;
+    if (empty($commissionRows)) {
+        $r2 = 2;
+        $s2Rows[] = '<row r="2" spans="1:16">' . $makeCell(1, 2, null) . '</row>';
+        $s2Merges[] = 'A2:P2';
+        $r2 = 4;
+        $s2Rows[] = '<row r="4" spans="1:16">'
+            . $makeCell(1, 4, 'Tenant', 1, true)
+            . $makeCell(2, 4, 'Total Commission', 1, true)
+            . $makeCell(3, 4, 'Total Tax', 1, true)
+            . $makeCell(4, 4, 'Total Amount', 1, true)
+            . '</row>';
+    } else {
+        $totComm = 0.0;
+        foreach ($commissionRows as $ci => $cr) {
+            $r2++;
+            $totComm += (float)$cr['commission'];
+            $s2Rows[] = '<row r="' . $r2 . '" spans="1:16">'
+                . $makeCell(1, $r2, $cr['name'], null, true)
+                . $makeCell(2, $r2, $cr['phone_val'], null, !$cr['phone_is_num'])
+                . $makeCell(3, $r2, 'Norwell (NW)', null, true)
+                . $makeCell(4, $r2, 'Payroll Commission', null, true)
+                . $makeCell(5, $r2, ($run['run_code'] ?? 'PR') . '-' . ($ci + 1), null, true)
+                . $makeCell(6, $r2, 'Norwell Operations', null, true)
+                . $makeCell(7, $r2, '—', null, true)
+                . $makeCell(8, $r2, $cr['account'], null, true)
+                . $makeCell(9, $r2, 'Commission', null, true)
+                . $makeCell(10, $r2, (float)$cr['commission'])
+                . $makeCell(11, $r2, 'APPROVED', null, true)
+                . $makeCell(12, $r2, 0)
+                . $makeCell(13, $r2, (float)$cr['commission'])
+                . $makeCell(14, $r2, 'Yes', null, true)
+                . $makeCell(15, $r2, $cr['paid_on'], null, true)
+                . $makeCell(16, $r2, $period, null, true)
+                . '</row>';
+        }
+        $r2 += 2;
+        $s2Rows[] = '<row r="' . $r2 . '" spans="1:16">'
+            . $makeCell(1, $r2, 'Tenant', 1, true)
+            . $makeCell(2, $r2, 'Total Commission', 1, true)
+            . $makeCell(3, $r2, 'Total Tax', 1, true)
+            . $makeCell(4, $r2, 'Total Amount', 1, true)
+            . '</row>';
+        $r2++;
+        $s2Rows[] = '<row r="' . $r2 . '" spans="1:16">'
+            . $makeCell(1, $r2, 'Norwell (NW) - UGX', null, true)
+            . $makeCell(2, $r2, round($totComm, 2))
+            . $makeCell(3, $r2, 0)
+            . $makeCell(4, $r2, round($totComm, 2))
+            . '</row>';
+    }
+
+    $s2Cols = '<col min="1" max="1" width="35.71" customWidth="1"/>';
+    for ($c = 2; $c <= 16; $c++) {
+        $s2Cols .= '<col min="' . $c . '" max="' . $c . '" width="25" customWidth="1"/>';
+    }
+    $s2MergeXml = '';
+    if (!empty($s2Merges)) {
+        $s2MergeXml = '<mergeCells count="' . count($s2Merges) . '">';
+        foreach ($s2Merges as $mRef) $s2MergeXml .= '<mergeCell ref="' . $mRef . '"/>';
+        $s2MergeXml .= '</mergeCells>';
+    }
+
+    $sheet2Xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        . '<dimension ref="A1:P' . max(4, $r2) . '"/>'
+        . '<sheetViews><sheetView tabSelected="0" workbookViewId="0" showGridLines="true" showRowColHeaders="1">'
+        . '<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/>'
+        . '<selection pane="topRight"/><selection pane="bottomLeft"/><selection pane="bottomRight" activeCell="A1" sqref="A1"/>'
+        . '</sheetView></sheetViews>'
+        . '<sheetFormatPr defaultRowHeight="14.4"/>'
+        . '<cols>' . $s2Cols . '</cols>'
+        . '<sheetData>' . implode('', $s2Rows) . '</sheetData>'
+        . $s2MergeXml
+        . '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'
+        . '</worksheet>';
+
+    // Shared Strings XML
+    $ssXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="' . count($ssList) . '" uniqueCount="' . count($ssList) . '">';
+    foreach ($ssList as $str) {
+        $esc = htmlspecialchars($str, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $preserve = (trim($str) !== $str) ? ' xml:space="preserve"' : '';
+        $ssXml .= '<si><t' . $preserve . '>' . $esc . '</t></si>';
+    }
+    $ssXml .= '</sst>';
+
+    // Exact Styles XML matching template (0=Regular, 1=Bold, 2=White Bold on #1F2937, 3=White Bold on #000000, 4=Bold on #DCFCE7, 5=Bold on #E5E7EB)
+    $stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        . '<numFmts count="0"/>'
+        . '<fonts count="3">'
+        . '<font><b val="0"/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font>'
+        . '<font><b val="1"/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font>'
+        . '<font><b val="1"/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+        . '</fonts>'
+        . '<fills count="6">'
+        . '<fill><patternFill patternType="none"/></fill>'
+        . '<fill><patternFill patternType="gray125"/></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FF1F2937"/><bgColor rgb="FF1F2937"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FF000000"/><bgColor rgb="FF000000"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor rgb="FFDCFCE7"/></patternFill></fill>'
+        . '<fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/><bgColor rgb="FFE5E7EB"/></patternFill></fill>'
+        . '</fills>'
+        . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+        . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        . '<cellXfs count="6">'
+        . '<xf xfId="0" fontId="0" numFmtId="0" fillId="0" borderId="0" applyFont="0" applyFill="0"/>'
+        . '<xf xfId="0" fontId="1" numFmtId="0" fillId="0" borderId="0" applyFont="1" applyFill="0"/>'
+        . '<xf xfId="0" fontId="2" numFmtId="0" fillId="2" borderId="0" applyFont="1" applyFill="1"/>'
+        . '<xf xfId="0" fontId="2" numFmtId="0" fillId="3" borderId="0" applyFont="1" applyFill="1"/>'
+        . '<xf xfId="0" fontId="1" numFmtId="0" fillId="4" borderId="0" applyFont="1" applyFill="1"/>'
+        . '<xf xfId="0" fontId="1" numFmtId="0" fillId="5" borderId="0" applyFont="1" applyFill="1"/>'
+        . '</cellXfs>'
+        . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+        . '</styleSheet>';
+
+    $workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        . '<bookViews><workbookView activeTab="0"/></bookViews>'
+        . '<sheets>'
+        . '<sheet name="Norwell (NW) - UGX" sheetId="1" r:id="rId3"/>'
+        . '<sheet name="Commissions - UGX" sheetId="2" r:id="rId4"/>'
+        . '</sheets>'
+        . '</workbook>';
+
+    $wbRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+        . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
+        . '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+        . '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
+        . '</Relationships>';
+
+    $rootRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        . '</Relationships>';
+
+    $contentTypesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        . '<Default Extension="xml" ContentType="application/xml"/>'
+        . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        . '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+        . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        . '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        . '</Types>';
+
+    $tmpFile = tempnam(sys_get_temp_dir(), 'nw_xlsx_');
+    $zip = new ZipArchive();
+    if ($zip->open($tmpFile, ZipArchive::OVERWRITE) !== true && $zip->open($tmpFile, ZipArchive::CREATE) !== true) {
+        throw new RuntimeException('Unable to create temporary XLSX archive.');
+    }
+    $zip->addFromString('[Content_Types].xml', $contentTypesXml);
+    $zip->addFromString('_rels/.rels', $rootRelsXml);
+    $zip->addFromString('xl/workbook.xml', $workbookXml);
+    $zip->addFromString('xl/_rels/workbook.xml.rels', $wbRelsXml);
+    $zip->addFromString('xl/styles.xml', $stylesXml);
+    $zip->addFromString('xl/sharedStrings.xml', $ssXml);
+    $zip->addFromString('xl/worksheets/sheet1.xml', $sheet1Xml);
+    $zip->addFromString('xl/worksheets/sheet2.xml', $sheet2Xml);
+    $zip->close();
+
+    $binary = (string)file_get_contents($tmpFile);
+    @unlink($tmpFile);
+    return $binary;
+}
+
+if ($action === 'export_payroll_xlsx' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) {
+        respond(['status' => 'error', 'message' => 'Super Admin or Manager access required for Payroll export.'], 403);
+    }
+    ensurePayrollTables($pdo);
+    ensureStaffShiftsTable($pdo);
+
+    $runId = (int)($_GET['run_id'] ?? 0);
+    if ($runId > 0) {
+        $stR = $pdo->prepare("SELECT * FROM payroll_runs WHERE id = ? LIMIT 1");
+        $stR->execute([$runId]);
+        $run = $stR->fetch();
+    } else {
+        $run = $pdo->query("SELECT * FROM payroll_runs ORDER BY id DESC LIMIT 1")->fetch();
+    }
+    if (!$run) {
+        respond(['status' => 'error', 'message' => 'Generate a payroll run first before exporting Excel.'], 404);
+    }
+
+    $stI = $pdo->prepare("SELECT * FROM payroll_run_items WHERE run_id = ? ORDER BY id ASC");
+    $stI->execute([$run['id']]);
+    $items = $stI->fetchAll();
+    if (empty($items)) {
+        respond(['status' => 'error', 'message' => 'No payroll items found in this run.'], 404);
+    }
+
+    $period = trim((string)($run['period_label'] ?? date('Y-m')));
+    if (preg_match('/^(\d{4})-(\d{2})$/', $period, $pm)) {
+        $lastDay = date('t', mktime(0, 0, 0, (int)$pm[2], 1, (int)$pm[1]));
+        $startStr = "{$pm[1]}-{$pm[2]}-01_00_00_00";
+        $endStr = "{$pm[1]}-{$pm[2]}-{$lastDay}_23_59_59";
+    } else {
+        $startStr = date('Y-m-01') . '_00_00_00';
+        $endStr = date('Y-m-t') . '_23_59_59';
+    }
+    $filename = "Norwell_Uganda_-_Payroll_for_{$startStr}_to_{$endStr}_-_UGX.xlsx";
+
+    try {
+        $xlsxBytes = buildPayrollOpenXmlWorkbook($run, $items, $pdo);
+    } catch (Throwable $e) {
+        respond(['status' => 'error', 'message' => $e->getMessage()], 500);
+    }
+
+    while (ob_get_level() > 0) { @ob_end_clean(); }
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Content-Length: ' . strlen($xlsxBytes));
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    echo $xlsxBytes;
+    exit;
 }
 
 function ensureBillsPayableTable(PDO $pdo): void {
