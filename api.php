@@ -4766,6 +4766,7 @@ function ensurePayrollTables(PDO $pdo): void {
             total_paye DECIMAL(16,2) NOT NULL DEFAULT 0.00,
             total_nssf DECIMAL(16,2) NOT NULL DEFAULT 0.00,
             total_deductions DECIMAL(16,2) NOT NULL DEFAULT 0.00,
+            total_advances DECIMAL(16,2) NOT NULL DEFAULT 0.00,
             total_net DECIMAL(16,2) NOT NULL DEFAULT 0.00,
             created_by VARCHAR(120) NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -4786,11 +4787,36 @@ function ensurePayrollTables(PDO $pdo): void {
             nssf_employer DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             paye_tax DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             other_deductions DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            advance_deduction DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             net_pay DECIMAL(14,2) NOT NULL DEFAULT 0.00,
             shift_hours DECIMAL(8,2) NOT NULL DEFAULT 0.00,
             status VARCHAR(24) NOT NULL DEFAULT 'APPROVED'
         )
     ");
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS salary_advances (
+            id {$autoInc},
+            reference VARCHAR(40) NOT NULL UNIQUE,
+            norland_id VARCHAR(32) NOT NULL,
+            staff_name VARCHAR(120) NOT NULL,
+            role VARCHAR(32) NOT NULL,
+            currency_code VARCHAR(8) NOT NULL DEFAULT 'UGX',
+            amount_advanced DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            repayment_months INT NOT NULL DEFAULT 1,
+            monthly_installment DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            amount_recovered DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            balance_remaining DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+            start_period VARCHAR(16) NOT NULL,
+            last_deducted_period VARCHAR(16) DEFAULT NULL,
+            disbursement_method VARCHAR(40) NOT NULL DEFAULT 'Cash',
+            reason TEXT DEFAULT NULL,
+            status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
+            approved_by VARCHAR(120) DEFAULT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+    try { $pdo->exec("ALTER TABLE payroll_runs ADD COLUMN total_advances DECIMAL(16,2) NOT NULL DEFAULT 0.00"); } catch (Throwable $e) {}
+    try { $pdo->exec("ALTER TABLE payroll_run_items ADD COLUMN advance_deduction DECIMAL(14,2) NOT NULL DEFAULT 0.00"); } catch (Throwable $e) {}
 }
 
 function calculateStatutoryPayroll(float $baseSalary, float $taxableAllow, float $nonTaxableAllow, float $bonuses, float $otherDed, string $countryCode = 'UG', bool $applyPaye = true, bool $applyNssf = true): array {
@@ -4884,6 +4910,8 @@ if ($action === 'payroll_dashboard' && $requestMethod === 'GET') {
         $runItems = $st->fetchAll();
     }
     $shifts = $pdo->query("SELECT * FROM staff_shifts ORDER BY id DESC LIMIT 40")->fetchAll();
+    $advances = $pdo->query("SELECT * FROM salary_advances ORDER BY id DESC LIMIT 60")->fetchAll();
+    $outstandingAdv = (float)$pdo->query("SELECT COALESCE(SUM(balance_remaining), 0) FROM salary_advances WHERE status IN ('ACTIVE', 'PARTIAL')")->fetchColumn();
 
     respond([
         'status' => 'success',
@@ -4892,7 +4920,9 @@ if ($action === 'payroll_dashboard' && $requestMethod === 'GET') {
         'runs' => $runs,
         'active_run_id' => $runId,
         'run_items' => $runItems,
-        'shifts' => $shifts
+        'shifts' => $shifts,
+        'advances' => $advances,
+        'outstanding_advances_total' => round($outstandingAdv, 2)
     ]);
 }
 
@@ -4934,6 +4964,68 @@ if ($action === 'save_payroll_profile' && $requestMethod === 'POST') {
     respond(['status' => 'success', 'message' => "Payroll profile saved for {$staff['name']}."]);
 }
 
+if ($action === 'record_salary_advance' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) {
+        respond(['status' => 'error', 'message' => 'Super Admin or Manager access required.'], 403);
+    }
+    ensurePayrollTables($pdo);
+
+    $nlId = trim($input['norland_id'] ?? '');
+    $amount = round(max(0.0, (float)($input['amount_advanced'] ?? 0)), 2);
+    $months = max(1, min(12, (int)($input['repayment_months'] ?? 1)));
+    $startPeriod = trim($input['start_period'] ?? date('Y-m'));
+    if (!preg_match('/^\d{4}-\d{2}$/', $startPeriod)) $startPeriod = date('Y-m');
+    $method = trim($input['disbursement_method'] ?? 'Cash') ?: 'Cash';
+    $reason = trim($input['reason'] ?? '');
+
+    if ($nlId === '' || $amount <= 0) {
+        respond(['status' => 'error', 'message' => 'Select a staff member and enter an advance amount greater than 0.'], 422);
+    }
+
+    $stU = $pdo->prepare("SELECT norland_id, name, role FROM distributors WHERE norland_id = ? LIMIT 1");
+    $stU->execute([$nlId]);
+    $staff = $stU->fetch();
+    if (!$staff) respond(['status' => 'error', 'message' => 'Staff member not found.'], 404);
+
+    $stPr = $pdo->prepare("SELECT currency_code FROM payroll_profiles WHERE norland_id = ? LIMIT 1");
+    $stPr->execute([$nlId]);
+    $curr = (string)($stPr->fetchColumn() ?: 'UGX');
+
+    $installment = round($amount / $months, 2);
+    $ref = 'ADV-' . str_replace('-', '', $startPeriod) . '-' . strtoupper(bin2hex(random_bytes(2)));
+
+    $pdo->prepare("
+        INSERT INTO salary_advances (reference, norland_id, staff_name, role, currency_code, amount_advanced, repayment_months, monthly_installment, amount_recovered, balance_remaining, start_period, disbursement_method, reason, status, approved_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0.00, ?, ?, ?, ?, 'ACTIVE', ?)
+    ")->execute([$ref, $staff['norland_id'], $staff['name'], $staff['role'], $curr, $amount, $months, $installment, $amount, $startPeriod, $method, $reason, $user['name']]);
+
+    logTelemetry($pdo, 'SALARY_ADVANCE', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Issued Salary Advance {$ref} to {$staff['name']} ({$curr} " . number_format($amount, 2) . " over {$months} mo via {$method})", 'WARNING', ['reference' => $ref, 'norland_id' => $nlId, 'amount' => $amount, 'months' => $months]);
+
+    respond([
+        'status' => 'success',
+        'reference' => $ref,
+        'message' => "Salary Advance {$ref} ({$curr} " . number_format($amount) . ") recorded for {$staff['name']} — recovers {$curr} " . number_format($installment) . "/mo starting {$startPeriod}."
+    ]);
+}
+
+if ($action === 'cancel_salary_advance' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    ensurePayrollTables($pdo);
+    $id = (int)($input['id'] ?? 0);
+    $st = $pdo->prepare("SELECT * FROM salary_advances WHERE id = ? LIMIT 1");
+    $st->execute([$id]);
+    $adv = $st->fetch();
+    if (!$adv) respond(['status' => 'error', 'message' => 'Advance not found.'], 404);
+    if ((float)$adv['amount_recovered'] > 0) {
+        respond(['status' => 'error', 'message' => 'Cannot cancel an advance that already has partial payroll deductions.'], 422);
+    }
+    $pdo->prepare("UPDATE salary_advances SET status = 'CANCELLED', balance_remaining = 0 WHERE id = ?")->execute([$id]);
+    logTelemetry($pdo, 'SALARY_ADVANCE_CANCEL', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Cancelled Salary Advance {$adv['reference']} ({$adv['staff_name']})", 'INFO', ['id' => $id]);
+    respond(['status' => 'success', 'message' => "Advance {$adv['reference']} cancelled."]);
+}
+
 if ($action === 'generate_payroll_run' && $requestMethod === 'POST') {
     $user = getAuthenticatedUser($pdo);
     if (!canViewFinancialData($user)) {
@@ -4960,9 +5052,11 @@ if ($action === 'generate_payroll_run' && $requestMethod === 'POST') {
             ->execute([$runCode, $period, $cc, $curr, $user['name']]);
         $runId = (int)$pdo->lastInsertId();
 
-        $totGross = 0.0; $totPaye = 0.0; $totNssf = 0.0; $totDed = 0.0; $totNet = 0.0;
+        $totGross = 0.0; $totPaye = 0.0; $totNssf = 0.0; $totDed = 0.0; $totAdv = 0.0; $totNet = 0.0;
         $shStmt = $pdo->prepare("SELECT COALESCE(SUM(duration_minutes), 0) FROM staff_shifts WHERE norland_id = ? AND shift_date LIKE ?");
-        $insItem = $pdo->prepare("INSERT INTO payroll_run_items (run_id, norland_id, staff_name, role, base_salary, allowances, bonuses, gross_pay, nssf_employee, nssf_employer, paye_tax, other_deductions, net_pay, shift_hours, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED')");
+        $advStmt = $pdo->prepare("SELECT * FROM salary_advances WHERE norland_id = ? AND status IN ('ACTIVE', 'PARTIAL') AND balance_remaining > 0 AND start_period <= ? AND COALESCE(last_deducted_period, '') != ? ORDER BY id ASC");
+        $updAdvStmt = $pdo->prepare("UPDATE salary_advances SET amount_recovered = ?, balance_remaining = ?, last_deducted_period = ?, status = ? WHERE id = ?");
+        $insItem = $pdo->prepare("INSERT INTO payroll_run_items (run_id, norland_id, staff_name, role, base_salary, allowances, bonuses, gross_pay, nssf_employee, nssf_employer, paye_tax, other_deductions, advance_deduction, net_pay, shift_hours, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED')");
 
         foreach ($profiles as $pr) {
             $shStmt->execute([$pr['norland_id'], $period . '%']);
@@ -4973,26 +5067,50 @@ if ($action === 'generate_payroll_run' && $requestMethod === 'POST') {
             $nonTaxAllow = (float)$pr['non_taxable_allowances'];
             $calc = calculateStatutoryPayroll($base, $taxAllow, $nonTaxAllow, $bonusesDefault, $dedDefault, $pr['country_code'] ?? 'UG', (bool)$pr['apply_paye'], (bool)$pr['apply_nssf']);
 
+            // Post-tax recovery of active Salary Advances (statutory PAYE & NSSF are unaffected)
+            $availableNet = $calc['net_pay'];
+            $advDeducted = 0.0;
+            $advStmt->execute([$pr['norland_id'], $period, $period]);
+            foreach ($advStmt->fetchAll() as $adv) {
+                if ($availableNet <= 0) break;
+                $dueThisMonth = min((float)$adv['balance_remaining'], max(0.01, (float)$adv['monthly_installment']));
+                $take = round(min($availableNet, $dueThisMonth), 2);
+                if ($take <= 0) continue;
+
+                $newRec = round((float)$adv['amount_recovered'] + $take, 2);
+                $newBal = round(max(0.0, (float)$adv['balance_remaining'] - $take), 2);
+                $newSt = ($newBal <= 0.009) ? 'RECOVERED' : 'PARTIAL';
+                if ($newSt === 'RECOVERED') $newBal = 0.0;
+
+                $updAdvStmt->execute([$newRec, $newBal, $period, $newSt, $adv['id']]);
+                $advDeducted = round($advDeducted + $take, 2);
+                $availableNet = round($availableNet - $take, 2);
+            }
+
+            $finalNet = round(max(0.0, $calc['net_pay'] - $advDeducted), 2);
+
             $insItem->execute([
                 $runId, $pr['norland_id'], $pr['staff_name'], $pr['role'],
                 $base, round($taxAllow + $nonTaxAllow, 2), $bonusesDefault,
                 $calc['gross_pay'], $calc['nssf_employee'], $calc['nssf_employer'],
-                $calc['paye_tax'], $calc['other_deductions'], $calc['net_pay'], $shiftHours
+                $calc['paye_tax'], $calc['other_deductions'], $advDeducted, $finalNet, $shiftHours
             ]);
 
             $totGross += $calc['gross_pay'];
             $totPaye += $calc['paye_tax'];
             $totNssf += $calc['nssf_employee'];
-            $totDed += $calc['total_deductions'];
-            $totNet += $calc['net_pay'];
+            $totDed += ($calc['total_deductions'] + $advDeducted);
+            $totAdv += $advDeducted;
+            $totNet += $finalNet;
         }
 
-        $pdo->prepare("UPDATE payroll_runs SET total_gross = ?, total_paye = ?, total_nssf = ?, total_deductions = ?, total_net = ? WHERE id = ?")
-            ->execute([round($totGross, 2), round($totPaye, 2), round($totNssf, 2), round($totDed, 2), round($totNet, 2), $runId]);
+        $pdo->prepare("UPDATE payroll_runs SET total_gross = ?, total_paye = ?, total_nssf = ?, total_deductions = ?, total_advances = ?, total_net = ? WHERE id = ?")
+            ->execute([round($totGross, 2), round($totPaye, 2), round($totNssf, 2), round($totDed, 2), round($totAdv, 2), round($totNet, 2), $runId]);
         $pdo->commit();
 
-        logTelemetry($pdo, 'PAYROLL_RUN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Generated Payroll Run {$runCode} ({$period}) • Net: {$curr} " . number_format($totNet, 2), 'SUCCESS', ['run_id' => $runId, 'run_code' => $runCode, 'total_net' => $totNet]);
-        respond(['status' => 'success', 'run_id' => $runId, 'run_code' => $runCode, 'total_net' => round($totNet, 2), 'currency' => $curr]);
+        $advNote = $totAdv > 0 ? (" • Advances Recovered: {$curr} " . number_format($totAdv, 2)) : "";
+        logTelemetry($pdo, 'PAYROLL_RUN', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Generated Payroll Run {$runCode} ({$period}) • Net: {$curr} " . number_format($totNet, 2) . $advNote, 'SUCCESS', ['run_id' => $runId, 'run_code' => $runCode, 'total_net' => $totNet, 'total_advances' => $totAdv]);
+        respond(['status' => 'success', 'run_id' => $runId, 'run_code' => $runCode, 'total_net' => round($totNet, 2), 'total_advances' => round($totAdv, 2), 'currency' => $curr]);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         respond(['status' => 'error', 'message' => $e->getMessage()], 500);

@@ -2298,7 +2298,7 @@
           </div>
         </section>
         <section id="tab-payroll" class="tab-panel hidden space-y-6">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
               <p class="text-[10px] font-extrabold uppercase text-slate-400">Latest Run Gross Pay</p>
               <p id="pr-kpi-gross" class="text-xl font-black text-slate-900 mt-1">—</p>
@@ -2310,6 +2310,10 @@
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
               <p class="text-[10px] font-extrabold uppercase text-slate-400">NSSF Employee</p>
               <p id="pr-kpi-nssf" class="text-xl font-black text-amber-600 mt-1">—</p>
+            </div>
+            <div class="bg-amber-50/70 rounded-2xl border border-amber-200 p-4 shadow-sm">
+              <p class="text-[10px] font-extrabold uppercase text-amber-800">Active Salary Advances</p>
+              <p id="pr-kpi-advances" class="text-xl font-black text-amber-800 mt-1">—</p>
             </div>
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
               <p class="text-[10px] font-extrabold uppercase text-slate-400">Net Disbursement</p>
@@ -2396,6 +2400,69 @@
             </div>
           </div>
 
+          <!-- Staff Salary Advances (Mid-Month Advance & Post-Tax Recovery) -->
+          <div class="bg-white rounded-2xl border-2 border-amber-200 p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase">Post-Tax Net Recovery • URA / KRA Compliant</span>
+                <h3 class="text-base font-extrabold text-slate-900 mt-1">Staff Salary Advances &amp; Installment Recovery</h3>
+                <p class="text-xs text-slate-500">Record mid-month advances here. Statutory PAYE &amp; NSSF still calculate on full Gross Pay; the advance deducts automatically from Net Pay (all at once or across 2–12 months).</p>
+              </div>
+              <button type="button" onclick="exportAdvancesCsv()" class="min-h-[38px] px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold flex items-center gap-1.5">
+                <i class="fas fa-file-csv"></i> Export Advances CSV
+              </button>
+            </div>
+            <form onsubmit="submitSalaryAdvance(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end text-xs">
+              <div class="sm:col-span-3">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Staff Member</label>
+                <select id="adv-staff-select" required class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Advance Amount</label>
+                <input id="adv-amount" type="number" min="1" step="0.01" required placeholder="e.g. 300000" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold" />
+              </div>
+              <div class="sm:col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1" title="Number of payroll months to recover over">Months</label>
+                <input id="adv-months" type="number" min="1" max="12" value="1" required class="w-full min-h-[40px] px-2.5 py-2 rounded-xl border border-slate-300 font-mono font-bold text-center" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Deduct From</label>
+                <input id="adv-start-period" type="month" required class="w-full min-h-[40px] px-2.5 py-2 rounded-xl border border-slate-300 font-mono" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Paid Via</label>
+                <select id="adv-method" class="w-full min-h-[40px] px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
+                  <option value="Cash">Office Cash</option>
+                  <option value="Mobile Money">Mobile Money</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <button type="submit" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black uppercase tracking-wider transition">Issue Advance</button>
+              </div>
+              <div class="sm:col-span-12">
+                <input id="adv-reason" type="text" placeholder="Optional reason / voucher reference (e.g. Mid-month emergency medical advance)..." class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 text-xs" />
+              </div>
+            </form>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="py-2.5 px-3">Ref / Start</th>
+                    <th class="py-2.5 px-3">Staff</th>
+                    <th class="py-2.5 px-3 text-right">Advanced</th>
+                    <th class="py-2.5 px-3 text-right">Per Month</th>
+                    <th class="py-2.5 px-3 text-right">Recovered</th>
+                    <th class="py-2.5 px-3 text-right">Balance Left</th>
+                    <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 px-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="salary-advances-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
           <!-- Payroll Items Table -->
           <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
             <h3 class="text-sm font-extrabold text-slate-900">Payroll Breakdown</h3>
@@ -2410,6 +2477,7 @@
                     <th class="py-2.5 px-3 text-right">Gross Pay</th>
                     <th class="py-2.5 px-3 text-right">NSSF</th>
                     <th class="py-2.5 px-3 text-right">PAYE</th>
+                    <th class="py-2.5 px-3 text-right">Advance Ded.</th>
                     <th class="py-2.5 px-3 text-right">Net Pay</th>
                     <th class="py-2.5 px-3 text-center">Shift Hrs</th>
                   </tr>
@@ -8345,11 +8413,15 @@
 
     let _payrollItemsCache = [];
     let _payrollShiftsCache = [];
+    let _payrollAdvancesCache = [];
     let _payrollCurrency = 'UGX';
 
     async function loadPayrollData(runId = '') {
+      const curYm = new Date().toISOString().slice(0, 7);
       const periodInput = document.getElementById('pr-period');
-      if (periodInput && !periodInput.value) periodInput.value = new Date().toISOString().slice(0, 7);
+      if (periodInput && !periodInput.value) periodInput.value = curYm;
+      const advStartInput = document.getElementById('adv-start-period');
+      if (advStartInput && !advStartInput.value) advStartInput.value = curYm;
 
       const res = await NorwellApi.call('payroll_dashboard', {
         token: getToken(),
@@ -8357,11 +8429,12 @@
       });
       if (!res.ok || res.data?.status !== 'success') return;
 
+      const members = res.data.staff_members || [];
+      const optsHtml = members.map(m => `<option value="${m.norland_id}">${m.name} (${m.role}) — ${m.norland_id}</option>`).join('');
       const staffSel = document.getElementById('pr-staff-select');
-      if (staffSel) {
-        const members = res.data.staff_members || [];
-        staffSel.innerHTML = members.map(m => `<option value="${m.norland_id}">${m.name} (${m.role}) — ${m.norland_id}</option>`).join('');
-      }
+      if (staffSel) staffSel.innerHTML = optsHtml;
+      const advStaffSel = document.getElementById('adv-staff-select');
+      if (advStaffSel) advStaffSel.innerHTML = optsHtml;
 
       const runs = res.data.runs || [];
       const runsSel = document.getElementById('pr-runs-select');
@@ -8372,19 +8445,50 @@
       }
 
       const activeRun = runs.find(r => Number(r.id) === Number(res.data.active_run_id)) || runs[0];
-      _payrollCurrency = activeRun?.currency_code || 'UGX';
+      _payrollCurrency = activeRun?.currency_code || (res.data.profiles?.[0]?.currency_code || 'UGX');
       const fmtP = (v) => `${_payrollCurrency} ${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
       document.getElementById('pr-kpi-gross').textContent = activeRun ? fmtP(activeRun.total_gross) : '—';
       document.getElementById('pr-kpi-paye').textContent = activeRun ? fmtP(activeRun.total_paye) : '—';
       document.getElementById('pr-kpi-nssf').textContent = activeRun ? fmtP(activeRun.total_nssf) : '—';
+      const advKpi = document.getElementById('pr-kpi-advances');
+      if (advKpi) advKpi.textContent = fmtP(res.data.outstanding_advances_total || 0);
       document.getElementById('pr-kpi-net').textContent = activeRun ? fmtP(activeRun.total_net) : '—';
+
+      _payrollAdvancesCache = res.data.advances || [];
+      const advBody = document.getElementById('salary-advances-tbody');
+      if (advBody) {
+        advBody.innerHTML = _payrollAdvancesCache.length === 0
+          ? '<tr><td colspan="8" class="py-5 text-center text-slate-400">No salary advances recorded yet.</td></tr>'
+          : _payrollAdvancesCache.map(a => {
+              const cur = a.currency_code || _payrollCurrency;
+              const f = (n) => `${cur} ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+              const stCls = a.status === 'RECOVERED'
+                ? 'bg-emerald-100 text-emerald-700'
+                : (a.status === 'CANCELLED' ? 'bg-slate-100 text-slate-400' : 'bg-amber-100 text-amber-900');
+              const canCancel = a.status === 'ACTIVE' && Number(a.amount_recovered || 0) === 0;
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="py-2.5 px-3"><span class="font-mono font-bold text-slate-800 block">${a.reference}</span><span class="text-[10px] text-slate-400">From ${a.start_period} • ${a.disbursement_method || 'Cash'}</span></td>
+                  <td class="py-2.5 px-3"><p class="font-bold text-slate-900">${a.staff_name}</p>${a.reason ? `<span class="text-[10px] text-slate-500">${a.reason}</span>` : ''}</td>
+                  <td class="py-2.5 px-3 text-right font-mono font-bold">${f(a.amount_advanced)}</td>
+                  <td class="py-2.5 px-3 text-right font-mono text-slate-600">${f(a.monthly_installment)} <span class="text-[10px] text-slate-400">(${a.repayment_months}m)</span></td>
+                  <td class="py-2.5 px-3 text-right font-mono text-emerald-700">${f(a.amount_recovered)}</td>
+                  <td class="py-2.5 px-3 text-right font-mono font-black ${Number(a.balance_remaining) > 0 ? 'text-amber-800' : 'text-slate-400'}">${f(a.balance_remaining)}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${stCls}">${a.status}</span></td>
+                  <td class="py-2.5 px-3 text-right">
+                    ${canCancel ? `<button type="button" onclick="cancelSalaryAdvance(${a.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">Cancel</button>` : '<span class="text-[10px] text-slate-300">—</span>'}
+                  </td>
+                </tr>
+              `;
+            }).join('');
+      }
 
       _payrollItemsCache = res.data.run_items || [];
       const itemsBody = document.getElementById('payroll-items-tbody');
       if (itemsBody) {
         itemsBody.innerHTML = _payrollItemsCache.length === 0
-          ? '<tr><td colspan="9" class="py-6 text-center text-slate-400">Save staff salary profiles and click "Generate Payroll Run".</td></tr>'
+          ? '<tr><td colspan="10" class="py-6 text-center text-slate-400">Save staff salary profiles and click "Generate Payroll Run".</td></tr>'
           : _payrollItemsCache.map(it => `
             <tr class="hover:bg-slate-50">
               <td class="py-2.5 px-3 font-bold text-slate-900">${it.staff_name}</td>
@@ -8394,6 +8498,7 @@
               <td class="py-2.5 px-3 text-right font-mono font-bold">${fmtP(it.gross_pay)}</td>
               <td class="py-2.5 px-3 text-right font-mono text-amber-700">${fmtP(it.nssf_employee)}</td>
               <td class="py-2.5 px-3 text-right font-mono text-rose-600">${fmtP(it.paye_tax)}</td>
+              <td class="py-2.5 px-3 text-right font-mono ${Number(it.advance_deduction || 0) > 0 ? 'font-black text-amber-800' : 'text-slate-400'}">${fmtP(it.advance_deduction || 0)}</td>
               <td class="py-2.5 px-3 text-right font-mono font-black text-emerald-700">${fmtP(it.net_pay)}</td>
               <td class="py-2.5 px-3 text-center font-mono">${Number(it.shift_hours || 0).toFixed(1)}h</td>
             </tr>
@@ -8477,12 +8582,75 @@
       URL.revokeObjectURL(url);
     }
 
+    async function submitSalaryAdvance(e) {
+      e.preventDefault();
+      const sel = document.getElementById('adv-staff-select');
+      const amt = Number(document.getElementById('adv-amount').value || 0);
+      const mos = Math.max(1, Number(document.getElementById('adv-months').value || 1));
+      const startPeriod = document.getElementById('adv-start-period').value;
+      const method = document.getElementById('adv-method').value;
+      const reason = document.getElementById('adv-reason').value.trim();
+      const staffLabel = sel.options[sel.selectedIndex]?.text?.split(' (')[0] || sel.value;
+
+      const dlg = await openNorwellDialog({
+        badge: 'ISSUE SALARY ADVANCE',
+        title: `Disburse Advance to ${staffLabel}?`,
+        isWarning: true,
+        acceptLabel: 'Confirm & Record Advance',
+        declineLabel: 'Cancel',
+        messageHtml: `<p class="text-xs text-slate-600">Amount: <strong>${_payrollCurrency} ${amt.toLocaleString()}</strong> via <strong>${method}</strong>.<br/>Recovery: <strong>${_payrollCurrency} ${Math.round(amt / mos).toLocaleString()}/month</strong> over <strong>${mos} month(s)</strong> starting <strong>${startPeriod}</strong> (deducted post-tax from Net Pay).</p>`
+      });
+      if (!dlg.accepted) return;
+
+      const res = await NorwellApi.call('record_salary_advance', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          norland_id: sel.value,
+          staff_name: staffLabel,
+          amount_advanced: amt,
+          repayment_months: mos,
+          start_period: startPeriod,
+          disbursement_method: method,
+          reason
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not record salary advance.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Salary advance recorded!');
+      document.getElementById('adv-amount').value = '';
+      document.getElementById('adv-reason').value = '';
+      await loadPayrollData();
+    }
+
+    async function cancelSalaryAdvance(id) {
+      if (!confirm('Cancel this unrecovered salary advance?')) return;
+      const res = await NorwellApi.call('cancel_salary_advance', { method: 'POST', token: getToken(), body: { id } });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not cancel advance.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Advance cancelled.');
+      await loadPayrollData();
+    }
+
+    function exportAdvancesCsv() {
+      if (!_payrollAdvancesCache.length) { showNorwellToast('No salary advances to export.', 'error'); return; }
+      downloadCsvFile(
+        `norwell_salary_advances_${new Date().toISOString().slice(0, 10)}.csv`,
+        ['Reference', 'Norland ID', 'Staff Name', 'Role', 'Currency', 'Amount Advanced', 'Months', 'Monthly Installment', 'Recovered', 'Balance Remaining', 'Start Period', 'Method', 'Status', 'Reason', 'Created At'],
+        _payrollAdvancesCache.map(a => [a.reference, a.norland_id, a.staff_name, a.role, a.currency_code, a.amount_advanced, a.repayment_months, a.monthly_installment, a.amount_recovered, a.balance_remaining, a.start_period, a.disbursement_method, a.status, a.reason || '', a.created_at || ''])
+      );
+    }
+
     function exportPayrollCsv() {
       if (!_payrollItemsCache.length) { showNorwellToast('Generate a payroll run first.', 'error'); return; }
       downloadCsvFile(
         `norwell_payroll_${document.getElementById('pr-period')?.value || 'export'}.csv`,
-        ['Norland ID', 'Staff Name', 'Role', 'Currency', 'Base Salary', 'Allowances', 'Bonuses', 'Gross Pay', 'NSSF Employee', 'PAYE Tax', 'Other Deductions', 'Net Pay', 'Shift Hours'],
-        _payrollItemsCache.map(it => [it.norland_id, it.staff_name, it.role, _payrollCurrency, it.base_salary, it.allowances, it.bonuses, it.gross_pay, it.nssf_employee, it.paye_tax, it.other_deductions, it.net_pay, it.shift_hours])
+        ['Norland ID', 'Staff Name', 'Role', 'Currency', 'Base Salary', 'Allowances', 'Bonuses', 'Gross Pay', 'NSSF Employee', 'PAYE Tax', 'Other Deductions', 'Advance Deduction', 'Net Pay', 'Shift Hours'],
+        _payrollItemsCache.map(it => [it.norland_id, it.staff_name, it.role, _payrollCurrency, it.base_salary, it.allowances, it.bonuses, it.gross_pay, it.nssf_employee, it.paye_tax, it.other_deductions, it.advance_deduction || 0, it.net_pay, it.shift_hours])
       );
     }
 
