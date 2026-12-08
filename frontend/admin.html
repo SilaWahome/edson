@@ -8438,6 +8438,113 @@
       if (type === 'blog' || blogObj) {
         const bTitle = blogObj ? blogObj.title : 'Latest Leadership Dispatch';
         subject = `New Dispatch: ${bTitle} (${cluster === 'ALL' ? 'All Partners' : cluster})`;
+        body = `Hello ${clusterLabel},\n\nWe just published a new leadership article: ${bTitle}. Click the article link below to read the full breakdown and share it with your team.\n\n${storeLine}`;
+      } else if (type === 'masterclass_reminder') {
+        const mcName = mcTitle || 'Tuesday Blue Diamond Masterclass';
+        subject = `Join Us: ${mcName} (${cluster === 'ALL' ? 'All Partners' : cluster + ' Cluster'})`;
+        body = `Hello ${clusterLabel},\n\nYour seat is ready for ${mcName}. Join the session using the Masterclass Vault link above for practical duplication strategies, monthly BV consistency, and live Q&A with leadership.\n\n${storeLine}`;
+      } else if (type === 'store_reminder') {
+        subject = `In Stock at Cham Towers: Norwell Products & Clinic Checkups (${cluster === 'ALL' ? 'All Partners' : cluster})`;
+        body = `Hello ${clusterLabel},\n\nKeep your business moving this week! ${storeLine}\n\nYou can also book full client consultations (UGX 250,000) directly online or at our reception desk.`;
+      } else if (type === 'event_invite') {
+        subject = `You're Invited: Norwell Regional Summit & Recognition (${cluster === 'ALL' ? 'All Partners' : cluster})`;
+        body = `Hello ${clusterLabel},\n\nSeats are open for our upcoming Norwell Global Academy event! Reserve your General or VIP pass early and invite your team.\n\n${storeLine}`;
+      } else {
+        subject = `Important Update for ${clusterLabel} • Edson Prucka`;
+        body = `Hello ${clusterLabel},\n\nWe are excited to share our latest community and operations update with you.\n\n${storeLine}`;
+      }
+      document.getElementById('camp-subject').value = subject;
+      document.getElementById('camp-body').value = body;
+      if (!silent) showNorwellToast('System email curated! Review and click Send Campaign.');
+    }
+
+    function renderRegisteredEmailsTable() {
+      const tbody = document.getElementById('registered-emails-tbody');
+      if (!tbody) return;
+      const q = (document.getElementById('reg-emails-search')?.value || '').trim().toLowerCase();
+      const rows = _registeredEmailsCache.filter(r => !q || `${r.name} ${r.email} ${r.norland_id} ${r.role}`.toLowerCase().includes(q));
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">No matching registered emails.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-bold text-slate-900">${r.name}</td>
+          <td class="py-2.5 px-3 font-mono text-indigo-700">${r.email}</td>
+          <td class="py-2.5 px-3 font-mono text-slate-500">${r.norland_id}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold uppercase">${r.role}</span></td>
+          <td class="py-2.5 px-3 text-slate-600">${r.country || 'KE'} • ${r.cluster_category || 'Graduate'}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">${r.status || 'Active'}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function copyAllRegisteredEmails() {
+      const list = _registeredEmailsCache.map(r => r.email).filter(Boolean).join(', ');
+      if (!list) return;
+      navigator.clipboard?.writeText(list);
+      showNorwellToast(`Copied ${_registeredEmailsCache.length} registered email(s) to clipboard.`);
+    }
+
+    async function saveSuperadminEmail(e) {
+      e.preventDefault();
+      const email = document.getElementById('sa-report-email-input').value.trim();
+      const res = await NorwellApi.call('update_superadmin_email', { method: 'POST', token: getToken(), body: { email } });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not update Super Admin email.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Super Admin email updated!');
+      await loadEmailCenterData();
+    }
+
+    async function triggerDailyEatReportNow() {
+      const res = await NorwellApi.call('run_daily_eat_report', { method: 'POST', token: getToken() });
+      if (res.data?.status === 'sent') {
+        showNorwellToast(`7:00 AM EAT report sent to ${res.data.recipient}!`);
+      } else {
+        showNorwellToast(res.data?.resend?.reason || 'Report logged; configure RESEND_API_KEY in .env for live delivery.', 'error');
+      }
+      await loadEmailCenterData();
+    }
+
+    async function submitEmailCampaign(e) {
+      e.preventDefault();
+      const btn = document.getElementById('camp-send-btn');
+      const old = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending via Resend...';
+      try {
+        const res = await NorwellApi.call('send_email_campaign', {
+          method: 'POST',
+          token: getToken(),
+          body: {
+            campaign_type: document.getElementById('camp-type').value,
+            recipient_scope: document.getElementById('camp-scope').value,
+            target_cluster: document.getElementById('camp-cluster')?.value || 'ALL',
+            masterclass_title: document.getElementById('camp-masterclass')?.value || '',
+            blog_id: Number(document.getElementById('camp-blog')?.value || 0),
+            include_store_reminder: Boolean(document.getElementById('camp-include-store')?.checked),
+            custom_emails: document.getElementById('camp-custom-emails').value,
+            subject: document.getElementById('camp-subject').value,
+            body_html: document.getElementById('camp-body').value
+          }
+        });
+        if (!res.ok || res.data?.status !== 'success') {
+          showNorwellToast(res.data?.message || 'Could not send email campaign.', 'error');
+          return;
+        }
+        showNorwellToast(res.data.message || 'Campaign processed!');
+        if ((res.data.sent_count || 0) > 0) e.target.reset();
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = old;
+      }
+    }
+
+    let _waPollTimer = null;
+
+    async function loadWhatsAppBotStatus() {
       const res = await NorwellApi.call('wa_bot_status', { token: getToken() });
       if (!res.ok || res.data?.status !== 'success') return;
       const d = res.data;
