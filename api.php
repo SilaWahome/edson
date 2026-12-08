@@ -2810,6 +2810,11 @@ if ($action === 'initiate_payment' && $requestMethod === 'POST') {
     if ($itemType === 'consultation') {
         $initMeta['scheduled_at'] = trim($input['scheduled_at'] ?? '');
         $initMeta['reason'] = trim($input['reason'] ?? 'Medical Consultation');
+        $aptIdMeta = (int)($input['appointment_id'] ?? 0);
+        if ($aptIdMeta > 0) {
+            $initMeta['appointment_id'] = $aptIdMeta;
+            $initMeta['send_to_doctor'] = !isset($input['send_to_doctor']) || !empty($input['send_to_doctor']);
+        }
     }
     $initRaw = !empty($initMeta) ? json_encode($initMeta) : null;
 
@@ -3142,25 +3147,33 @@ if ($action === 'verify_payment' && $requestMethod === 'POST') {
 
         $prevPaymentMeta = json_decode($payment['raw_response'] ?? '{}', true) ?: [];
         if (($payment['item_type'] ?? 'product') === 'consultation') {
-            $chkApt = $pdo->prepare("SELECT id FROM medical_appointments WHERE payment_reference = ? LIMIT 1");
-            $chkApt->execute([$reference]);
-            if (!$chkApt->fetch()) {
-                $aptCode = 'APT-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
-                $schedAt = trim($prevPaymentMeta['scheduled_at'] ?? '') ?: date('Y-m-d 10:00', strtotime('+1 day'));
-                $reason = trim($prevPaymentMeta['reason'] ?? '') ?: 'Online Paid Medical Consultation';
-                $pdo->prepare("
-                    INSERT INTO medical_appointments (appointment_code, patient_name, patient_phone, patient_email, scheduled_at, reason, consultation_fee_usd, payment_reference, payment_status, status, scheduled_by)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PAID', 'SCHEDULED', 'Online Checkout')
-                ")->execute([
-                    $aptCode,
-                    $payment['customer_name'],
-                    $payment['customer_phone'],
-                    $payment['customer_email'],
-                    $schedAt,
-                    $reason,
-                    $payment['amount_usd'],
-                    $reference
-                ]);
+            $existingAptId = (int)($prevPaymentMeta['appointment_id'] ?? 0);
+            if ($existingAptId > 0) {
+                $sendToDoc = !isset($prevPaymentMeta['send_to_doctor']) || !empty($prevPaymentMeta['send_to_doctor']);
+                $newAptStatus = $sendToDoc ? 'CHECKED_IN' : 'SCHEDULED';
+                $pdo->prepare("UPDATE medical_appointments SET payment_status = 'PAID', payment_reference = ?, consultation_fee_usd = ?, status = ? WHERE id = ?")
+                    ->execute([$reference, $payment['amount_usd'], $newAptStatus, $existingAptId]);
+            } else {
+                $chkApt = $pdo->prepare("SELECT id FROM medical_appointments WHERE payment_reference = ? LIMIT 1");
+                $chkApt->execute([$reference]);
+                if (!$chkApt->fetch()) {
+                    $aptCode = 'APT-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
+                    $schedAt = trim($prevPaymentMeta['scheduled_at'] ?? '') ?: date('Y-m-d 10:00', strtotime('+1 day'));
+                    $reason = trim($prevPaymentMeta['reason'] ?? '') ?: 'Online Paid Medical Consultation';
+                    $pdo->prepare("
+                        INSERT INTO medical_appointments (appointment_code, patient_name, patient_phone, patient_email, scheduled_at, reason, consultation_fee_usd, payment_reference, payment_status, status, scheduled_by)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PAID', 'SCHEDULED', 'Online Checkout')
+                    ")->execute([
+                        $aptCode,
+                        $payment['customer_name'],
+                        $payment['customer_phone'],
+                        $payment['customer_email'],
+                        $schedAt,
+                        $reason,
+                        $payment['amount_usd'],
+                        $reference
+                    ]);
+                }
             }
         }
         $cartItemsToDeduct = !empty($prevPaymentMeta['cart_items']) && is_array($prevPaymentMeta['cart_items'])
@@ -3679,12 +3692,30 @@ if ($action === 'collect_clinic_fee' && $requestMethod === 'POST') {
     if (!$apt) respond(['status' => 'error', 'message' => 'Appointment not found.'], 404);
 
     $newStatus = $sendToDoctor ? 'CHECKED_IN' : $apt['status'];
-    $pdo->prepare("UPDATE medical_appointments SET payment_status = 'PAID', consultation_fee_usd = ?, status = ? WHERE id = ?")
-        ->execute([$feeUsd, $newStatus, $id]);
+    $payMethod = trim($input['payment_method'] ?? 'cash') ?: 'cash';
+    $payRef = trim((string)($apt['payment_reference'] ?? ''));
+    if ($payRef === '' && $feeUsd > 0) {
+        $payRef = 'CON-DESK-' . strtoupper(bin2hex(random_bytes(5)));
+        $pdo->prepare("
+            INSERT INTO payments (reference, gateway, payment_method, item_type, amount_usd, currency, customer_name, customer_email, customer_phone, product_code, product_name, quantity, status, raw_response)
+            VALUES (?, 'clinic_desk', ?, 'consultation', ?, 'USD', ?, ?, ?, 'CONSULT-01', ?, 1, 'COMPLETED', ?)
+        ")->execute([
+            $payRef,
+            $payMethod,
+            $feeUsd,
+            $apt['patient_name'],
+            $apt['patient_email'] ?: 'clinic-patient@norwell.com',
+            $apt['patient_phone'] ?: '',
+            "Medical Consultation ({$apt['appointment_code']})",
+            json_encode(['recorded_by' => $user['name'], 'appointment_id' => $id, 'fee_ugx' => $feeUgx])
+        ]);
+    }
+    $pdo->prepare("UPDATE medical_appointments SET payment_status = 'PAID', payment_reference = COALESCE(NULLIF(payment_reference, ''), ?), consultation_fee_usd = ?, status = ? WHERE id = ?")
+        ->execute([$payRef ?: null, $feeUsd, $newStatus, $id]);
 
-    logTelemetry($pdo, 'CLINIC_FEE_COLLECTED', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Collected UGX " . number_format($feeUgx) . " (\${$feeUsd}) consultation+checkup fee for {$apt['patient_name']} ({$apt['appointment_code']}) and set status {$newStatus}", 'SUCCESS', ['appointment_id' => $id, 'fee_ugx' => $feeUgx, 'fee_usd' => $feeUsd, 'status' => $newStatus]);
+    logTelemetry($pdo, 'CLINIC_FEE_COLLECTED', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Collected UGX " . number_format($feeUgx) . " (\${$feeUsd}) via {$payMethod} for {$apt['patient_name']} ({$apt['appointment_code']}) and set status {$newStatus}", 'SUCCESS', ['appointment_id' => $id, 'fee_ugx' => $feeUgx, 'fee_usd' => $feeUsd, 'payment_method' => $payMethod, 'payment_reference' => $payRef, 'status' => $newStatus]);
 
-    respond(['status' => 'success', 'id' => $id, 'fee_ugx' => $feeUgx, 'fee_usd' => $feeUsd, 'new_status' => $newStatus]);
+    respond(['status' => 'success', 'id' => $id, 'fee_ugx' => $feeUgx, 'fee_usd' => $feeUsd, 'payment_reference' => $payRef, 'new_status' => $newStatus]);
 }
 
 function ensureStaffShiftsTable(PDO $pdo): void {

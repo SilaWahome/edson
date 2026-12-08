@@ -1619,7 +1619,8 @@
                 <label class="block text-[11px] font-bold text-slate-700 mb-1">Consultation Payment</label>
                 <select id="apt-payment-status" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white focus:outline-none focus:border-emerald-600">
                   <option value="PAID">PAID (Desk / Cash / MoMo)</option>
-                  <option value="PENDING">PENDING (Pay at Clinic)</option>
+                  <option value="PENDING">PENDING (Prompt / Pay at Clinic)</option>
+                  <option value="PROMPT_GATEWAY">Walk-In: Prompt Payment Gateway Now</option>
                   <option value="WAIVED">WAIVED</option>
                 </select>
               </div>
@@ -7067,6 +7068,7 @@
       const aptBody = document.getElementById('clinic-appointments-tbody');
       if (aptBody) {
         const apts = d.appointments || [];
+        window._clinicAppointmentsCache = apts;
         aptBody.innerHTML = apts.length === 0
           ? '<tr><td colspan="6" class="p-6 text-center text-slate-400">No medical appointments scheduled yet.</td></tr>'
           : apts.map(a => `
@@ -7189,6 +7191,8 @@
     async function submitScheduleAppointment(e) {
       e.preventDefault();
       const visitType = document.getElementById('apt-visit-type').value || 'IN_PERSON';
+      const rawPaySel = document.getElementById('apt-payment-status').value;
+      const promptGatewayNow = (visitType !== 'VIRTUAL' && rawPaySel === 'PROMPT_GATEWAY');
       const res = await NorwellApi.call('schedule_appointment', {
         method: 'POST',
         token: getToken(),
@@ -7201,7 +7205,7 @@
           doctor_id: Number(document.getElementById('apt-doctor-id').value || 0),
           scheduled_at: document.getElementById('apt-scheduled-at').value.replace('T', ' '),
           consultation_fee_usd: Number(document.getElementById('apt-fee-usd').value || 20),
-          payment_status: document.getElementById('apt-payment-status').value,
+          payment_status: promptGatewayNow ? 'PENDING' : rawPaySel,
           reason: document.getElementById('apt-reason').value.trim()
         }
       });
@@ -7213,6 +7217,9 @@
       setAptVisitType('IN_PERSON');
       await loadClinicData();
       await fetchAdminPayments();
+      if (promptGatewayNow && res.data?.id) {
+        collectClinicFeeAndCheckIn(res.data.id);
+      }
     }
 
     async function updateAptStatus(id, status) {
@@ -8078,27 +8085,146 @@
       renderDailyBriefing(d);
     }
 
+    let _clinicPayPollTimer = null;
+    let _clinicPayActiveApt = null;
+    let _clinicPayRef = '';
+
+    function closeClinicPayModal() {
+      if (_clinicPayPollTimer) { clearInterval(_clinicPayPollTimer); _clinicPayPollTimer = null; }
+      document.getElementById('clinic-pay-modal')?.classList.add('hidden');
+    }
+
     async function collectClinicFeeAndCheckIn(aptId) {
       if (!(await ensureShiftCheckedIn('collect clinic consultation & checkup fee'))) return;
-      const dlg = await openNorwellDialog({
-        badge: 'CONSULTATION + CHECKUP FEE',
-        title: 'Collect UGX 250,000 & Send Patient to Doctor?',
-        acceptLabel: 'Confirm UGX 250,000 Paid & Check In',
-        declineLabel: 'Cancel',
-        messageHtml: '<p class="text-xs text-slate-600">This records <strong>UGX 250,000</strong> consultation + checkup payment as <strong>PAID</strong> and moves the patient to the Doctor\'s active queue.</p>'
-      });
-      if (!dlg.accepted) return;
-      const res = await NorwellApi.call('collect_clinic_fee', {
-        method: 'POST',
-        token: getToken(),
-        body: { id: aptId, fee_ugx: 250000, send_to_doctor: true }
-      });
-      if (!res.ok || res.data?.status !== 'success') {
-        showNorwellToast(res.data?.message || 'Could not collect clinic fee.', 'error');
+      const apt = (window._clinicAppointmentsCache || []).find(a => Number(a.id) === Number(aptId));
+      if (!apt) {
+        showNorwellToast('Appointment not found. Refreshing...', 'error');
         return;
       }
-      showNorwellToast('UGX 250,000 collected & patient sent to Doctor queue!');
-      await loadClinicData();
+      _clinicPayActiveApt = apt;
+      _clinicPayRef = '';
+      if (_clinicPayPollTimer) { clearInterval(_clinicPayPollTimer); _clinicPayPollTimer = null; }
+
+      document.getElementById('cpm-patient').textContent = `${apt.patient_name} (${apt.appointment_code})`;
+      document.getElementById('cpm-phone').value = apt.patient_phone || '';
+      document.getElementById('cpm-email').value = apt.patient_email || '';
+      document.getElementById('cpm-status-box').classList.add('hidden');
+      document.getElementById('cpm-verify-btn').classList.add('hidden');
+      document.getElementById('clinic-pay-modal').classList.remove('hidden');
+    }
+
+    async function triggerClinicGateway(methodKey) {
+      const apt = _clinicPayActiveApt;
+      if (!apt) return;
+      const fx = (window.NorwellCurrency && typeof NorwellCurrency.getRate === 'function') ? NorwellCurrency.getRate() : 4350;
+      const feeUgx = 250000;
+      const feeUsd = Number((feeUgx / (fx || 4350)).toFixed(2));
+      const phone = document.getElementById('cpm-phone').value.trim();
+      const email = document.getElementById('cpm-email').value.trim() || 'clinic-patient@norwell.com';
+      const statusBox = document.getElementById('cpm-status-box');
+      const statusTxt = document.getElementById('cpm-status-text');
+
+      if (methodKey === 'cash') {
+        const res = await NorwellApi.call('collect_clinic_fee', {
+          method: 'POST',
+          token: getToken(),
+          body: { id: apt.id, fee_ugx: feeUgx, payment_method: 'cash', send_to_doctor: true }
+        });
+        if (!res.ok || res.data?.status !== 'success') {
+          showNorwellToast(res.data?.message || 'Could not collect cash fee.', 'error');
+          return;
+        }
+        closeClinicPayModal();
+        showNorwellToast('UGX 250,000 Cash recorded & patient sent to Doctor queue!');
+        await loadClinicData();
+        await fetchAdminPayments();
+        return;
+      }
+
+      if (methodKey === 'iotech_momo' && (!phone || phone.replace(/\D/g, '').length < 9)) {
+        showNorwellToast('Enter the walk-in patient phone number (e.g. 0770000000) to prompt MoMo.', 'error');
+        document.getElementById('cpm-phone')?.focus();
+        return;
+      }
+
+      const gateway = methodKey === 'paystack_card' ? 'paystack' : 'iotech';
+      const payment_method = methodKey === 'iotech_momo' ? 'mobile_money' : 'card';
+
+      statusBox.classList.remove('hidden');
+      statusTxt.textContent = `Contacting ${gateway.toUpperCase()} gateway for UGX ${feeUgx.toLocaleString()} ($${feeUsd})...`;
+
+      const res = await NorwellApi.call('initiate_payment', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          gateway,
+          payment_method,
+          item_type: 'consultation',
+          appointment_id: apt.id,
+          send_to_doctor: true,
+          amount_usd: feeUsd,
+          customer_name: apt.patient_name,
+          customer_email: email,
+          customer_phone: phone,
+          product_code: 'CONSULT-FULL',
+          product_name: `Consultation + Checkup (${apt.appointment_code})`,
+          quantity: 1,
+          scheduled_at: apt.scheduled_at,
+          reason: apt.reason || 'Clinic Walk-In Consultation'
+        }
+      });
+
+      if (!res.ok || res.data?.status !== 'success') {
+        statusTxt.textContent = res.data?.message || 'Gateway initiation failed.';
+        showNorwellToast(res.data?.message || 'Could not prompt payment gateway.', 'error');
+        return;
+      }
+
+      const d = res.data;
+      _clinicPayRef = d.reference;
+      document.getElementById('cpm-verify-btn').classList.remove('hidden');
+
+      if (gateway === 'paystack' && !d.is_demo && window.PaystackPop?.setup && d.paystack_public_key) {
+        statusTxt.textContent = `Paystack checkout opened (${d.reference})...`;
+        PaystackPop.setup({
+          key: d.paystack_public_key,
+          email: d.customer_email || email,
+          amount: Math.round(feeUsd * 100),
+          currency: d.currency || 'USD',
+          ref: d.reference,
+          callback: () => verifyClinicGatewayNow(true),
+          onClose: () => { statusTxt.textContent = `Checkout closed. Click "Verify Payment & Send to Doctor" if paid (${d.reference}).`; }
+        }).openIframe();
+        return;
+      }
+
+      if (payment_method === 'card' && d.authorization_url && !String(d.authorization_url).includes('paywall.html')) {
+        window.open(d.authorization_url, '_blank', 'noopener');
+      }
+
+      statusTxt.textContent = methodKey === 'iotech_momo'
+        ? `STK Push sent to ${phone} (Ref: ${d.reference}). Waiting for patient PIN confirmation...`
+        : `Checkout link ready (Ref: ${d.reference}). Waiting for confirmation...`;
+
+      if (_clinicPayPollTimer) clearInterval(_clinicPayPollTimer);
+      _clinicPayPollTimer = setInterval(() => verifyClinicGatewayNow(false), 4000);
+    }
+
+    async function verifyClinicGatewayNow(forceFeedback = true) {
+      if (!_clinicPayRef) return;
+      const res = await NorwellApi.call('verify_payment', {
+        method: 'POST',
+        token: getToken(),
+        body: { reference: _clinicPayRef }
+      });
+      if (res.ok && res.data?.status === 'success' && res.data?.verified) {
+        closeClinicPayModal();
+        showNorwellToast('UGX 250,000 payment verified & patient sent to Doctor queue!');
+        await loadClinicData();
+        await fetchAdminPayments();
+      } else if (forceFeedback) {
+        document.getElementById('cpm-status-text').textContent = res.data?.message || 'Payment not confirmed yet. Ask client to enter PIN and retry.';
+      }
     }
 
     function renderDailyBriefing(d) {
@@ -8312,113 +8438,6 @@
       if (type === 'blog' || blogObj) {
         const bTitle = blogObj ? blogObj.title : 'Latest Leadership Dispatch';
         subject = `New Dispatch: ${bTitle} (${cluster === 'ALL' ? 'All Partners' : cluster})`;
-        body = `Hello ${clusterLabel},\n\nWe just published a new leadership article: ${bTitle}. Click the article link below to read the full breakdown and share it with your team.\n\n${storeLine}`;
-      } else if (type === 'masterclass_reminder') {
-        const mcName = mcTitle || 'Tuesday Blue Diamond Masterclass';
-        subject = `Join Us: ${mcName} (${cluster === 'ALL' ? 'All Partners' : cluster + ' Cluster'})`;
-        body = `Hello ${clusterLabel},\n\nYour seat is ready for ${mcName}. Join the session using the Masterclass Vault link above for practical duplication strategies, monthly BV consistency, and live Q&A with leadership.\n\n${storeLine}`;
-      } else if (type === 'store_reminder') {
-        subject = `In Stock at Cham Towers: Norwell Products & Clinic Checkups (${cluster === 'ALL' ? 'All Partners' : cluster})`;
-        body = `Hello ${clusterLabel},\n\nKeep your business moving this week! ${storeLine}\n\nYou can also book full client consultations (UGX 250,000) directly online or at our reception desk.`;
-      } else if (type === 'event_invite') {
-        subject = `You're Invited: Norwell Regional Summit & Recognition (${cluster === 'ALL' ? 'All Partners' : cluster})`;
-        body = `Hello ${clusterLabel},\n\nSeats are open for our upcoming Norwell Global Academy event! Reserve your General or VIP pass early and invite your team.\n\n${storeLine}`;
-      } else {
-        subject = `Important Update for ${clusterLabel} • Edson Prucka`;
-        body = `Hello ${clusterLabel},\n\nWe are excited to share our latest community and operations update with you.\n\n${storeLine}`;
-      }
-      document.getElementById('camp-subject').value = subject;
-      document.getElementById('camp-body').value = body;
-      if (!silent) showNorwellToast('System email curated! Review and click Send Campaign.');
-    }
-
-    function renderRegisteredEmailsTable() {
-      const tbody = document.getElementById('registered-emails-tbody');
-      if (!tbody) return;
-      const q = (document.getElementById('reg-emails-search')?.value || '').trim().toLowerCase();
-      const rows = _registeredEmailsCache.filter(r => !q || `${r.name} ${r.email} ${r.norland_id} ${r.role}`.toLowerCase().includes(q));
-      if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">No matching registered emails.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = rows.map(r => `
-        <tr class="hover:bg-slate-50">
-          <td class="py-2.5 px-3 font-bold text-slate-900">${r.name}</td>
-          <td class="py-2.5 px-3 font-mono text-indigo-700">${r.email}</td>
-          <td class="py-2.5 px-3 font-mono text-slate-500">${r.norland_id}</td>
-          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold uppercase">${r.role}</span></td>
-          <td class="py-2.5 px-3 text-slate-600">${r.country || 'KE'} • ${r.cluster_category || 'Graduate'}</td>
-          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">${r.status || 'Active'}</span></td>
-        </tr>
-      `).join('');
-    }
-
-    function copyAllRegisteredEmails() {
-      const list = _registeredEmailsCache.map(r => r.email).filter(Boolean).join(', ');
-      if (!list) return;
-      navigator.clipboard?.writeText(list);
-      showNorwellToast(`Copied ${_registeredEmailsCache.length} registered email(s) to clipboard.`);
-    }
-
-    async function saveSuperadminEmail(e) {
-      e.preventDefault();
-      const email = document.getElementById('sa-report-email-input').value.trim();
-      const res = await NorwellApi.call('update_superadmin_email', { method: 'POST', token: getToken(), body: { email } });
-      if (!res.ok || res.data?.status !== 'success') {
-        showNorwellToast(res.data?.message || 'Could not update Super Admin email.', 'error');
-        return;
-      }
-      showNorwellToast(res.data.message || 'Super Admin email updated!');
-      await loadEmailCenterData();
-    }
-
-    async function triggerDailyEatReportNow() {
-      const res = await NorwellApi.call('run_daily_eat_report', { method: 'POST', token: getToken() });
-      if (res.data?.status === 'sent') {
-        showNorwellToast(`7:00 AM EAT report sent to ${res.data.recipient}!`);
-      } else {
-        showNorwellToast(res.data?.resend?.reason || 'Report logged; configure RESEND_API_KEY in .env for live delivery.', 'error');
-      }
-      await loadEmailCenterData();
-    }
-
-    async function submitEmailCampaign(e) {
-      e.preventDefault();
-      const btn = document.getElementById('camp-send-btn');
-      const old = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending via Resend...';
-      try {
-        const res = await NorwellApi.call('send_email_campaign', {
-          method: 'POST',
-          token: getToken(),
-          body: {
-            campaign_type: document.getElementById('camp-type').value,
-            recipient_scope: document.getElementById('camp-scope').value,
-            target_cluster: document.getElementById('camp-cluster')?.value || 'ALL',
-            masterclass_title: document.getElementById('camp-masterclass')?.value || '',
-            blog_id: Number(document.getElementById('camp-blog')?.value || 0),
-            include_store_reminder: Boolean(document.getElementById('camp-include-store')?.checked),
-            custom_emails: document.getElementById('camp-custom-emails').value,
-            subject: document.getElementById('camp-subject').value,
-            body_html: document.getElementById('camp-body').value
-          }
-        });
-        if (!res.ok || res.data?.status !== 'success') {
-          showNorwellToast(res.data?.message || 'Could not send email campaign.', 'error');
-          return;
-        }
-        showNorwellToast(res.data.message || 'Campaign processed!');
-        if ((res.data.sent_count || 0) > 0) e.target.reset();
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = old;
-      }
-    }
-
-    let _waPollTimer = null;
-
-    async function loadWhatsAppBotStatus() {
       const res = await NorwellApi.call('wa_bot_status', { token: getToken() });
       if (!res.ok || res.data?.status !== 'success') return;
       const d = res.data;
@@ -9351,6 +9370,53 @@
     </div>
   </dialog>
   <div id="norwell-toast" class="hidden"></div>
+
+  <!-- ================= CLINIC WALK-IN / FEE PAYMENT GATEWAY MODAL ================= -->
+  <div id="clinic-pay-modal" class="fixed inset-0 z-[85] bg-slate-900/75 backdrop-blur-sm hidden flex items-center justify-center p-4" onclick="closeClinicPayModal()">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 p-6 space-y-4" onclick="event.stopPropagation()">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black uppercase">Clinic Consultation + Checkup • UGX 250,000</span>
+          <h3 class="text-base font-black text-slate-900 mt-1">Prompt Payment or Collect Cash</h3>
+          <p id="cpm-patient" class="text-xs font-bold text-indigo-700 mt-0.5">—</p>
+        </div>
+        <button type="button" onclick="closeClinicPayModal()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center"><i class="fas fa-times text-xs"></i></button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Client Phone (for MoMo STK Push)</label>
+          <input id="cpm-phone" type="tel" placeholder="+256 770 000 000" class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300 font-mono" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Client Email (Receipt / Paystack)</label>
+          <input id="cpm-email" type="email" placeholder="patient@email.com" class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <button type="button" onclick="triggerClinicGateway('iotech_momo')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black flex items-center justify-center gap-1.5 shadow-sm">
+          <i class="fas fa-mobile-screen-button"></i> Prompt ioTec MoMo
+        </button>
+        <button type="button" onclick="triggerClinicGateway('paystack_card')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black flex items-center justify-center gap-1.5 shadow-sm">
+          <i class="fas fa-credit-card"></i> Paystack Card / Bank
+        </button>
+        <button type="button" onclick="triggerClinicGateway('iotech_card')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold flex items-center justify-center gap-1.5">
+          <i class="fas fa-credit-card"></i> ioTec Card
+        </button>
+        <button type="button" onclick="triggerClinicGateway('cash')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center justify-center gap-1.5 shadow-sm">
+          <i class="fas fa-money-bill-wave"></i> Desk Cash (250k)
+        </button>
+      </div>
+
+      <div id="cpm-status-box" class="hidden p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-2 text-xs">
+        <p id="cpm-status-text" class="font-semibold text-sky-950"></p>
+        <button id="cpm-verify-btn" type="button" onclick="verifyClinicGatewayNow(true)" class="hidden w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">
+          Verify Payment &amp; Send to Doctor
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- ================= DUAL-LOGO PRINTABLE STOCK-IN VERIFICATION MODAL ================= -->
   <div id="stockin-print-modal" class="fixed inset-0 z-[90] bg-slate-900/75 backdrop-blur-sm hidden flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
