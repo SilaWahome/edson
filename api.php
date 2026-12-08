@@ -4131,6 +4131,14 @@ if ($action === 'pos_summary' && $requestMethod === 'GET') {
         ORDER BY b.id DESC
     ")->fetchAll();
 
+    $allBackorders = $pdo->query("
+        SELECT b.*, COALESCE(p.stock_quantity, 0) AS current_shelf_stock
+        FROM backorders b
+        LEFT JOIN products p ON p.id = b.product_id
+        ORDER BY CASE WHEN b.status = 'OPEN' THEN 0 ELSE 1 END, b.id DESC
+        LIMIT 250
+    ")->fetchAll();
+
     $canViewFin = canViewFinancialData($user);
     respond([
         'status' => 'success',
@@ -4145,6 +4153,7 @@ if ($action === 'pos_summary' && $requestMethod === 'GET') {
             'open_backorders_units' => array_sum(array_map(fn($b) => (int)$b['qty_pending'], $openBackorders))
         ],
         'open_backorders' => $openBackorders,
+        'all_backorders' => $allBackorders,
         'recent_pos_sales' => $canViewFin ? $ewalletRows : []
     ]);
 }

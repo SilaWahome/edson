@@ -114,11 +114,13 @@
         print-color-adjust: exact !important;
       }
       body:has(#stock-receipt-modal:not(.hidden)) > *:not(#stock-receipt-modal),
-      body:has(#stockin-print-modal:not(.hidden)) > *:not(#stockin-print-modal) {
+      body:has(#stockin-print-modal:not(.hidden)) > *:not(#stockin-print-modal),
+      body:has(#backorders-print-modal:not(.hidden)) > *:not(#backorders-print-modal) {
         display: none !important;
       }
       #stock-receipt-modal,
-      #stockin-print-modal {
+      #stockin-print-modal,
+      #backorders-print-modal {
         position: static !important;
         background: transparent !important;
         padding: 0 !important;
@@ -127,7 +129,8 @@
         inset: auto !important;
         overflow: visible !important;
       }
-      #stockin-print-sheet {
+      #stockin-print-sheet,
+      #backorders-print-sheet {
         box-sizing: border-box !important;
         width: 190mm !important;
         max-width: 190mm !important;
@@ -141,49 +144,60 @@
         font-size: 9.5px !important;
         line-height: 1.25 !important;
       }
-      #stockin-print-sheet > * + * {
+      #stockin-print-sheet > * + *,
+      #backorders-print-sheet > * + * {
         margin-top: 6px !important;
       }
-      #stockin-print-sheet img {
+      #stockin-print-sheet img,
+      #backorders-print-sheet img {
         height: 30px !important;
       }
-      #stockin-print-sheet h2 {
+      #stockin-print-sheet h2,
+      #backorders-print-sheet h2 {
         font-size: 11.5px !important;
         margin: 2px 0 !important;
       }
-      #stockin-print-sheet .a4-meta-grid {
+      #stockin-print-sheet .a4-meta-grid,
+      #backorders-print-sheet .a4-meta-grid {
         padding: 5px 8px !important;
         font-size: 9px !important;
         gap: 6px !important;
       }
-      #stockin-print-sheet table {
+      #stockin-print-sheet table,
+      #backorders-print-sheet table {
         width: 100% !important;
         border-collapse: collapse !important;
         table-layout: fixed !important;
-        font-size: 9px !important;
+        font-size: 8.8px !important;
       }
-      #stockin-print-sheet thead {
+      #stockin-print-sheet thead,
+      #backorders-print-sheet thead {
         display: table-header-group !important;
       }
-      #stockin-print-sheet tr {
+      #stockin-print-sheet tr,
+      #backorders-print-sheet tr {
         break-inside: avoid !important;
         page-break-inside: avoid !important;
       }
       #stockin-print-sheet th,
-      #stockin-print-sheet td {
-        padding: 2.5px 5px !important;
+      #stockin-print-sheet td,
+      #backorders-print-sheet th,
+      #backorders-print-sheet td {
+        padding: 2.5px 4px !important;
         border: 1px solid #94a3b8 !important;
         line-height: 1.2 !important;
         word-wrap: break-word !important;
       }
-      #stockin-print-sheet .a4-signatures {
+      #stockin-print-sheet .a4-signatures,
+      #backorders-print-sheet .a4-signatures {
         break-inside: avoid !important;
         page-break-inside: avoid !important;
         padding-top: 10px !important;
         font-size: 9px !important;
       }
       #stock-receipt-modal .no-print,
-      #stockin-print-modal .print\:hidden {
+      #stockin-print-modal .print\:hidden,
+      #backorders-print-modal .print\:hidden {
         display: none !important;
       }
     }
@@ -1970,7 +1984,15 @@
                 <h3 class="text-sm font-extrabold text-slate-900"><i class="fas fa-clock-rotate-left text-rose-600 mr-1.5"></i>Open Backorders &amp; Restock Allocation Queue</h3>
                 <p class="text-[11px] text-slate-500">Paid/committed client items awaiting stock. When you restock in Inventory, click <strong>Release / Fulfill</strong> here to hand over and deduct from shelf.</p>
               </div>
-              <span id="pos-bo-badge" class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black font-mono">0 Open</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="pos-bo-badge" class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black font-mono">0 Open</span>
+                <button type="button" onclick="openBackordersPrintModal('OPEN')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
+                  <i class="fas fa-print"></i> Print Backorders (A4)
+                </button>
+                <button type="button" onclick="exportBackordersCsv()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[11px] font-bold flex items-center gap-1.5">
+                  <i class="fas fa-file-csv"></i> CSV
+                </button>
+              </div>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs">
@@ -7338,6 +7360,8 @@
       setTxt('pos-bo-badge', `${s.open_backorders_count || 0} Open`);
 
       const boList = res.data.open_backorders || [];
+      window._openBackordersCache = boList;
+      window._allBackordersCache = res.data.all_backorders || boList;
       const boTbody = document.getElementById('pos-backorders-tbody');
       if (boTbody) {
         boTbody.innerHTML = boList.length === 0
@@ -7958,6 +7982,83 @@
         <button type="button" onclick="this.parentElement.remove()" class="sm:col-span-1 min-h-[40px] rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">×</button>
       `;
       wrap.appendChild(row);
+    }
+
+    function openBackordersPrintModal(scope = 'OPEN') {
+      const allList = window._allBackordersCache || window._openBackordersCache || [];
+      const rows = scope === 'ALL'
+        ? allList
+        : allList.filter(b => String(b.status || 'OPEN').toUpperCase() === 'OPEN');
+
+      const rate = (window.NorwellCurrency && typeof NorwellCurrency.getRate === 'function') ? Number(NorwellCurrency.getRate() || 4350) : 4350;
+      const nowStr = new Date().toLocaleString();
+      const user = JSON.parse(localStorage.getItem('norland_user') || '{}');
+
+      const sel = document.getElementById('bo-print-scope');
+      if (sel) sel.value = scope;
+
+      document.getElementById('bop-scope-label').textContent = scope === 'ALL' ? 'All Backorders (Open + Fulfilled)' : 'Open Backorders Only (Deferred Stock Liability)';
+      document.getElementById('bop-date').textContent = nowStr;
+      document.getElementById('bop-actor').textContent = user.name || 'Accounts / Manager';
+      document.getElementById('bop-fx').textContent = `1 USD = UGX ${rate.toLocaleString()}`;
+
+      let totOrdered = 0;
+      let totFulfilled = 0;
+      let totPending = 0;
+      let totPendingUsd = 0;
+
+      const tbody = document.getElementById('bop-tbody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-400">No backorders found for this filter.</td></tr>';
+      } else {
+        tbody.innerHTML = rows.map(b => {
+          const ord = Number(b.qty_ordered || 0);
+          const ful = Number(b.qty_fulfilled || 0);
+          const pen = Number(b.qty_pending || 0);
+          const unitUsd = Number(b.unit_price_usd || 0);
+          const penUsd = pen * unitUsd;
+          const penUgx = Math.round(penUsd * rate);
+          totOrdered += ord;
+          totFulfilled += ful;
+          totPending += pen;
+          totPendingUsd += penUsd;
+          return `
+            <tr class="border-b border-slate-200">
+              <td class="py-1.5 px-1.5 font-mono font-bold text-slate-900">${b.reference}<span class="block text-[9px] text-slate-400 font-normal">${(b.created_at || '').slice(0, 10)}</span></td>
+              <td class="py-1.5 px-1.5 font-mono text-[10px] text-slate-600">${b.payment_reference || '—'}</td>
+              <td class="py-1.5 px-1.5 font-semibold text-slate-900">${b.customer_name}<span class="block text-[9px] font-mono text-slate-500">${b.customer_phone || b.customer_norland_id || 'Walk-in'}</span></td>
+              <td class="py-1.5 px-1.5 text-slate-800"><span class="font-mono text-[9px] text-slate-500">${b.product_code}</span> ${b.product_name}</td>
+              <td class="py-1.5 px-1.5 text-center font-mono">${ord}</td>
+              <td class="py-1.5 px-1.5 text-center font-mono">${ful}</td>
+              <td class="py-1.5 px-1.5 text-center font-mono font-black ${pen > 0 ? 'text-rose-700' : 'text-emerald-700'}">${pen}</td>
+              <td class="py-1.5 px-1.5 text-right font-mono font-bold">UGX ${penUgx.toLocaleString()}<span class="block text-[9px] text-slate-400 font-normal">$${penUsd.toFixed(2)}</span></td>
+              <td class="py-1.5 px-1.5 text-center font-black uppercase ${b.status === 'OPEN' ? 'text-rose-700' : 'text-emerald-700'}">${b.status}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const totPendingUgx = Math.round(totPendingUsd * rate);
+      document.getElementById('bop-tot-ord').textContent = totOrdered;
+      document.getElementById('bop-tot-ful').textContent = totFulfilled;
+      document.getElementById('bop-tot-pen').textContent = totPending;
+      document.getElementById('bop-tot-val').innerHTML = `UGX ${totPendingUgx.toLocaleString()}<span class="block text-[9px] text-slate-500 font-normal">$${totPendingUsd.toFixed(2)}</span>`;
+      document.getElementById('bop-printed').textContent = `${nowStr} • ${rows.length} record(s)`;
+      document.getElementById('backorders-print-modal').classList.remove('hidden');
+    }
+
+    function exportBackordersCsv() {
+      const list = window._allBackordersCache || window._openBackordersCache || [];
+      if (!list.length) { showNorwellToast('No backorder records to export.', 'error'); return; }
+      const rate = (window.NorwellCurrency && typeof NorwellCurrency.getRate === 'function') ? Number(NorwellCurrency.getRate() || 4350) : 4350;
+      downloadCsvFile(
+        `norwell_backorders_accounting_${new Date().toISOString().slice(0, 10)}.csv`,
+        ['Backorder Ref', 'Payment Ref', 'Client Name', 'Client Phone', 'Norland ID', 'Product Code', 'Product Name', 'Client Type', 'Qty Ordered', 'Qty Fulfilled', 'Qty Pending', 'Unit Price (USD)', 'Pending Liability (USD)', 'Pending Liability (UGX)', 'Status', 'Fulfilled By', 'Fulfilled At', 'Created At'],
+        list.map(b => {
+          const penUsd = Number(b.qty_pending || 0) * Number(b.unit_price_usd || 0);
+          return [b.reference, b.payment_reference || '', b.customer_name, b.customer_phone || '', b.customer_norland_id || '', b.product_code, b.product_name, b.client_type || '', b.qty_ordered, b.qty_fulfilled, b.qty_pending, b.unit_price_usd, penUsd.toFixed(2), Math.round(penUsd * rate), b.status, b.fulfilled_by || '', b.fulfilled_at || '', b.created_at || ''];
+        })
+      );
     }
 
     function openStockInPrintPreview(isPreCheck = false, serverData = null) {
@@ -9521,6 +9622,89 @@
         <button id="cpm-verify-btn" type="button" onclick="verifyClinicGatewayNow(true)" class="hidden w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">
           Verify Payment &amp; Send to Doctor
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PRINTABLE BACKORDERS ACCOUNTING LEDGER (A4) ================= -->
+  <div id="backorders-print-modal" class="fixed inset-0 z-[92] bg-slate-900/75 backdrop-blur-sm hidden flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+    <div id="backorders-print-sheet" class="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 sm:p-8 space-y-5" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between gap-4 pb-4 border-b-2 border-slate-900">
+        <div class="flex items-center gap-3">
+          <img src="./logo.png" alt="Edson Prucka Logo" class="h-12 w-auto object-contain" />
+          <div>
+            <p class="text-sm font-black tracking-wider text-slate-900 uppercase">EDSON PRUCKA</p>
+            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Norwell Regional Operations</p>
+          </div>
+        </div>
+        <div class="text-right">
+          <p class="text-xs font-black tracking-wider text-slate-900 uppercase">ACCOUNTING &amp; INVENTORY LIABILITY</p>
+          <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Cham Towers, Kampala Rd • Rm 159, Lvl 1</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-black uppercase tracking-wider text-slate-900">BACKORDERS ACCOUNTING &amp; DEFERRED STOCK SCHEDULE</h2>
+        <select id="bo-print-scope" onchange="openBackordersPrintModal(this.value)" class="print:hidden px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+          <option value="OPEN">Open Backorders Only</option>
+          <option value="ALL">All Backorders (Open + Fulfilled)</option>
+        </select>
+      </div>
+
+      <div class="a4-meta-grid grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs">
+        <div><span class="text-[9px] text-slate-500 uppercase block">Report Scope</span><strong id="bop-scope-label" class="text-slate-900">—</strong></div>
+        <div><span class="text-[9px] text-slate-500 uppercase block">Generated On</span><strong id="bop-date" class="text-slate-900">—</strong></div>
+        <div><span class="text-[9px] text-slate-500 uppercase block">Prepared By</span><strong id="bop-actor" class="text-slate-900">—</strong></div>
+        <div><span class="text-[9px] text-slate-500 uppercase block">FX Rate</span><strong id="bop-fx" class="font-mono text-slate-900">—</strong></div>
+      </div>
+
+      <table class="w-full text-left text-xs border border-slate-300">
+        <colgroup>
+          <col style="width:12%" />
+          <col style="width:13%" />
+          <col style="width:15%" />
+          <col style="width:20%" />
+          <col style="width:6%" />
+          <col style="width:6%" />
+          <col style="width:7%" />
+          <col style="width:13%" />
+          <col style="width:8%" />
+        </colgroup>
+        <thead class="bg-slate-100 uppercase text-[9px] font-black text-slate-700 border-b border-slate-300">
+          <tr>
+            <th class="py-1.5 px-1.5">Ref / Date</th>
+            <th class="py-1.5 px-1.5">Payment Ref</th>
+            <th class="py-1.5 px-1.5">Client</th>
+            <th class="py-1.5 px-1.5">Product</th>
+            <th class="py-1.5 px-1.5 text-center">Ord</th>
+            <th class="py-1.5 px-1.5 text-center">Ful</th>
+            <th class="py-1.5 px-1.5 text-center">Owed</th>
+            <th class="py-1.5 px-1.5 text-right">Liability Val.</th>
+            <th class="py-1.5 px-1.5 text-center">Status</th>
+          </tr>
+        </thead>
+        <tbody id="bop-tbody"></tbody>
+        <tfoot class="bg-slate-100 font-black border-t-2 border-slate-400">
+          <tr>
+            <td colspan="4" class="py-1.5 px-1.5 text-right uppercase">Totals:</td>
+            <td id="bop-tot-ord" class="py-1.5 px-1.5 text-center font-mono">0</td>
+            <td id="bop-tot-ful" class="py-1.5 px-1.5 text-center font-mono">0</td>
+            <td id="bop-tot-pen" class="py-1.5 px-1.5 text-center font-mono text-rose-700">0</td>
+            <td id="bop-tot-val" class="py-1.5 px-1.5 text-right font-mono">UGX 0</td>
+            <td class="py-1.5 px-1.5"></td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div class="a4-signatures grid grid-cols-3 gap-4 pt-4 text-xs text-slate-600">
+        <div class="border-t border-slate-400 pt-2"><strong>Prepared By (POS / Store):</strong><br/>Signature &amp; Date</div>
+        <div class="border-t border-slate-400 pt-2"><strong>Verified By (Accountant):</strong><br/>Signature &amp; Date</div>
+        <div class="border-t border-slate-400 pt-2"><strong>Approved By (Manager):</strong><br/><span id="bop-printed" class="text-[10px] text-slate-400"></span></div>
+      </div>
+
+      <div class="flex justify-end gap-2.5 pt-2 print:hidden">
+        <button type="button" onclick="document.getElementById('backorders-print-modal').classList.add('hidden')" class="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Close</button>
+        <button type="button" onclick="window.print()" class="min-h-[40px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-extrabold"><i class="fas fa-print mr-1" aria-hidden="true"></i> Print A4 Schedule</button>
       </div>
     </div>
   </div>
