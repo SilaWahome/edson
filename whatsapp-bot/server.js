@@ -228,6 +228,7 @@ app.post('/groups/create', async (req, res) => {
     return res.status(409).json({ status: 'error', message: 'WhatsApp is not connected. Scan QR first.' });
   }
   const name = String(req.body?.name || 'Norwell').trim() || 'Norwell';
+  const announcementOnly = Boolean(req.body?.announcement_only);
   const rawList = Array.isArray(req.body?.participants) ? req.body.participants : [];
   const jids = [...new Set(rawList.map(normalizeJid).filter(Boolean))];
   if (jids.length === 0) {
@@ -235,14 +236,127 @@ app.post('/groups/create', async (req, res) => {
   }
   try {
     const group = await sock.groupCreate(name, jids);
+    if (announcementOnly && typeof sock.groupSettingUpdate === 'function') {
+      await sock.groupSettingUpdate(group.id, 'announcement').catch(() => {});
+    }
+    let inviteLink = null;
+    try {
+      const code = await sock.groupInviteCode(group.id);
+      if (code) inviteLink = `https://chat.whatsapp.com/${code}`;
+    } catch {}
     res.json({
       status: 'success',
       group_jid: group.id,
       subject: group.subject || name,
+      invite_link: inviteLink,
       participants: jids
     });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message || 'Failed to create WhatsApp group.' });
+  }
+});
+
+app.get('/groups/:jid/invite', async (req, res) => {
+  if (!sock || connState !== 'open') {
+    return res.status(409).json({ status: 'error', message: 'WhatsApp is not connected.' });
+  }
+  const jid = String(req.params.jid || '').trim();
+  if (!jid.endsWith('@g.us')) {
+    return res.status(422).json({ status: 'error', message: 'Invalid group JID.' });
+  }
+  try {
+    const code = await sock.groupInviteCode(jid);
+    res.json({
+      status: 'success',
+      group_jid: jid,
+      invite_code: code,
+      invite_link: code ? `https://chat.whatsapp.com/${code}` : null
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message || 'Could not fetch group invite link.' });
+  }
+});
+
+app.post('/community/setup', async (req, res) => {
+  if (!sock || connState !== 'open') {
+    return res.status(409).json({ status: 'error', message: 'WhatsApp is not connected. Scan QR first.' });
+  }
+  const communityName = String(req.body?.community_name || 'Edson Prucka • Norwell Community').trim();
+  const communityDesc = String(req.body?.description || 'Official Norwell Community: choose Masterclasses & Announcements or Office Operations.').trim();
+  const opsName = String(req.body?.ops_group_name || 'Norwell Office Operations').trim();
+  const mcName = String(req.body?.mc_group_name || 'Norwell Masterclasses & Announcements').trim();
+  const existingOpsJid = String(req.body?.existing_ops_jid || '').trim();
+  const existingMcJid = String(req.body?.existing_mc_jid || '').trim();
+  const rawList = Array.isArray(req.body?.participants) ? req.body.participants : [];
+  const jids = [...new Set(rawList.map(normalizeJid).filter(Boolean))];
+  if (jids.length === 0 && (!existingOpsJid || !existingMcJid)) {
+    return res.status(422).json({ status: 'error', message: 'Provide at least one admin phone number to create the community groups.' });
+  }
+
+  const getInvite = async (jid) => {
+    try {
+      const code = await sock.groupInviteCode(jid);
+      return code ? `https://chat.whatsapp.com/${code}` : null;
+    } catch {
+      return null;
+    }
+  };
+
+  try {
+    let communityJid = null;
+    let communityInviteLink = null;
+    let communitySupported = false;
+
+    if (typeof sock.communityCreate === 'function') {
+      try {
+        const comm = await sock.communityCreate(communityName, communityDesc);
+        communityJid = comm?.id || null;
+        if (communityJid) {
+          communitySupported = true;
+          communityInviteLink = await getInvite(communityJid);
+        }
+      } catch (e) {
+        console.warn('[Norwell WA Bot] communityCreate note:', e.message);
+      }
+    }
+
+    let opsJid = existingOpsJid && existingOpsJid.endsWith('@g.us') ? existingOpsJid : null;
+    if (!opsJid) {
+      const opsGrp = await sock.groupCreate(opsName, jids);
+      opsJid = opsGrp.id;
+    }
+    const opsInviteLink = await getInvite(opsJid);
+
+    let mcJid = existingMcJid && existingMcJid.endsWith('@g.us') ? existingMcJid : null;
+    if (!mcJid) {
+      const mcGrp = await sock.groupCreate(mcName, jids);
+      mcJid = mcGrp.id;
+      if (typeof sock.groupSettingUpdate === 'function') {
+        await sock.groupSettingUpdate(mcJid, 'announcement').catch(() => {});
+      }
+    }
+    const mcInviteLink = await getInvite(mcJid);
+
+    if (communityJid && typeof sock.communityLinkGroup === 'function') {
+      if (opsJid) await sock.communityLinkGroup(opsJid, communityJid).catch(() => {});
+      if (mcJid) await sock.communityLinkGroup(mcJid, communityJid).catch(() => {});
+    }
+
+    res.json({
+      status: 'success',
+      community_supported: communitySupported,
+      community_jid: communityJid,
+      community_name: communityName,
+      community_invite_link: communityInviteLink,
+      ops_group_jid: opsJid,
+      ops_group_name: opsName,
+      ops_invite_link: opsInviteLink,
+      mc_group_jid: mcJid,
+      mc_group_name: mcName,
+      mc_invite_link: mcInviteLink
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message || 'Failed to setup WhatsApp community.' });
   }
 });
 

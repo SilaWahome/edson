@@ -634,9 +634,10 @@ if ($action === 'register' && $requestMethod === 'POST') {
             <li><strong>Explore Products &amp; Clinic:</strong> Experience flagship Norland formulations firsthand.</li>
           </ol>
           <div style='margin:22px 0;text-align:center'>
-            <a href='https://edsonprucka.com/frontend/login.html' style='display:inline-block;padding:12px 24px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:10px;font-weight:bold;margin-right:8px'>Open Member Portal</a>
+            <a href='https://edsonprucka.com/frontend/login.html' style='display:inline-block;padding:12px 24px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:10px;font-weight:bold;margin-right:8px'>Log In to Your Portal</a>
             <a href='https://edsonprucka.com/frontend/masterclasses.html' style='display:inline-block;padding:12px 24px;background:#0f172a;color:#fff;text-decoration:none;border-radius:10px;font-weight:bold'>Watch Masterclasses</a>
           </div>
+          <p style='margin:0 0 14px;text-align:center;font-size:12px;color:#64748b'>Direct login link: <a href='https://edsonprucka.com/frontend/login.html' style='color:#4f46e5'>https://edsonprucka.com/frontend/login.html</a></p>
           <p style='margin:0;color:#475569;font-size:13px'>To your growth and legacy,<br/><strong>Edson Prucka &amp; The Norwell Leadership Team</strong></p>
         </div>
       </div>
@@ -3371,6 +3372,10 @@ if ($action === 'save_staff_user' && $requestMethod === 'POST') {
                 <div><strong>Temporary Password:</strong> <code style='color:#fbbf24;font-weight:900;'>{$safePass}</code></div>
               </div>
               <p>You can sign in using your email and password above, or with your Google account ({$safeEmail}) once registered.</p>
+              <div style='margin:20px 0 12px;text-align:center;'>
+                <a href='https://edsonprucka.com/frontend/login.html' style='display:inline-block;padding:12px 26px;background:#10b981;color:#040914;text-decoration:none;border-radius:10px;font-weight:900;font-size:13px;letter-spacing:0.5px;'>Log In to Operations Portal</a>
+              </div>
+              <p style='margin:0;text-align:center;font-size:11px;color:#94a3b8;'>Login URL: <a href='https://edsonprucka.com/frontend/login.html' style='color:#38bdf8;'>https://edsonprucka.com/frontend/login.html</a></p>
             </div>
           </div>
         </div>";
@@ -6189,8 +6194,15 @@ if ($action === 'wa_bot_status' && $requestMethod === 'GET') {
         'status' => 'success',
         'bot_reachable' => $bot['ok'],
         'bot' => $bot['data'],
+        'community_jid' => getAppSetting($pdo, 'wa_community_jid', ''),
+        'community_name' => getAppSetting($pdo, 'wa_community_name', 'Edson Prucka • Norwell Community'),
+        'community_invite_link' => getAppSetting($pdo, 'wa_community_invite_link', ''),
         'group_jid' => getAppSetting($pdo, 'wa_norwell_group_jid', ''),
-        'group_name' => getAppSetting($pdo, 'wa_norwell_group_name', 'Norwell'),
+        'group_name' => getAppSetting($pdo, 'wa_norwell_group_name', 'Norwell Office Operations'),
+        'group_invite_link' => getAppSetting($pdo, 'wa_norwell_group_invite_link', ''),
+        'mc_group_jid' => getAppSetting($pdo, 'wa_masterclass_group_jid', ''),
+        'mc_group_name' => getAppSetting($pdo, 'wa_masterclass_group_name', 'Norwell Masterclasses & Announcements'),
+        'mc_group_invite_link' => getAppSetting($pdo, 'wa_masterclass_group_invite_link', ''),
         'cob_time_eat' => getAppSetting($pdo, 'wa_cob_time_eat', '18:00'),
         'last_cob_date' => getAppSetting($pdo, 'wa_last_cob_date', 'Not sent yet'),
         'bills' => $bills
@@ -6214,22 +6226,152 @@ if ($action === 'wa_bot_logout' && $requestMethod === 'POST') {
 if ($action === 'wa_create_group' && $requestMethod === 'POST') {
     $user = getAuthenticatedUser($pdo);
     if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
-    $groupName = trim($input['group_name'] ?? 'Norwell') ?: 'Norwell';
+    $groupType = strtolower(trim($input['group_type'] ?? 'ops')) === 'masterclasses' ? 'masterclasses' : 'ops';
+    $defaultName = $groupType === 'masterclasses' ? 'Norwell Masterclasses & Announcements' : 'Norwell Office Operations';
+    $groupName = trim($input['group_name'] ?? $defaultName) ?: $defaultName;
     $phonesRaw = trim($input['phones'] ?? '');
     $phones = array_values(array_filter(preg_split('/[\s,;]+/', $phonesRaw)));
     if (empty($phones)) {
         respond(['status' => 'error', 'message' => 'Enter at least one WhatsApp phone number (e.g. 256770000000).'], 422);
     }
-    $bot = callWhatsAppBot('POST', '/groups/create', ['name' => $groupName, 'participants' => $phones]);
+    $bot = callWhatsAppBot('POST', '/groups/create', [
+        'name' => $groupName,
+        'participants' => $phones,
+        'announcement_only' => ($groupType === 'masterclasses')
+    ]);
     if (!$bot['ok'] || empty($bot['data']['group_jid'])) {
         respond(['status' => 'error', 'message' => $bot['data']['message'] ?? 'Could not create WhatsApp group.'], 422);
     }
     $jid = $bot['data']['group_jid'];
-    setAppSetting($pdo, 'wa_norwell_group_jid', $jid);
-    setAppSetting($pdo, 'wa_norwell_group_name', $groupName);
-    @callWhatsAppBot('POST', '/send', ['to' => $jid, 'message' => getNorwellWaGuideText()]);
-    logTelemetry($pdo, 'WHATSAPP_GROUP', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Created WhatsApp group '{$groupName}' ({$jid})", 'SUCCESS', ['group_jid' => $jid, 'phones' => $phones]);
-    respond(['status' => 'success', 'group_jid' => $jid, 'group_name' => $groupName, 'message' => "Group '{$groupName}' created and linked!"]);
+    $inviteLink = trim((string)($bot['data']['invite_link'] ?? ''));
+    if ($groupType === 'masterclasses') {
+        setAppSetting($pdo, 'wa_masterclass_group_jid', $jid);
+        setAppSetting($pdo, 'wa_masterclass_group_name', $groupName);
+        if ($inviteLink !== '') setAppSetting($pdo, 'wa_masterclass_group_invite_link', $inviteLink);
+        @callWhatsAppBot('POST', '/send', ['to' => $jid, 'message' => "🎓 *Welcome to {$groupName}!*\nThis channel is dedicated strictly to Norwell Masterclasses, Health Seminars & Event Announcements.\nType *masterclasses* or *docs* anytime for upcoming sessions."]);
+    } else {
+        setAppSetting($pdo, 'wa_norwell_group_jid', $jid);
+        setAppSetting($pdo, 'wa_norwell_group_name', $groupName);
+        if ($inviteLink !== '') setAppSetting($pdo, 'wa_norwell_group_invite_link', $inviteLink);
+        @callWhatsAppBot('POST', '/send', ['to' => $jid, 'message' => getNorwellWaGuideText()]);
+    }
+    logTelemetry($pdo, 'WHATSAPP_GROUP', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Created WhatsApp {$groupType} group '{$groupName}' ({$jid})", 'SUCCESS', ['group_type' => $groupType, 'group_jid' => $jid, 'invite_link' => $inviteLink, 'phones' => $phones]);
+    respond(['status' => 'success', 'group_type' => $groupType, 'group_jid' => $jid, 'group_name' => $groupName, 'invite_link' => $inviteLink, 'message' => "Group '{$groupName}' created and linked!"]);
+}
+
+if ($action === 'wa_create_community' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    $communityName = trim($input['community_name'] ?? 'Edson Prucka • Norwell Community') ?: 'Edson Prucka • Norwell Community';
+    $opsName = trim($input['ops_group_name'] ?? 'Norwell Office Operations') ?: 'Norwell Office Operations';
+    $mcName = trim($input['mc_group_name'] ?? 'Norwell Masterclasses & Announcements') ?: 'Norwell Masterclasses & Announcements';
+    $phonesRaw = trim($input['phones'] ?? '');
+    $phones = array_values(array_filter(preg_split('/[\s,;]+/', $phonesRaw)));
+    $existingOps = trim(getAppSetting($pdo, 'wa_norwell_group_jid', ''));
+    $existingMc = trim(getAppSetting($pdo, 'wa_masterclass_group_jid', ''));
+    if (empty($phones) && ($existingOps === '' || $existingMc === '')) {
+        respond(['status' => 'error', 'message' => 'Enter at least one admin WhatsApp phone number (e.g. 256770000000).'], 422);
+    }
+
+    $bot = callWhatsAppBot('POST', '/community/setup', [
+        'community_name' => $communityName,
+        'ops_group_name' => $opsName,
+        'mc_group_name' => $mcName,
+        'existing_ops_jid' => $existingOps,
+        'existing_mc_jid' => $existingMc,
+        'participants' => $phones
+    ]);
+    if (!$bot['ok'] || ($bot['data']['status'] ?? '') !== 'success') {
+        respond(['status' => 'error', 'message' => $bot['data']['message'] ?? 'Could not create WhatsApp Community & groups.'], 422);
+    }
+    $d = $bot['data'];
+    if (!empty($d['community_jid'])) {
+        setAppSetting($pdo, 'wa_community_jid', $d['community_jid']);
+        setAppSetting($pdo, 'wa_community_name', $communityName);
+        if (!empty($d['community_invite_link'])) setAppSetting($pdo, 'wa_community_invite_link', $d['community_invite_link']);
+    }
+    if (!empty($d['ops_group_jid'])) {
+        setAppSetting($pdo, 'wa_norwell_group_jid', $d['ops_group_jid']);
+        setAppSetting($pdo, 'wa_norwell_group_name', $opsName);
+        if (!empty($d['ops_invite_link'])) setAppSetting($pdo, 'wa_norwell_group_invite_link', $d['ops_invite_link']);
+        if ($existingOps === '') @callWhatsAppBot('POST', '/send', ['to' => $d['ops_group_jid'], 'message' => getNorwellWaGuideText()]);
+    }
+    if (!empty($d['mc_group_jid'])) {
+        setAppSetting($pdo, 'wa_masterclass_group_jid', $d['mc_group_jid']);
+        setAppSetting($pdo, 'wa_masterclass_group_name', $mcName);
+        if (!empty($d['mc_invite_link'])) setAppSetting($pdo, 'wa_masterclass_group_invite_link', $d['mc_invite_link']);
+        if ($existingMc === '') {
+            @callWhatsAppBot('POST', '/send', ['to' => $d['mc_group_jid'], 'message' => "🎓 *Welcome to {$mcName}!*\nPart of *{$communityName}*.\n\nThis channel is strictly for *Masterclasses, Leadership Trainings & Event Announcements*.\n👉 Share this invite link for Masterclasses only: " . ($d['mc_invite_link'] ?? '')]);
+        }
+    }
+
+    logTelemetry($pdo, 'WHATSAPP_COMMUNITY', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Setup WhatsApp Community '{$communityName}' with Office Ops & Masterclasses groups", 'SUCCESS', $d);
+    respond([
+        'status' => 'success',
+        'message' => "Community & segmented groups ready! Share invite links for Masterclasses vs. Office Operations.",
+        'community' => $d
+    ]);
+}
+
+if ($action === 'wa_refresh_invite_links' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    $opsJid = trim(getAppSetting($pdo, 'wa_norwell_group_jid', ''));
+    $mcJid = trim(getAppSetting($pdo, 'wa_masterclass_group_jid', ''));
+    $commJid = trim(getAppSetting($pdo, 'wa_community_jid', ''));
+    if ($opsJid !== '') {
+        $r = callWhatsAppBot('GET', '/groups/' . urlencode($opsJid) . '/invite');
+        if ($r['ok'] && !empty($r['data']['invite_link'])) setAppSetting($pdo, 'wa_norwell_group_invite_link', $r['data']['invite_link']);
+    }
+    if ($mcJid !== '') {
+        $r = callWhatsAppBot('GET', '/groups/' . urlencode($mcJid) . '/invite');
+        if ($r['ok'] && !empty($r['data']['invite_link'])) setAppSetting($pdo, 'wa_masterclass_group_invite_link', $r['data']['invite_link']);
+    }
+    if ($commJid !== '') {
+        $r = callWhatsAppBot('GET', '/groups/' . urlencode($commJid) . '/invite');
+        if ($r['ok'] && !empty($r['data']['invite_link'])) setAppSetting($pdo, 'wa_community_invite_link', $r['data']['invite_link']);
+    }
+    respond([
+        'status' => 'success',
+        'group_invite_link' => getAppSetting($pdo, 'wa_norwell_group_invite_link', ''),
+        'mc_group_invite_link' => getAppSetting($pdo, 'wa_masterclass_group_invite_link', ''),
+        'community_invite_link' => getAppSetting($pdo, 'wa_community_invite_link', ''),
+        'message' => 'Invite links refreshed from WhatsApp!'
+    ]);
+}
+
+if ($action === 'wa_send_announcement' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
+    $audience = strtolower(trim($input['audience'] ?? 'masterclasses')); // masterclasses | ops | both
+    $title = trim($input['title'] ?? 'Norwell Announcement');
+    $body = trim($input['message'] ?? '');
+    if ($body === '') respond(['status' => 'error', 'message' => 'Enter an announcement message first.'], 422);
+
+    $opsJid = trim(getAppSetting($pdo, 'wa_norwell_group_jid', ''));
+    $mcJid = trim(getAppSetting($pdo, 'wa_masterclass_group_jid', ''));
+    $targets = [];
+    if ($audience === 'masterclasses' || $audience === 'both') {
+        if ($mcJid !== '') $targets['Masterclasses & Announcements'] = $mcJid;
+    }
+    if ($audience === 'ops' || $audience === 'both') {
+        if ($opsJid !== '') $targets['Office Operations'] = $opsJid;
+    }
+    if (empty($targets)) {
+        respond(['status' => 'error', 'message' => 'Target WhatsApp group is not created/linked yet.'], 422);
+    }
+
+    $fullMsg = "📣 *{$title}*\n--------------------------------\n{$body}\n\n_Edson Prucka • Norwell Community_";
+    $sentTo = [];
+    foreach ($targets as $label => $jid) {
+        $res = callWhatsAppBot('POST', '/send', ['to' => $jid, 'message' => $fullMsg]);
+        if ($res['ok']) $sentTo[] = $label;
+    }
+    if (empty($sentTo)) {
+        respond(['status' => 'error', 'message' => 'Failed to send announcement. Check WhatsApp bot connection.'], 502);
+    }
+    logTelemetry($pdo, 'WHATSAPP_ANNOUNCEMENT', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Sent WhatsApp announcement '{$title}' to " . implode(', ', $sentTo), 'SUCCESS', ['audience' => $audience, 'sent_to' => $sentTo]);
+    respond(['status' => 'success', 'sent_to' => $sentTo, 'message' => 'Announcement delivered to: ' . implode(' & ', $sentTo) . '!']);
 }
 
 if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
@@ -6239,13 +6381,20 @@ if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
     }
     $groupJid = trim($input['group_jid'] ?? '');
     $linkedJid = trim(getAppSetting($pdo, 'wa_norwell_group_jid', ''));
-    if ($linkedJid !== '' && $groupJid !== $linkedJid) {
+    $mcLinkedJid = trim(getAppSetting($pdo, 'wa_masterclass_group_jid', ''));
+    $isMcGroup = ($mcLinkedJid !== '' && $groupJid === $mcLinkedJid);
+    $isOpsGroup = ($linkedJid === '' || $groupJid === $linkedJid);
+    if (!$isOpsGroup && !$isMcGroup) {
         respond(['status' => 'ignored', 'reply' => '']);
     }
 
     $rawText = trim($input['text'] ?? '');
     $parts = preg_split('/\s+/', $rawText, 3);
     $cmd = strtolower(preg_replace('/[^a-z]/i', '', $parts[0] ?? ''));
+    // Masterclasses group only allows public non-sensitive commands (no financials, attendance, logs, or stock mutations)
+    if ($isMcGroup && !$isOpsGroup && !in_array($cmd, ['masterclasses', 'masterclass', 'docs', 'doc', 'help', 'menu', 'guide', 'hi', 'hello', 'hey'], true)) {
+        respond(['status' => 'ignored', 'reply' => '']);
+    }
     $senderJid = trim($input['sender_jid'] ?? '');
     $senderPhone = preg_replace('/@.*/', '', $senderJid) ?: 'WhatsApp';
     $eatTz = new DateTimeZone('Africa/Nairobi');
@@ -6449,7 +6598,9 @@ if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
 if ($action === 'wa_add_group_members' && $requestMethod === 'POST') {
     $user = getAuthenticatedUser($pdo);
     if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
-    $jid = trim($input['group_jid'] ?? getAppSetting($pdo, 'wa_norwell_group_jid', ''));
+    $targetType = strtolower(trim($input['group_type'] ?? 'ops'));
+    $settingKey = $targetType === 'masterclasses' ? 'wa_masterclass_group_jid' : 'wa_norwell_group_jid';
+    $jid = trim($input['group_jid'] ?? getAppSetting($pdo, $settingKey, ''));
     $phonesRaw = trim($input['phones'] ?? '');
     $phones = array_values(array_filter(preg_split('/[\s,;]+/', $phonesRaw)));
     if ($jid === '' || empty($phones)) {
