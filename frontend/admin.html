@@ -275,6 +275,10 @@
                 <span class="flex items-center gap-2.5"><i class="fas fa-cash-register w-4 text-center text-emerald-600"></i> POS Counter Sales</span>
                 <span id="sidebar-pos-variance" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 font-mono">POS</span>
               </button>
+              <button id="nav-tab-backorders" onclick="switchTab('backorders', this)" class="nav-tab w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                <span class="flex items-center gap-2.5"><i class="fas fa-clock-rotate-left w-4 text-center text-rose-600"></i> Backorders</span>
+                <span id="sidebar-backorders-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 font-mono">0</span>
+              </button>
               <button onclick="switchTab('payments', this)" class="nav-tab w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
                 <span class="flex items-center gap-2.5"><i class="fas fa-credit-card w-4 text-center text-emerald-600"></i> USD Payments &amp; Gateway</span>
                 <span id="sidebar-payments-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 font-mono">$—</span>
@@ -1772,6 +1776,141 @@
           </div>
         </section>
 
+        <!-- ================= TAB: BACKORDERS REGISTER & ACCOUNTING ================= -->
+        <section id="tab-backorders" class="tab-panel hidden space-y-6">
+          <div class="bg-gradient-to-r from-slate-900 to-rose-950 rounded-2xl p-6 text-white shadow-lg flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30 text-[10px] font-black uppercase tracking-widest">Inventory &amp; Accounting Liability</span>
+              <h2 class="text-xl font-black mt-1.5">Backorders Register &amp; Restock Allocation</h2>
+              <p class="text-xs text-slate-300 mt-1">Register products owed to clients, release units when new stock arrives, and print A4 schedules for Accounting.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="openBackordersPrintModal('OPEN')" class="min-h-[42px] px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+                <i class="fas fa-print"></i> Print Backorders (A4)
+              </button>
+              <button type="button" onclick="exportBackordersCsv()" class="min-h-[42px] px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-300/30 text-white text-xs font-bold flex items-center gap-1.5">
+                <i class="fas fa-file-csv"></i> Export CSV
+              </button>
+            </div>
+          </div>
+
+          <!-- KPI CARDS -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-rose-50/70 rounded-2xl border border-rose-200 p-5 shadow-sm">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Open Backorders (Owed)</span>
+              <p id="bo-kpi-units" class="text-2xl font-black text-rose-700 mt-1">0 Units</p>
+              <p id="bo-kpi-count" class="text-[11px] text-rose-600 mt-1">0 open backorder(s)</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Deferred Stock Liability Value</span>
+              <p id="bo-kpi-value" class="text-2xl font-black text-slate-900 mt-1">UGX 0</p>
+              <p class="text-[11px] text-slate-500 mt-1">Accounting liability for paid/pending unfulfilled items</p>
+            </div>
+            <div class="bg-emerald-50/70 rounded-2xl border border-emerald-200 p-5 shadow-sm">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Fulfilled Backorders</span>
+              <p id="bo-kpi-fulfilled" class="text-2xl font-black text-emerald-700 mt-1">0 Completed</p>
+              <p class="text-[11px] text-emerald-600 mt-1">Released to clients upon restock</p>
+            </div>
+          </div>
+
+          <!-- REGISTER NEW BACKORDER -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900"><i class="fas fa-plus-circle text-rose-600 mr-1.5"></i>Register New Backorder Items</h3>
+              <p class="text-xs text-slate-500">Add one or more products owed to a client directly into the Backorders ledger.</p>
+            </div>
+            <form onsubmit="submitNewBackorder(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Client Full Name <span class="text-red-500">*</span></label>
+                  <input id="bo-cust-name" type="text" required placeholder="e.g. Sarah Namukasa" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Phone / WhatsApp</label>
+                  <input id="bo-cust-phone" type="tel" placeholder="+256 770 000 000" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Norland ID (optional)</label>
+                  <input id="bo-cust-nlid" type="text" placeholder="NL-..." class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Payment / Settlement Type</label>
+                  <select id="bo-client-type" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                    <option value="PAID_CASH">Paid Cash (Owed Stock)</option>
+                    <option value="PAID_IOTEC">Paid ioTec MoMo (Owed Stock)</option>
+                    <option value="NORLAND_EWALLET">Norland E-Wallet Pickup</option>
+                    <option value="PENDING_DEPOSIT">Booked / Deposit Pending</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Payment / Receipt Ref</label>
+                  <input id="bo-pay-ref" type="text" placeholder="e.g. POS-2026... or Receipt #" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-mono" />
+                </div>
+              </div>
+
+              <!-- Product Picker Row -->
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end text-xs">
+                  <div class="sm:col-span-6">
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Select Product</label>
+                    <select id="bo-prod-select" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Qty Owed</label>
+                    <input id="bo-prod-qty" type="number" min="1" value="1" class="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold text-center" />
+                  </div>
+                  <div class="sm:col-span-4">
+                    <button type="button" onclick="addProductToBackorderDraft()" class="w-full min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white font-bold flex items-center justify-center gap-1.5">
+                      <i class="fas fa-plus"></i> Add Product to List
+                    </button>
+                  </div>
+                </div>
+                <div id="bo-draft-items" class="space-y-1.5 text-xs">
+                  <p class="text-[11px] text-slate-400 italic">No products added yet — pick a product above and click "Add Product to List".</p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <input id="bo-notes" type="text" placeholder="Optional notes (e.g. Client paid in full, awaiting Kampala shipment)..." class="flex-1 min-w-[240px] min-h-[40px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <button type="submit" class="min-h-[42px] px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase tracking-wider shadow-sm">
+                  Register Backorder
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- BACKORDERS QUEUE TABLE -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-slate-900">Backorders Ledger &amp; Fulfillment Queue</h3>
+              <div class="flex items-center gap-1.5 text-xs">
+                <button type="button" onclick="setBackordersFilter('OPEN')" id="bo-filter-open" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white font-bold">Open</button>
+                <button type="button" onclick="setBackordersFilter('FULFILLED')" id="bo-filter-fulfilled" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold">Fulfilled</button>
+                <button type="button" onclick="setBackordersFilter('ALL')" id="bo-filter-all" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold">All</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 uppercase text-[10px] text-slate-500 font-bold border-b border-slate-200">
+                  <tr>
+                    <th class="p-3">Backorder Ref</th>
+                    <th class="p-3">Client &amp; Phone</th>
+                    <th class="p-3">Product</th>
+                    <th class="p-3">Payment / Ref</th>
+                    <th class="p-3 text-center">Qty (Ord / Ful / Owed)</th>
+                    <th class="p-3 text-center">Shelf Stock</th>
+                    <th class="p-3">Status</th>
+                    <th class="p-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="backorders-main-tbody" class="divide-y divide-slate-100 font-medium">
+                  <tr><td colspan="8" class="p-6 text-center text-slate-400">Loading backorders...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
         <!-- ================= TAB: POS COUNTER SALES & E-WALLET VARIANCE ================= -->
         <section id="tab-pos" class="tab-panel hidden space-y-6">
           <div class="rounded-2xl bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white p-6 shadow-xl border border-emerald-500/30 flex flex-wrap items-center justify-between gap-4">
@@ -1977,40 +2116,20 @@
             </div>
           </div>
 
-          <!-- OPEN BACKORDERS & RESTOCK FULFILLMENT QUEUE -->
-          <div class="bg-white rounded-2xl border-2 border-rose-200 shadow-sm overflow-hidden">
-            <div class="p-4 border-b border-rose-100 bg-rose-50/40 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-extrabold text-slate-900"><i class="fas fa-clock-rotate-left text-rose-600 mr-1.5"></i>Open Backorders &amp; Restock Allocation Queue</h3>
-                <p class="text-[11px] text-slate-500">Paid/committed client items awaiting stock. When you restock in Inventory, click <strong>Release / Fulfill</strong> here to hand over and deduct from shelf.</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <span id="pos-bo-badge" class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black font-mono">0 Open</span>
-                <button type="button" onclick="openBackordersPrintModal('OPEN')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
-                  <i class="fas fa-print"></i> Print Backorders (A4)
-                </button>
-                <button type="button" onclick="exportBackordersCsv()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[11px] font-bold flex items-center gap-1.5">
-                  <i class="fas fa-file-csv"></i> CSV
-                </button>
-              </div>
+          <!-- BACKORDERS QUICK LINK BANNER -->
+          <div class="bg-rose-50/70 rounded-2xl border border-rose-200 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900"><i class="fas fa-clock-rotate-left text-rose-600 mr-1.5"></i>Backorders &amp; Restock Allocation</h3>
+              <p class="text-[11px] text-slate-600">Register owed backorder items, release fulfilled stock, or print the A4 Accounting Backorders Schedule from the dedicated <strong>Backorders</strong> menu.</p>
             </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50 uppercase text-[10px] text-slate-500 font-bold border-b border-slate-200">
-                  <tr>
-                    <th class="p-3">Backorder Ref</th>
-                    <th class="p-3">Client &amp; Phone</th>
-                    <th class="p-3">Product</th>
-                    <th class="p-3">Payment</th>
-                    <th class="p-3 text-center">Owed Qty</th>
-                    <th class="p-3 text-center">Shelf Stock Now</th>
-                    <th class="p-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody id="pos-backorders-tbody" class="divide-y divide-slate-100 font-medium">
-                  <tr><td colspan="7" class="p-5 text-center text-slate-400">No open backorders.</td></tr>
-                </tbody>
-              </table>
+            <div class="flex items-center gap-2">
+              <span id="pos-bo-badge" class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-black font-mono">0 Open</span>
+              <button type="button" onclick="switchTab('backorders')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition">
+                Open Backorders Menu →
+              </button>
+              <button type="button" onclick="openBackordersPrintModal('OPEN')" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center gap-1.5">
+                <i class="fas fa-print"></i> Print A4
+              </button>
             </div>
           </div>
 
@@ -3376,6 +3495,7 @@
       'staff-users': 'Staff Users & Role-Based Access Control',
       medical: 'Norland Hospital & Clinic • Consultations, Appointments, Diagnosis & Pharmacy',
       pos: 'Manager POS Terminal • Cash Sales & Norland E-Wallet Stock Variance',
+      backorders: 'Backorders Register • Client Commitments & Accounting Schedule',
       emails: 'Email Center, Registered Emails & 7:00 AM EAT Reports',
       payroll: 'Super Admin Payroll & Staff Shift Attendance',
       whatsapp: 'WhatsApp COB Bot, Norwell Group & Bills Payable'
@@ -3433,6 +3553,7 @@
       if (tabId === 'staff-users') fetchStaffUsers();
       if (tabId === 'medical') loadClinicData();
       if (tabId === 'pos') loadPosData();
+      if (tabId === 'backorders') loadBackordersData();
       if (tabId === 'emails') loadEmailCenterData();
       if (tabId === 'whatsapp') loadWhatsAppBotStatus();
       if (tabId === 'payroll') loadPayrollData();
@@ -6971,18 +7092,18 @@
         if (role === 'doctor') {
           allowed.push('medical');
         } else if (role === 'manager') {
-          allowed.push('medical', 'pos', 'inventory', 'payments', 'payroll', 'whatsapp', 'event-bookings');
+          allowed.push('medical', 'pos', 'backorders', 'inventory', 'payments', 'payroll', 'whatsapp', 'event-bookings');
         } else if (role === 'receptionist') {
-          allowed.push('medical', 'pos', 'inventory', 'event-bookings');
+          allowed.push('medical', 'pos', 'backorders', 'inventory', 'event-bookings');
         } else if (perms.length > 0) {
           if (perms.includes('medical')) allowed.push('medical');
-          if (perms.includes('inventory')) { allowed.push('inventory'); allowed.push('pos'); }
+          if (perms.includes('inventory')) { allowed.push('inventory'); allowed.push('pos'); allowed.push('backorders'); }
           if (perms.includes('events')) allowed.push('event-bookings');
-          if (perms.includes('orders')) { if (!allowed.includes('pos')) allowed.push('pos'); }
+          if (perms.includes('orders')) { if (!allowed.includes('pos')) allowed.push('pos'); if (!allowed.includes('backorders')) allowed.push('backorders'); }
         } else {
-          if (role === 'inventory_manager') allowed.push('inventory', 'pos');
+          if (role === 'inventory_manager') allowed.push('inventory', 'pos', 'backorders');
           else if (role === 'event_manager') allowed.push('event-bookings');
-          else if (role === 'order_scheduler') allowed.push('pos');
+          else if (role === 'order_scheduler') allowed.push('pos', 'backorders');
         }
 
         if (allowed.length === 0) allowed.push('medical');
@@ -7331,6 +7452,155 @@
 
     // ================= POS COUNTER SALES & E-WALLET VARIANCE =================
     let posCart = [];
+
+    let _boProductsCache = [];
+    let _boDraftItems = [];
+    let _boFilter = 'OPEN';
+
+    function setBackordersFilter(f) {
+      _boFilter = f;
+      ['OPEN', 'FULFILLED', 'ALL'].forEach(k => {
+        const btn = document.getElementById('bo-filter-' + k.toLowerCase());
+        if (!btn) return;
+        btn.className = k === f
+          ? 'px-3 py-1.5 rounded-xl bg-rose-600 text-white font-bold'
+          : 'px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold';
+      });
+      renderBackordersMainTable();
+    }
+
+    function renderBoDraftItems() {
+      const box = document.getElementById('bo-draft-items');
+      if (!box) return;
+      if (!_boDraftItems.length) {
+        box.innerHTML = '<p class="text-[11px] text-slate-400 italic">No products added yet — pick a product above and click "Add Product to List".</p>';
+        return;
+      }
+      const rate = (window.NorwellCurrency && typeof NorwellCurrency.getRate === 'function') ? Number(NorwellCurrency.getRate() || 4350) : 4350;
+      box.innerHTML = _boDraftItems.map((it, idx) => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white border border-slate-200">
+          <div>
+            <span class="font-mono text-[10px] text-slate-500">${it.code}</span>
+            <strong class="text-slate-900 ml-1">${it.name}</strong>
+            <span class="text-slate-500 ml-1">× ${it.quantity}</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="font-mono font-bold text-slate-800">UGX ${Math.round(it.price * it.quantity * rate).toLocaleString()}</span>
+            <button type="button" onclick="_boDraftItems.splice(${idx}, 1); renderBoDraftItems();" class="text-rose-600 hover:text-rose-800 font-bold"><i class="fas fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addProductToBackorderDraft() {
+      const sel = document.getElementById('bo-prod-select');
+      const pid = Number(sel?.value || 0);
+      const qty = Math.max(1, Number(document.getElementById('bo-prod-qty')?.value || 1));
+      const prod = _boProductsCache.find(p => Number(p.id) === pid);
+      if (!prod) { showNorwellToast('Select a product first.', 'error'); return; }
+      const existing = _boDraftItems.find(it => Number(it.product_id) === pid);
+      if (existing) existing.quantity += qty;
+      else _boDraftItems.push({ product_id: pid, code: prod.code, name: prod.name, price: Number(prod.price || 0), quantity: qty });
+      document.getElementById('bo-prod-qty').value = 1;
+      renderBoDraftItems();
+    }
+
+    async function submitNewBackorder(e) {
+      e.preventDefault();
+      if (!_boDraftItems.length) {
+        const sel = document.getElementById('bo-prod-select');
+        const pid = Number(sel?.value || 0);
+        const qty = Math.max(1, Number(document.getElementById('bo-prod-qty')?.value || 1));
+        const prod = _boProductsCache.find(p => Number(p.id) === pid);
+        if (prod) _boDraftItems.push({ product_id: pid, code: prod.code, name: prod.name, price: Number(prod.price || 0), quantity: qty });
+      }
+      if (!_boDraftItems.length) { showNorwellToast('Add at least one product to the backorder.', 'error'); return; }
+
+      const res = await NorwellApi.call('create_backorder', {
+        method: 'POST',
+        token: getToken(),
+        body: {
+          customer_name: document.getElementById('bo-cust-name').value.trim(),
+          customer_phone: document.getElementById('bo-cust-phone').value.trim(),
+          customer_norland_id: document.getElementById('bo-cust-nlid').value.trim(),
+          client_type: document.getElementById('bo-client-type').value,
+          payment_reference: document.getElementById('bo-pay-ref').value.trim(),
+          notes: document.getElementById('bo-notes').value.trim(),
+          items: _boDraftItems.map(it => ({ product_id: it.product_id, quantity: it.quantity }))
+        }
+      });
+      if (!res.ok || res.data?.status !== 'success') {
+        showNorwellToast(res.data?.message || 'Could not register backorder.', 'error');
+        return;
+      }
+      showNorwellToast(res.data.message || 'Backorder registered!');
+      e.target.reset();
+      _boDraftItems = [];
+      renderBoDraftItems();
+      await loadBackordersData();
+      await loadInventoryData();
+    }
+
+    function renderBackordersMainTable() {
+      const allList = window._allBackordersCache || [];
+      const rows = _boFilter === 'ALL' ? allList : allList.filter(b => String(b.status || 'OPEN').toUpperCase() === _boFilter);
+      const tbody = document.getElementById('backorders-main-tbody');
+      if (!tbody) return;
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400">No backorders in this view.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(b => {
+        const shelf = Number(b.current_shelf_stock || 0);
+        const owed = Number(b.qty_pending || 0);
+        const isOpen = String(b.status || 'OPEN').toUpperCase() === 'OPEN' && owed > 0;
+        const canRelease = isOpen && shelf > 0;
+        return `
+          <tr class="${canRelease ? 'bg-emerald-50/40' : 'hover:bg-slate-50'}">
+            <td class="p-3"><span class="font-mono font-black text-rose-700 block">${b.reference}</span><span class="text-[10px] text-slate-400">${b.created_at || ''}</span></td>
+            <td class="p-3"><p class="font-bold text-slate-900">${b.customer_name}</p><span class="text-[10px] font-mono text-slate-500">${b.customer_phone || b.customer_norland_id || 'Walk-in'}</span></td>
+            <td class="p-3"><span class="font-mono text-[10px] text-slate-500">${b.product_code}</span><p class="font-bold text-slate-800">${b.product_name}</p></td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-100 text-slate-700">${b.client_type || 'PAID'}</span><span class="block text-[10px] font-mono text-slate-400 mt-0.5">${b.payment_reference || ''}</span></td>
+            <td class="p-3 text-center font-mono"><span class="font-black text-rose-700">${owed} owed</span> <span class="block text-[10px] text-slate-400">(${b.qty_fulfilled}/${b.qty_ordered} done)</span></td>
+            <td class="p-3 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${shelf > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${shelf} on shelf</span></td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${isOpen ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${b.status}</span></td>
+            <td class="p-3 text-right">
+              ${isOpen
+                ? `<button type="button" onclick="fulfillBackorderItem(${b.id}, '${String(b.product_name).replace(/'/g, "\\'")}', ${owed}, ${shelf})" ${canRelease ? '' : 'disabled'} class="px-3 py-1.5 rounded-xl text-[11px] font-black transition ${canRelease ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">${canRelease ? `Release ${Math.min(owed, shelf)}` : 'Restock Needed'}</button>`
+                : `<span class="text-[10px] text-slate-400">${b.fulfilled_by || 'Fulfilled'}</span>`}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function loadBackordersData() {
+      const res = await NorwellApi.call('backorders_overview', { token: getToken() });
+      if (!res.ok || res.data?.status !== 'success') return;
+      _boProductsCache = res.data.products || [];
+      window._openBackordersCache = res.data.open_backorders || [];
+      window._allBackordersCache = res.data.all_backorders || [];
+
+      const sel = document.getElementById('bo-prod-select');
+      if (sel) {
+        sel.innerHTML = _boProductsCache.map(p => `<option value="${p.id}">${p.code} — ${p.name} (Shelf: ${p.stock_quantity})</option>`).join('');
+      }
+      const s = res.data.summary || {};
+      const rate = (window.NorwellCurrency && typeof NorwellCurrency.getRate === 'function') ? Number(NorwellCurrency.getRate() || 4350) : 4350;
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('bo-kpi-units', `${s.open_units || 0} Units`);
+      setTxt('bo-kpi-count', `${s.open_count || 0} open backorder(s)`);
+      setTxt('bo-kpi-fulfilled', `${s.fulfilled_count || 0} Completed`);
+      setTxt('sidebar-backorders-badge', s.open_count || 0);
+      setTxt('pos-bo-badge', `${s.open_count || 0} Open`);
+      if (res.data.financial_restricted) {
+        setTxt('bo-kpi-value', 'Restricted');
+      } else {
+        const usd = Number(s.open_value_usd || 0);
+        setTxt('bo-kpi-value', `UGX ${Math.round(usd * rate).toLocaleString()} ($${usd.toFixed(2)})`);
+      }
+      renderBackordersMainTable();
+    }
 
     async function loadPosData() {
       if (!Array.isArray(currentProducts) || currentProducts.length === 0) {
@@ -7799,6 +8069,7 @@
 
       finalizePosUiReset(e.target);
       await loadInventoryData();
+      await loadBackordersData();
       await loadPosData();
       const boMsg = Number(res.data.backordered_units || 0) > 0 ? ` (${res.data.backordered_units} unit(s) queued in Backorders)` : '';
       showNorwellToast(isEw
@@ -7888,6 +8159,7 @@
       }
       showNorwellToast(res.data.message || 'Backorder fulfilled!');
       await loadInventoryData();
+      await loadBackordersData();
       await loadPosData();
     }
 

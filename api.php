@@ -4479,6 +4479,123 @@ if ($action === 'pos_verify_iotec' && $requestMethod === 'POST') {
     }
 }
 
+if ($action === 'backorders_overview' && $requestMethod === 'GET') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || (!hasStaffPermission($user, 'inventory') && !hasStaffPermission($user, 'orders'))) {
+        respond(['status' => 'error', 'message' => 'Inventory or POS permission required.'], 403);
+    }
+    ensureBackordersTable($pdo);
+
+    $products = $pdo->query("SELECT id, code, name, price, bv, stock_quantity, status FROM products ORDER BY id ASC")->fetchAll();
+    $allBackorders = $pdo->query("
+        SELECT b.*, COALESCE(p.stock_quantity, 0) AS current_shelf_stock
+        FROM backorders b
+        LEFT JOIN products p ON p.id = b.product_id
+        ORDER BY CASE WHEN b.status = 'OPEN' THEN 0 ELSE 1 END, b.id DESC
+        LIMIT 300
+    ")->fetchAll();
+    $openBackorders = array_values(array_filter($allBackorders, fn($b) => ($b['status'] ?? 'OPEN') === 'OPEN'));
+    $fulfilledCount = count(array_filter($allBackorders, fn($b) => ($b['status'] ?? '') === 'FULFILLED'));
+    $openUnits = array_sum(array_map(fn($b) => (int)$b['qty_pending'], $openBackorders));
+    $openValUsd = array_sum(array_map(fn($b) => (int)$b['qty_pending'] * (float)$b['unit_price_usd'], $openBackorders));
+
+    $canViewFin = canViewFinancialData($user);
+    respond([
+        'status' => 'success',
+        'financial_restricted' => !$canViewFin,
+        'products' => $products,
+        'open_backorders' => $openBackorders,
+        'all_backorders' => $allBackorders,
+        'summary' => [
+            'open_count' => count($openBackorders),
+            'open_units' => $openUnits,
+            'open_value_usd' => $canViewFin ? round($openValUsd, 2) : null,
+            'fulfilled_count' => $fulfilledCount
+        ]
+    ]);
+}
+
+if ($action === 'create_backorder' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    if (!$user || (!hasStaffPermission($user, 'inventory') && !hasStaffPermission($user, 'orders'))) {
+        respond(['status' => 'error', 'message' => 'Inventory or POS permission required to register backorders.'], 403);
+    }
+    ensureBackordersTable($pdo);
+
+    $customerName = trim($input['customer_name'] ?? '');
+    $customerPhone = trim($input['customer_phone'] ?? '');
+    $customerNlid = trim($input['customer_norland_id'] ?? '');
+    $clientType = strtoupper(trim($input['client_type'] ?? 'PAID_CASH')) ?: 'PAID_CASH';
+    $paymentRef = trim($input['payment_reference'] ?? '');
+    $notes = trim($input['notes'] ?? '');
+    $items = is_array($input['items'] ?? null) ? $input['items'] : [];
+    if (empty($items) && !empty($input['product_id'])) {
+        $items = [['product_id' => (int)$input['product_id'], 'quantity' => max(1, (int)($input['quantity'] ?? 1))]];
+    }
+
+    if ($customerName === '') {
+        respond(['status' => 'error', 'message' => 'Client Full Name is required.'], 422);
+    }
+    if (empty($items)) {
+        respond(['status' => 'error', 'message' => 'Add at least one product to the backorder.'], 422);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $pStmt = $pdo->prepare("SELECT id, code, name, price FROM products WHERE id = ? LIMIT 1");
+        $insBo = $pdo->prepare("
+            INSERT INTO backorders (reference, payment_reference, customer_name, customer_phone, customer_norland_id, product_id, product_code, product_name, qty_ordered, qty_fulfilled, qty_pending, unit_price_usd, client_type, status, notes, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'OPEN', ?, ?)
+        ");
+        $baseRef = 'BO-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+        $created = [];
+        $totalUnits = 0;
+
+        foreach ($items as $idx => $it) {
+            $pid = (int)($it['product_id'] ?? 0);
+            $qty = max(1, (int)($it['quantity'] ?? 1));
+            $pStmt->execute([$pid]);
+            $prod = $pStmt->fetch();
+            if (!$prod) throw new Exception("Selected product #{$pid} not found.");
+
+            $boRef = count($items) > 1 ? ($baseRef . '-' . ($idx + 1)) : $baseRef;
+            $insBo->execute([
+                $boRef,
+                $paymentRef !== '' ? $paymentRef : null,
+                $customerName,
+                $customerPhone,
+                $customerNlid,
+                $prod['id'],
+                $prod['code'],
+                $prod['name'],
+                $qty,
+                $qty,
+                (float)$prod['price'],
+                $clientType,
+                $notes,
+                $user['name']
+            ]);
+            $created[] = ['reference' => $boRef, 'product_code' => $prod['code'], 'product_name' => $prod['name'], 'quantity' => $qty];
+            $totalUnits += $qty;
+        }
+        $pdo->commit();
+
+        $summaryTxt = implode(', ', array_map(fn($c) => "{$c['quantity']}x {$c['product_name']}", $created));
+        logTelemetry($pdo, 'BACKORDER_REGISTERED', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Registered Backorder {$baseRef} for {$customerName}: {$summaryTxt}", 'WARNING', ['base_ref' => $baseRef, 'items' => $created, 'client_type' => $clientType]);
+
+        respond([
+            'status' => 'success',
+            'reference' => $baseRef,
+            'total_units' => $totalUnits,
+            'items' => $created,
+            'message' => "Backorder {$baseRef} registered ({$totalUnits} unit(s) for {$customerName})."
+        ]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        respond(['status' => 'error', 'message' => $e->getMessage()], 422);
+    }
+}
+
 if ($action === 'fulfill_backorder' && $requestMethod === 'POST') {
     $user = getAuthenticatedUser($pdo);
     if (!$user || (!hasStaffPermission($user, 'inventory') && !hasStaffPermission($user, 'orders'))) {
