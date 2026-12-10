@@ -3077,8 +3077,8 @@
               </div>
 
               <!-- Product Image Thumbnail -->
-              <a href="./product.html?code=${encodeURIComponent(p.code)}" class="h-40 w-full bg-slate-50 rounded-xl mb-4 p-3 flex items-center justify-center border border-slate-100 group-hover:scale-102 transition block">
-                <img src="${p.image_url || './new-2.jpg'}" alt="${p.name}" class="max-h-full max-w-full object-contain drop-shadow-sm" />
+              <a href="./product.html?code=${encodeURIComponent(p.code)}" class="h-48 w-full bg-slate-50 rounded-xl mb-4 overflow-hidden border border-slate-100 block">
+                <img src="${p.image_url || './new-2.jpg'}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
               </a>
 
               <!-- Category & Title -->
