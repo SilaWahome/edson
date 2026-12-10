@@ -84,6 +84,21 @@ function logTelemetry(PDO $pdo, string $cat, string $actorName, ?string $actorId
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ");
     $stmt->execute([$eventId, $cat, $actorName, $actorId, $ipNode, $desc, $sev, json_encode($payload)]);
+
+    // Stream Live Network DataLogs Explorer events to the linked Norwell Office Operations WhatsApp group
+    if (stripos($cat, 'WHATSAPP_') !== 0 && ($payload['source'] ?? '') !== 'whatsapp' && function_exists('getAppSetting') && function_exists('callWhatsAppBot')) {
+        try {
+            $streamEnabled = getAppSetting($pdo, 'wa_live_logs_enabled', '1');
+            $opsJid = trim(getAppSetting($pdo, 'wa_norwell_group_jid', ''));
+            if ($streamEnabled !== '0' && $opsJid !== '') {
+                $eatNow = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('H:i');
+                $actor = trim($actorName) !== '' ? $actorName : 'System';
+                $sevIcon = $sev === 'WARNING' ? '⚠️' : ($sev === 'CRITICAL' || $sev === 'ERROR' ? '🚨' : '📋');
+                $waMsg = "{$sevIcon} *{$actor}*, {$cat} at {$eatNow} EAT — {$desc} (`{$eventId}`)";
+                @callWhatsAppBot('POST', '/send', ['to' => $opsJid, 'message' => $waMsg], 2);
+            }
+        } catch (Throwable $e) {}
+    }
 }
 
 function createSessionToken(PDO $pdo, string $norlandId): string {
@@ -6072,12 +6087,12 @@ function ensureBillsPayableTable(PDO $pdo): void {
     try { $pdo->exec("ALTER TABLE bills_payable ADD COLUMN period_months INT NOT NULL DEFAULT 1"); } catch (Throwable $e) {}
 }
 
-function callWhatsAppBot(string $method, string $path, ?array $body = null): array {
+function callWhatsAppBot(string $method, string $path, ?array $body = null, int $timeoutSeconds = 12): array {
     $base = rtrim(defined('WHATSAPP_BOT_URL') ? WHATSAPP_BOT_URL : 'http://127.0.0.1:3001', '/');
     $secret = defined('WHATSAPP_BOT_SECRET') ? trim(WHATSAPP_BOT_SECRET) : '';
     $ch = curl_init($base . $path);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+    curl_setopt($ch, CURLOPT_TIMEOUT, max(1, $timeoutSeconds));
     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
     $headers = ['Content-Type: application/json'];
     if ($secret !== '') $headers[] = 'X-WA-Secret: ' . $secret;
@@ -6697,17 +6712,18 @@ if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
     }
 
     if ($cmd === 'logs' || $cmd === 'log') {
-        $rows = $pdo->query("SELECT event_type, actor_name, description, created_at FROM datalogs ORDER BY id DESC LIMIT 12")->fetchAll();
+        $rows = $pdo->query("SELECT event_id, category, actor_name, description, severity, created_at FROM datalogs ORDER BY id DESC LIMIT 12")->fetchAll();
         if (empty($rows)) {
-            respond(['status' => 'success', 'reply' => "*SYSTEM DATALOGS*\nNo system logs recorded yet."]);
+            respond(['status' => 'success', 'reply' => "*LIVE NETWORK DATALOGS*\nNo system logs recorded yet."]);
         }
         $lines = [];
         foreach ($rows as $r) {
             $actor = $r['actor_name'] ?: 'System';
+            $cat = $r['category'] ?: 'SYSTEM';
             $t = substr((string)($r['created_at'] ?? ''), 0, 16);
-            $lines[] = "• *{$actor}*, {$r['event_type']} at {$t} — {$r['description']}";
+            $lines[] = "• *{$actor}*, {$cat} at {$t} — {$r['description']}";
         }
-        respond(['status' => 'success', 'reply' => "*LATEST SYSTEM LOGS (Last " . count($rows) . ")*\n" . implode("\n", $lines)]);
+        respond(['status' => 'success', 'reply' => "*LIVE NETWORK DATALOGS (Last " . count($rows) . ")*\n" . implode("\n", $lines)]);
     }
 
     if ($cmd === 'stock') {
