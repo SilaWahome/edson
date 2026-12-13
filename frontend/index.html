@@ -244,47 +244,44 @@
     </div>
   </div>
 
-  <!-- ================= TRANSPARENT-TO-WHITE STICKY NAVIGATION BAR ================= -->
+  <!-- ================= ULTRA-MINIMAL GHOST NAVIGATION BAR ================= -->
   <header id="main-navbar"
-    class="fixed top-0 lg:top-[37px] inset-x-0 z-40 transition-all duration-300 bg-transparent text-white">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+    class="fixed top-0 lg:top-[37px] inset-x-0 z-40 transition-all duration-300 bg-transparent text-white/75 hover:text-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between opacity-75 hover:opacity-100 transition-opacity duration-300">
 
-      <!-- Brand Logo (Swaps white -> dark on scroll) -->
-      <a href="./index.html" class="flex items-center gap-3 group">
+      <!-- Minimal Brand Logo -->
+      <a href="./index.html" class="flex items-center gap-2.5 group">
         <img id="nav-logo-white" src="./logo-white.png" alt="Edson Prucka Logo"
-          class="h-11 w-auto object-contain transition-transform group-hover:scale-105" />
+          class="h-8 w-auto object-contain opacity-90 group-hover:opacity-100 transition" />
         <img id="nav-logo-dark" src="./logo.png" alt="Edson Prucka Logo"
-          class="h-11 w-auto object-contain hidden transition-transform group-hover:scale-105" />
+          class="h-8 w-auto object-contain hidden" />
         <div class="flex flex-col">
-          <span id="nav-brand-title" class="text-lg font-black tracking-wider text-white uppercase leading-tight">EDSON
-            PRUCKA</span>
-          <span id="nav-brand-sub" class="text-[9px] font-bold tracking-[0.25em] text-sky-300 uppercase">Speaker •
-            Entrepreneur • Mentor</span>
+          <span id="nav-brand-title" class="text-sm font-bold tracking-wider text-white/90 uppercase leading-tight">EDSON PRUCKA</span>
+          <span id="nav-brand-sub" class="text-[8px] font-medium tracking-[0.22em] text-zinc-400 uppercase">Speaker &bull; Entrepreneur &bull; Mentor</span>
         </div>
       </a>
 
-      <!-- Desktop Nav Items -->
-      <nav id="nav-links" class="hidden md:flex items-center gap-6 text-sm font-semibold text-white/90">
-        <a href="#mentorship" class="hover:text-[#E11B22] transition">Mentorship</a>
-        <a href="./masterclasses.html" class="hover:text-[#E11B22] transition">Masterclasses</a>
-        <a href="./blog.html" class="hover:text-[#E11B22] transition">Blog</a>
-        <a href="./gallery.html" class="hover:text-[#E11B22] transition">Gallery</a>
-        <a href="./shop.html" class="hover:text-[#E11B22] transition">Shop</a>
-        <a href="./clinic.html" class="hover:text-[#E11B22] transition">Wellness Clinic</a>
-        <a href="#global" class="hover:text-[#E11B22] transition">Chapters</a>
+      <!-- Desktop Nav Items (Whisper-Quiet Minimal Links) -->
+      <nav id="nav-links" class="hidden md:flex items-center gap-6 text-xs font-medium text-zinc-300/80">
+        <a href="#mentorship" class="hover:text-white transition">Mentorship</a>
+        <a href="./masterclasses.html" class="hover:text-white transition">Masterclasses</a>
+        <a href="./blog.html" class="hover:text-white transition">Blog</a>
+        <a href="./gallery.html" class="hover:text-white transition">Gallery</a>
+        <a href="./shop.html" class="hover:text-white transition">Shop</a>
+        <a href="./clinic.html" class="hover:text-white transition">Wellness Clinic</a>
+        <a href="#global" class="hover:text-white transition">Chapters</a>
       </nav>
 
-      <!-- Right Actions (Portal + Search/Video) -->
-      <div class="flex items-center gap-3">
+      <!-- Right Actions (Subtle Ghost Pills) -->
+      <div class="flex items-center gap-2.5">
         <button onclick="openVideoModal('https://www.youtube.com/embed/dQw4w9WgXcQ')"
-          class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold border border-current/25 hover:bg-white/10 transition">
-          <i class="fas fa-play text-[10px]"></i>
+          class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-medium text-zinc-300/85 hover:text-white border border-white/15 hover:border-white/35 transition">
+          <i class="fas fa-play text-[9px]"></i>
           <span>Masterclass</span>
         </button>
 
         <a href="./login.html"
-          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E11B22] hover:bg-red-700 text-white font-bold text-xs uppercase tracking-wider shadow-lg transition-all transform hover:-translate-y-0.5">
-          <i class="fas fa-user-shield text-xs"></i>
+          class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[11px] font-semibold tracking-wide backdrop-blur-sm transition">
           <span>Portal</span>
         </a>
       </div>
@@ -308,8 +305,7 @@
         <p class="text-[11px] sm:text-xs font-medium tracking-[0.22em] uppercase text-zinc-400 mb-3">
           Prucka Edson &bull; Speaker &bull; Entrepreneur &bull; Mentor
         </p>
-        <h1 class="text-3xl sm:text-5xl lg:text-[3.5rem] font-semibold tracking-tight text-white leading-[1.1]"
-          style="font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif;">
+        <h1 class="text-3xl sm:text-5xl lg:text-[3.5rem] font-semibold tracking-tight text-white leading-[1.1]" style="font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif;">
           YOUR journey to success starts here!
         </h1>
       </div>
@@ -317,10 +313,8 @@
       <!-- ===== CENTERED CUTOUT PORTRAIT IN FRONT OF METALLIC-FADE "Edson Prucka" + FLANKING EDITORIAL COLUMNS ===== -->
       <div class="relative pt-2 sm:pt-4 pb-2">
         <!-- Giant Metallic-Fade "Edson Prucka" Typography BEHIND Portrait -->
-        <div
-          class="hidden sm:flex items-center justify-center absolute inset-x-0 top-4 sm:top-6 z-10 pointer-events-none select-none overflow-hidden">
-          <div class="flex flex-nowrap whitespace-nowrap items-baseline justify-center gap-x-6 lg:gap-x-10"
-            style="font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.045em;">
+        <div class="hidden sm:flex items-center justify-center absolute inset-x-0 top-4 sm:top-6 z-10 pointer-events-none select-none overflow-hidden">
+          <div class="flex flex-nowrap whitespace-nowrap items-baseline justify-center gap-x-6 lg:gap-x-10" style="font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.045em;">
             <span id="kinetic-edson"
               class="kinetic-word text-[clamp(4rem,13.5vw,11.5rem)] font-bold leading-[0.85] bg-gradient-to-b from-white via-zinc-300 to-transparent bg-clip-text text-transparent">
               Edson
@@ -338,20 +332,15 @@
           <!-- Left Column: Welcome & Key Metrics -->
           <div class="lg:col-span-3 order-2 lg:order-1 space-y-6 pb-6">
             <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-sm">
-              Welcome! I am <strong class="text-white font-semibold">Prucka Edson</strong>, a wellness entrepreneur,
-              business leader and mentor. Having built a network of over <span class="text-white">18,000 distributors
-                across Africa</span> and mentored hundreds of achievers, I help people unlock purpose, prosperity and
-              impact.
+              Welcome! I am <strong class="text-white font-semibold">Prucka Edson</strong>, a wellness entrepreneur, business leader and mentor. Having built a network of over <span class="text-white">17,000 distributors across Africa</span> and mentored hundreds of achievers, I help people unlock purpose, prosperity and impact.
             </p>
             <div class="flex items-start gap-6 pt-2 border-t border-zinc-800">
               <div>
-                <p id="hero-graph-count" class="text-2xl sm:text-3xl font-semibold text-white tabular-nums"
-                  style="font-family: 'DM Sans', sans-serif;">18,000+</p>
+                <p id="hero-graph-count" class="text-2xl sm:text-3xl font-semibold text-white tabular-nums" style="font-family: 'DM Sans', sans-serif;">18,000+</p>
                 <p class="text-[11px] text-zinc-400 mt-0.5">Distributors Across Africa</p>
               </div>
               <div>
-                <p class="text-2xl sm:text-3xl font-semibold text-white" style="font-family: 'DM Sans', sans-serif;">1st
-                </p>
+                <p class="text-2xl sm:text-3xl font-semibold text-white" style="font-family: 'DM Sans', sans-serif;">1st</p>
                 <p class="text-[11px] text-zinc-400 mt-0.5">Blue Diamond East Africa</p>
               </div>
             </div>
@@ -359,8 +348,7 @@
 
           <!-- Center Column: Large Cutout Portrait Standing in Front of Typography -->
           <div class="lg:col-span-6 order-1 lg:order-2 flex justify-center">
-            <div
-              class="relative w-[340px] sm:w-[440px] lg:w-[520px] h-[440px] sm:h-[540px] lg:h-[620px] flex items-end justify-center">
+            <div class="relative w-[340px] sm:w-[440px] lg:w-[520px] h-[440px] sm:h-[540px] lg:h-[620px] flex items-end justify-center">
               <img src="./hero-main.png" alt="Edson Prucka — Official Portrait"
                 class="w-full h-full object-contain object-bottom drop-shadow-[0_28px_56px_rgba(0,0,0,0.92)]"
                 style="-webkit-mask-image: linear-gradient(to bottom, black 82%, transparent 100%); mask-image: linear-gradient(to bottom, black 82%, transparent 100%);" />
@@ -370,9 +358,7 @@
           <!-- Right Column: Strategy & Clean Logo-Matched CTAs -->
           <div class="lg:col-span-3 order-3 space-y-5 pb-6 lg:text-right flex flex-col lg:items-end">
             <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-sm">
-              Through practical training, proven business strategies and dedicated mentorship, I equip you with the
-              skills to achieve your goals. <span class="text-white font-medium">You bring the ambition, together, we
-                build the future.</span>
+              Through practical training, proven business strategies and dedicated mentorship, I equip you with the skills to achieve your goals. <span class="text-white font-medium">You bring the ambition, together, we build the future.</span>
             </p>
             <div class="flex flex-wrap lg:justify-end items-center gap-3">
               <a href="./login.html?mode=signup"
@@ -384,23 +370,20 @@
                 Continue My Journey
               </a>
             </div>
-            <p class="text-[11px] text-zinc-500">Join me today and take the first step towards your next level of
-              success.</p>
+            <p class="text-[11px] text-zinc-500">Join me today and take the first step towards your next level of success.</p>
           </div>
         </div>
       </div>
 
       <!-- ===== CLEAN MONOCHROME 18,000+ NETWORK GROWTH GRAPH ===== -->
       <div class="mt-8 relative z-30">
-        <div
-          class="rounded-2xl bg-[#111113] border border-zinc-800 p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div class="rounded-2xl bg-[#111113] border border-zinc-800 p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div class="lg:col-span-4 flex flex-col justify-between gap-3">
             <div>
               <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
                 Network Expansion
               </span>
-              <p class="text-2xl sm:text-3xl font-semibold text-white mt-1 tabular-nums"
-                style="font-family: 'DM Sans', sans-serif;">
+              <p class="text-2xl sm:text-3xl font-semibold text-white mt-1 tabular-nums" style="font-family: 'DM Sans', sans-serif;">
                 18,000+ Distributors
               </p>
               <p class="text-xs text-zinc-400 mt-1">Across Africa in Different Chapters</p>
@@ -2219,24 +2202,14 @@
         pruckaWord.style.transform = `translate3d(${pruckaOffsetVw}vw, 0, 0)`;
       }
 
-      // B. Magical Kenya Transparent -> Solid White Sticky Header
+      // B. Ghost Transparent -> Subtle Dark Translucent Header on Scroll
       if (navbar) {
         if (scrollY > 40) {
-          navbar.classList.remove('bg-transparent', 'text-white');
-          navbar.classList.add('bg-white/95', 'backdrop-blur-md', 'text-slate-900', 'shadow-md', 'border-b', 'border-slate-200');
-          if (navLogoWhite) navLogoWhite.classList.add('hidden');
-          if (navLogoDark) navLogoDark.classList.remove('hidden');
-          if (navBrandTitle) { navBrandTitle.classList.remove('text-white'); navBrandTitle.classList.add('text-slate-900'); }
-          if (navBrandSub) { navBrandSub.classList.remove('text-sky-300'); navBrandSub.classList.add('text-[#E11B22]'); }
-          if (navLinks) { navLinks.classList.remove('text-white/90'); navLinks.classList.add('text-slate-700'); }
+          navbar.classList.remove('bg-transparent');
+          navbar.classList.add('bg-[#09090b]/70', 'backdrop-blur-md', 'border-b', 'border-white/5');
         } else {
-          navbar.classList.add('bg-transparent', 'text-white');
-          navbar.classList.remove('bg-white/95', 'backdrop-blur-md', 'text-slate-900', 'shadow-md', 'border-b', 'border-slate-200');
-          if (navLogoWhite) navLogoWhite.classList.remove('hidden');
-          if (navLogoDark) navLogoDark.classList.add('hidden');
-          if (navBrandTitle) { navBrandTitle.classList.add('text-white'); navBrandTitle.classList.remove('text-slate-900'); }
-          if (navBrandSub) { navBrandSub.classList.add('text-sky-300'); navBrandSub.classList.remove('text-[#E11B22]'); }
-          if (navLinks) { navLinks.classList.add('text-white/90'); navLinks.classList.remove('text-slate-700'); }
+          navbar.classList.add('bg-transparent');
+          navbar.classList.remove('bg-[#09090b]/70', 'backdrop-blur-md', 'border-b', 'border-white/5');
         }
       }
     }
