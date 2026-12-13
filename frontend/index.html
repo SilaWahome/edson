@@ -396,17 +396,19 @@
               YOUR journey to success starts here!
             </h1>
 
-            <!-- 3-Paragraph Welcome Message with Realistic Typing Effect (height-reserved to prevent layout shift) -->
+            <!-- 4-Paragraph Welcome Message with Realistic Typing Effect & Backlinks (height-reserved) -->
             <div class="relative max-w-xl mx-auto lg:mx-0">
               <div aria-hidden="true" class="space-y-3 text-sm sm:text-base leading-relaxed opacity-0 select-none pointer-events-none">
-                <p>Welcome! I am Prucka Edson, a wellness entrepreneur, business leader and mentor. Having built a network of over 18,000 distributors across Africa and mentored hundreds of achievers, I am passionate about helping people unlock their potential and build a life of purpose, prosperity and impact.</p>
-                <p>Through practical training, proven business strategies and dedicated mentorship, I am here to equip you with the knowledge, skills and confidence to achieve your goals.</p>
-                <p>You bring the ambition, together, we build the future. Join me today and take the first step towards your next level of success.</p>
+                <p>Welcome! I am Prucka Edson, a wellness entrepreneur, business leader and mentor.</p>
+                <p>Having built a network of over 18,000 distributors across Africa and mentored hundreds of achievers, my passion is to empower people to live healthier lives, develop their potential and build a future of purpose and prosperity.</p>
+                <p>Whether you are seeking better wellness, exploring new opportunities or looking to advance your business, this platform gives you access to practical knowledge, personalized mentorship and a community committed to excellence.</p>
+                <p>Whatever your starting point, there is a next level for you.</p>
               </div>
               <div id="hero-typed-container" class="absolute inset-0 space-y-3 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
                 <p id="hero-typed-p1"></p>
                 <p id="hero-typed-p2"></p>
                 <p id="hero-typed-p3"></p>
+                <p id="hero-typed-p4"></p>
               </div>
             </div>
 
@@ -2335,12 +2337,15 @@
     }, { passive: true });
     syncThemeUi();
 
-    // Realistic Typing Effect for 3-Paragraph Hero Welcome Message
+    // Realistic Typing Effect for 4-Paragraph Hero Welcome Message with Interactive Backlinks
     (function startHeroParagraphTyping() {
       const p1 = document.getElementById('hero-typed-p1');
       const p2 = document.getElementById('hero-typed-p2');
       const p3 = document.getElementById('hero-typed-p3');
-      if (!p1 || !p2 || !p3) return;
+      const p4 = document.getElementById('hero-typed-p4');
+      if (!p1 || !p2 || !p3 || !p4) return;
+
+      const linkCls = 'text-zinc-950 dark:text-white font-medium underline decoration-zinc-400 dark:decoration-zinc-500 underline-offset-4 hover:decoration-zinc-950 dark:hover:decoration-white transition';
 
       const paragraphs = [
         {
@@ -2348,22 +2353,37 @@
           segments: [
             { text: 'Welcome! I am ' },
             { text: 'Prucka Edson', tag: 'strong', cls: 'text-zinc-950 dark:text-white font-semibold' },
-            { text: ', a wellness entrepreneur, business leader and mentor. Having built a network of over ' },
-            { text: '18,000 distributors across Africa', tag: 'span', cls: 'text-zinc-950 dark:text-white font-medium' },
-            { text: ' and mentored hundreds of achievers, I am passionate about helping people unlock their potential and build a life of purpose, prosperity and impact.' }
+            { text: ', a wellness entrepreneur, business leader and mentor.' }
           ]
         },
         {
           el: p2,
           segments: [
-            { text: 'Through practical training, proven business strategies and dedicated mentorship, I am here to equip you with the knowledge, skills and confidence to achieve your goals.' }
+            { text: 'Having built a network of over ' },
+            { text: '18,000 distributors across Africa', tag: 'span', cls: 'text-zinc-950 dark:text-white font-medium' },
+            { text: ' and mentored hundreds of achievers, my passion is to empower people to live healthier lives, develop their potential and build a future of purpose and prosperity.' }
           ]
         },
         {
           el: p3,
           segments: [
-            { text: 'You bring the ambition, together, we build the future.', tag: 'strong', cls: 'text-zinc-950 dark:text-white font-semibold' },
-            { text: ' Join me today and take the first step towards your next level of success.' }
+            { text: 'Whether you are ' },
+            { text: 'seeking better wellness', tag: 'a', href: './shop.html', cls: linkCls },
+            { text: ', ' },
+            { text: 'exploring new opportunities', tag: 'a', href: './login.html?mode=signup', cls: linkCls },
+            { text: ' or looking to ' },
+            { text: 'advance your business', tag: 'a', href: './login.html', cls: linkCls },
+            { text: ', this platform gives you access to ' },
+            { text: 'practical knowledge', tag: 'a', href: './blog.html', cls: linkCls },
+            { text: ', ' },
+            { text: 'personalized mentorship', tag: 'a', href: '#mentorship', cls: linkCls },
+            { text: ' and a community committed to excellence.' }
+          ]
+        },
+        {
+          el: p4,
+          segments: [
+            { text: 'Whatever your starting point, there is a next level for you.', tag: 'strong', cls: 'text-zinc-950 dark:text-white font-semibold' }
           ]
         }
       ];
@@ -2404,6 +2424,7 @@
           if (seg.tag) {
             currentNode = document.createElement(seg.tag);
             if (seg.cls) currentNode.className = seg.cls;
+            if (seg.href) currentNode.setAttribute('href', seg.href);
             para.el.insertBefore(currentNode, cursor);
           } else {
             currentNode = document.createTextNode('');
