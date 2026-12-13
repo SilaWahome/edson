@@ -6899,16 +6899,18 @@ if ($action === 'delete_bill_payable' && $requestMethod === 'POST') {
 }
 
 function ensureTestimonialsTable(PDO $pdo): void {
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $autoInc = $driver === 'sqlite' ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT AUTO_INCREMENT PRIMARY KEY';
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS testimonials (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            person_name TEXT NOT NULL,
-            person_role TEXT DEFAULT '',
-            image_url TEXT DEFAULT '',
+            id {$autoInc},
+            person_name VARCHAR(160) NOT NULL,
+            person_role VARCHAR(180) DEFAULT '',
+            image_url TEXT,
             story TEXT NOT NULL,
-            product_code TEXT DEFAULT '',
-            product_name TEXT DEFAULT '',
-            created_by TEXT DEFAULT '',
+            product_code VARCHAR(64) DEFAULT '',
+            product_name VARCHAR(200) DEFAULT '',
+            created_by VARCHAR(140) DEFAULT '',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     ");

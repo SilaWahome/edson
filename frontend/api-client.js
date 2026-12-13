@@ -663,6 +663,64 @@
       return { ok: true, status: 200, data: { status: 'success' } };
     }
 
+    if (action === 'testimonials') {
+      if (!Array.isArray(db.testimonials)) db.testimonials = [];
+      return { ok: true, status: 200, data: { status: 'success', testimonials: db.testimonials } };
+    }
+
+    if (action === 'save_testimonial') {
+      if (!Array.isArray(db.testimonials)) db.testimonials = [];
+      const personName = String(body.person_name || '').trim();
+      const story = String(body.story || '').trim();
+      if (!personName || !story) {
+        return { ok: false, status: 400, data: { status: 'error', message: 'Person name and story are required.' } };
+      }
+      const words = story.split(/\s+/).filter(Boolean).length;
+      if (words > 500) {
+        return { ok: false, status: 400, data: { status: 'error', message: `Story exceeds 500 words (${words} words).` } };
+      }
+      const item = {
+        id: Date.now(),
+        person_name: personName,
+        person_role: String(body.person_role || '').trim(),
+        image_url: String(body.image_base64 || body.image_url || './hero-main.png'),
+        story,
+        product_code: String(body.product_code || '').trim(),
+        product_name: String(body.product_name || '').trim(),
+        created_at: new Date().toISOString()
+      };
+      db.testimonials.unshift(item);
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', id: item.id, image_url: item.image_url, message: 'Testimonial published successfully.' } };
+    }
+
+    if (action === 'delete_testimonial') {
+      if (!Array.isArray(db.testimonials)) db.testimonials = [];
+      db.testimonials = db.testimonials.filter(t => Number(t.id) !== Number(body.id));
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', message: 'Testimonial removed.' } };
+    }
+
+    if (action === 'book_virtual_consultation') {
+      if (!Array.isArray(db.medical_appointments)) db.medical_appointments = [];
+      const aptCode = 'APT-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+      db.medical_appointments.unshift({
+        id: Date.now(),
+        appointment_code: aptCode,
+        patient_name: body.patient_name || '',
+        patient_phone: body.patient_phone || '',
+        patient_email: body.patient_email || '',
+        scheduled_at: body.scheduled_at || '',
+        reason: body.reason || 'Free Virtual Wellness Consultation',
+        visit_type: 'VIRTUAL',
+        payment_status: 'FREE',
+        consultation_fee_usd: 0,
+        status: 'SCHEDULED'
+      });
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', appointment_code: aptCode, message: `Free virtual consultation (${aptCode}) scheduled.` } };
+    }
+
     if (action === 'gallery') {
       if (!db.gallery) db.gallery = JSON.parse(JSON.stringify(SEED_DB.gallery));
       const cat = (body.cat || options.cat || 'all').toLowerCase();
