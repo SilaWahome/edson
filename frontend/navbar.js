@@ -96,21 +96,11 @@
               </button>
               <div id="nav-growth-dropdown" class="hidden group-hover:block absolute left-0 top-full pt-1.5 w-52 z-50">
                 <div class="rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 shadow-xl py-1.5 backdrop-blur-md">
-                  <a href="./index.html#mentorship" onclick="closeGrowthMenu()" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">
-                    <span>Mentorship</span><span class="text-[10px] text-zinc-400">Pillars</span>
-                  </a>
-                  <a href="./masterclasses.html" onclick="closeGrowthMenu()" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">
-                    <span>Masterclasses</span><span class="text-[10px] text-zinc-400">48+ Sessions</span>
-                  </a>
-                  <a href="./blog.html" onclick="closeGrowthMenu()" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">
-                    <span>Blog</span><span class="text-[10px] text-zinc-400">Insights</span>
-                  </a>
-                  <a href="./testimonials.html" onclick="closeGrowthMenu()" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">
-                    <span>Testimonials</span><span class="text-[10px] text-zinc-400">Stories</span>
-                  </a>
-                  <a href="./hall-of-excellence.html" onclick="closeGrowthMenu()" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">
-                    <span>Hall of Excellence</span><span class="text-[10px] text-zinc-400">Awards</span>
-                  </a>
+                  <a href="./index.html#mentorship" onclick="closeGrowthMenu()" class="block px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">Mentorship</a>
+                  <a href="./masterclasses.html" onclick="closeGrowthMenu()" class="block px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">Masterclasses</a>
+                  <a href="./blog.html" onclick="closeGrowthMenu()" class="block px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">Blog</a>
+                  <a href="./testimonials.html" onclick="closeGrowthMenu()" class="block px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">Testimonials</a>
+                  <a href="./hall-of-excellence.html" onclick="closeGrowthMenu()" class="block px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">Hall of Excellence</a>
                 </div>
               </div>
             </div>
@@ -131,7 +121,7 @@
             </button>
             <a href="./login.html"
               class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white/10 dark:hover:bg-white/20 border border-zinc-950 dark:border-white/15 text-[11px] font-semibold tracking-wide transition">
-              <span>Portal</span>
+              <span>Login</span>
             </a>
             <button type="button" onclick="toggleMobileNav()" aria-label="Open menu"
               class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-zinc-300 dark:border-white/15 text-zinc-700 dark:text-zinc-200">
