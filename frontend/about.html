@@ -34,64 +34,11 @@
 
 <body class="bg-white text-zinc-950 dark:bg-[#09090b] dark:text-zinc-100 font-sans antialiased overflow-x-hidden transition-colors duration-300">
 
-  <!-- ================= MONOCHROME NAVIGATION BAR ================= -->
-  <header id="main-navbar"
-    class="fixed top-0 inset-x-0 z-40 bg-white/85 dark:bg-[#09090b]/85 backdrop-blur-md border-b border-zinc-200 dark:border-white/10 transition-colors duration-300">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-
-      <a href="./index.html" class="flex items-center gap-2.5 group">
-        <img src="./logo-white.png" alt="Edson Prucka Logo" class="h-8 w-auto object-contain hidden dark:block" />
-        <img src="./logo.png" alt="Edson Prucka Logo" class="h-8 w-auto object-contain block dark:hidden" />
-        <div class="flex flex-col">
-          <span class="text-sm font-bold tracking-wider text-zinc-950 dark:text-white uppercase leading-tight">EDSON PRUCKA</span>
-          <span class="text-[8px] font-medium tracking-[0.22em] text-zinc-500 dark:text-zinc-400 uppercase">Speaker &bull; Entrepreneur &bull; Mentor</span>
-        </div>
-      </a>
-
-      <nav class="hidden lg:flex items-center gap-6 text-xs font-medium text-zinc-600 dark:text-zinc-300/85">
-        <div class="relative group">
-          <button type="button" class="inline-flex items-center gap-1.5 hover:text-zinc-950 dark:hover:text-white transition py-2">
-            <span>Growth Centre</span>
-            <i class="fas fa-chevron-down text-[9px] opacity-70"></i>
-          </button>
-          <div class="hidden group-hover:block absolute left-0 top-full pt-1.5 w-52 z-50">
-            <div class="rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 shadow-xl py-1.5">
-              <a href="./index.html#mentorship" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
-                <span>Mentorship</span><span class="text-[10px] text-zinc-400">Pillars</span>
-              </a>
-              <a href="./masterclasses.html" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
-                <span>Masterclasses</span><span class="text-[10px] text-zinc-400">48+ Sessions</span>
-              </a>
-              <a href="./blog.html" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
-                <span>Blog</span><span class="text-[10px] text-zinc-400">Insights</span>
-              </a>
-            </div>
-          </div>
-        </div>
-        <a href="./about.html" class="font-semibold text-zinc-950 dark:text-white">About</a>
-        <a href="./shop.html" class="hover:text-zinc-950 dark:hover:text-white transition">Wellness Shop</a>
-        <a href="./clinic.html" class="hover:text-zinc-950 dark:hover:text-white transition">Wellness Clinic</a>
-        <a href="./index.html#global" class="hover:text-zinc-950 dark:hover:text-white transition">Chapters</a>
-        <a href="./gallery.html" class="hover:text-zinc-950 dark:hover:text-white transition">Gallery</a>
-        <a href="./contact.html" class="hover:text-zinc-950 dark:hover:text-white transition">Contact</a>
-      </nav>
-
-      <div class="flex items-center gap-2">
-        <button id="theme-toggle-btn" type="button" onclick="toggleSiteTheme()"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border border-zinc-300 text-zinc-700 hover:border-zinc-900 dark:border-white/15 dark:text-zinc-300 dark:hover:border-white/40 transition">
-          <i id="theme-toggle-icon" class="fas fa-sun text-[10px]"></i>
-          <span id="theme-toggle-label" class="hidden sm:inline">Light</span>
-        </button>
-        <a href="./login.html"
-          class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white/10 dark:hover:bg-white/20 border border-zinc-950 dark:border-white/15 text-[11px] font-semibold tracking-wide transition">
-          <span>Portal</span>
-        </a>
-      </div>
-    </div>
-  </header>
+  <div id="site-navbar"></div>
+  <script src="./navbar.js"></script>
 
   <!-- ================= EDITORIAL ABOUT HERO ================= -->
-  <main class="pt-28 pb-20">
+  <main class="pt-14 pb-20">
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
 

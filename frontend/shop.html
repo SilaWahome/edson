@@ -10,33 +10,18 @@
   <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
-  <header class="bg-slate-950 text-white border-b border-white/10 sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <a href="./index.html" class="flex items-center gap-2.5">
-        <img src="./logo-white.png" alt="Edson Prucka" class="h-9 w-auto object-contain" />
-        <span class="font-black tracking-wider text-sm uppercase">Edson Prucka</span>
-      </a>
-      <nav class="hidden md:flex items-center gap-6 text-xs font-bold text-slate-300">
-        <a href="./index.html" class="hover:text-white transition">Home</a>
-        <a href="./masterclasses.html" class="hover:text-white transition">Masterclasses</a>
-        <a href="./blog.html" class="hover:text-white transition">Blog</a>
-        <a href="./gallery.html" class="hover:text-white transition">Gallery</a>
-        <a href="./shop.html" class="text-white underline underline-offset-4">Shop</a>
-        <a href="./clinic.html" class="hover:text-white transition">Wellness Clinic</a>
-      </nav>
-      <div class="flex items-center gap-2.5">
-        <div class="inline-flex rounded-full bg-white/10 p-0.5 border border-white/15 text-[11px] font-extrabold" role="group" aria-label="Currency selector">
-          <button type="button" id="shop-cur-usd" onclick="setShopCurrency('USD')" class="px-3 py-1.5 rounded-full bg-white text-slate-950 transition">USD</button>
-          <button type="button" id="shop-cur-ugx" onclick="setShopCurrency('UGX')" class="px-3 py-1.5 rounded-full text-slate-300 hover:text-white transition">UGX</button>
-        </div>
-        <a href="./product.html?cart=1" class="min-h-[40px] px-4 py-2 rounded-full bg-[#E11B22] hover:bg-red-700 text-white text-xs font-extrabold inline-flex items-center gap-2">
-          <i class="fas fa-shopping-cart" aria-hidden="true"></i>
-          <span>Cart (<span id="shop-cart-count">0</span>)</span>
-        </a>
-        <a href="./login.html" class="min-h-[40px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center">Portal</a>
-      </div>
+  <template id="nav-extra-actions">
+    <div class="inline-flex rounded-full bg-zinc-100 dark:bg-white/10 p-0.5 border border-zinc-300 dark:border-white/15 text-[11px] font-extrabold" role="group" aria-label="Currency selector">
+      <button type="button" id="shop-cur-usd" onclick="setShopCurrency('USD')" class="px-2.5 py-1 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 transition">USD</button>
+      <button type="button" id="shop-cur-ugx" onclick="setShopCurrency('UGX')" class="px-2.5 py-1 rounded-full text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition">UGX</button>
     </div>
-  </header>
+    <a href="./product.html?cart=1" class="px-3.5 py-1.5 rounded-full bg-[#E11B22] hover:bg-red-700 text-white text-[11px] font-extrabold inline-flex items-center gap-1.5">
+      <i class="fas fa-shopping-cart" aria-hidden="true"></i>
+      <span>Cart (<span id="shop-cart-count">0</span>)</span>
+    </a>
+  </template>
+  <div id="site-navbar"></div>
+  <script src="./navbar.js"></script>
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
     <div class="flex flex-wrap items-end justify-between gap-4">
