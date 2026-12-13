@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="apple-touch-icon" href="./logo.png" />
-  <title>About Edson Prucka | Speaker • Entrepreneur • Mentor</title>
+  <title>About Prucka Edson | Wellness Entrepreneur, Business Leader &amp; Mentor</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
@@ -30,6 +30,28 @@
       }
     };
   </script>
+
+  <style>
+    .reveal-item {
+      opacity: 0;
+      transform: translate3d(0, 26px, 0);
+      transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal-item.is-visible {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .float-slow {
+      animation: floatSlow 5s ease-in-out infinite;
+    }
+    .float-slow-delay {
+      animation: floatSlow 5.5s ease-in-out 1.2s infinite;
+    }
+  </style>
 </head>
 
 <body class="bg-white text-zinc-950 dark:bg-[#09090b] dark:text-zinc-100 font-sans antialiased overflow-x-hidden transition-colors duration-300">
@@ -37,113 +59,313 @@
   <div id="site-navbar"></div>
   <script src="./navbar.js"></script>
 
-  <!-- ================= EDITORIAL ABOUT HERO ================= -->
-  <main class="pt-14 pb-20">
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+  <main>
+    <!-- ================= 1. HERO BIO & PORTRAIT ================= -->
+    <section class="relative pt-14 sm:pt-20 pb-20 overflow-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
 
-        <div class="lg:col-span-7 space-y-6">
-          <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">
-            About Edson Prucka
-          </p>
-          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-zinc-950 dark:text-white leading-[1.06]">
-            Empowering Purpose, Wellness &amp; Leadership Across Africa.
-          </h1>
-          <div class="space-y-4 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed max-w-2xl">
-            <p>
-              Welcome! I am <strong class="text-zinc-950 dark:text-white">Prucka Edson</strong>, a wellness entrepreneur, business leader, and mentor dedicated to helping everyday individuals transform ambition into measurable impact.
-            </p>
-            <p>
-              Recognised as the <strong class="text-zinc-950 dark:text-white">1st Blue Diamond Leader in East Africa</strong> and a multiple-time award winner, I have built a thriving network of over <strong class="text-zinc-950 dark:text-white">18,000 distributors across Africa</strong> in different chapters — spanning Kenya, Uganda, Tanzania, Rwanda, South Sudan, and Zambia.
-            </p>
-            <p>
-              Through practical training, proven business strategies, and dedicated mentorship, my mission is to equip you with the knowledge, skills, and confidence to achieve your health and financial goals.
-            </p>
+          <!-- Copy -->
+          <div class="lg:col-span-7 space-y-6 reveal-item is-visible">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#111113] text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-700 dark:text-zinc-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-zinc-950 dark:bg-white animate-pulse"></span>
+              <span>About Prucka Edson</span>
+            </div>
+
+            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-zinc-950 dark:text-white leading-[1.05]">
+              Small Thinking <span class="text-zinc-400 dark:text-zinc-500">Ends Here.</span>
+            </h1>
+
+            <div class="space-y-4 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed max-w-2xl">
+              <p>
+                I am <strong class="text-zinc-950 dark:text-white font-semibold">Prucka Edson</strong>, a wellness entrepreneur, business leader and mentor with a passion for human potential, entrepreneurship and leadership development.
+              </p>
+              <p>
+                I believe that with the right knowledge, guidance, environment and consistent action, people can rise beyond their present circumstances and build a life of purpose, prosperity and impact.
+              </p>
+              <p>
+                My journey in business has not simply been about personal achievement, but about creating opportunities for others to discover their potential, develop their abilities and become successful leaders in their own right.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+              <a href="./login.html?mode=signup"
+                class="px-6 py-3.5 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-950 text-xs font-bold tracking-wide transition shadow-lg">
+                Start My Success Journey
+              </a>
+              <a href="./clinic.html?type=virtual"
+                class="px-6 py-3.5 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-900 dark:border-zinc-700 dark:hover:border-white dark:text-white text-xs font-semibold tracking-wide transition">
+                Book Free Consultancy
+              </a>
+              <a href="./contact.html"
+                class="px-5 py-3.5 rounded-full border border-zinc-200 hover:border-zinc-900 text-zinc-600 hover:text-zinc-950 dark:border-zinc-800 dark:text-zinc-400 dark:hover:text-white text-xs font-semibold tracking-wide transition">
+                Contact Office
+              </a>
+            </div>
           </div>
 
-          <!-- Key Metrics -->
-          <div class="grid grid-cols-3 gap-6 pt-6 border-t border-zinc-200 dark:border-zinc-800 max-w-xl">
-            <div>
-              <p class="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white">18,000+</p>
-              <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Distributors Across Africa</p>
-            </div>
-            <div>
-              <p class="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white">1st</p>
-              <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Blue Diamond in East Africa</p>
-            </div>
-            <div>
-              <p class="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white">6+</p>
-              <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Active Country Chapters</p>
+          <!-- Portrait & Floating Credential Badges -->
+          <div class="lg:col-span-5 relative flex justify-center lg:justify-end reveal-item is-visible">
+            <div class="relative w-full max-w-[460px] h-[520px] sm:h-[600px] rounded-3xl bg-zinc-100 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 overflow-hidden flex items-end justify-center shadow-xl">
+              <div class="absolute inset-x-0 top-8 text-center pointer-events-none select-none leading-[0.84]">
+                <span class="block text-6xl sm:text-7xl font-extrabold uppercase tracking-tighter text-zinc-200 dark:text-white/10">PRUCKA</span>
+                <span class="block text-6xl sm:text-7xl font-extrabold uppercase tracking-tighter text-zinc-300/80 dark:text-white/15">EDSON</span>
+              </div>
+              <img src="./hero-main.png" alt="Prucka Edson — Official Portrait"
+                class="relative z-10 w-full h-[92%] object-contain object-bottom drop-shadow-2xl" />
+
+              <div class="float-slow absolute bottom-5 left-4 z-20 px-4 py-2.5 rounded-2xl bg-white/95 dark:bg-[#09090b]/90 border border-zinc-200 dark:border-zinc-700 backdrop-blur-md shadow-lg">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Norland International</p>
+                <p class="text-xs font-extrabold text-zinc-950 dark:text-white">Blue Diamond Leader</p>
+              </div>
+
+              <div class="float-slow-delay absolute top-5 right-4 z-20 px-4 py-2.5 rounded-2xl bg-zinc-950/95 dark:bg-white/95 text-white dark:text-zinc-950 shadow-lg">
+                <p class="text-[10px] font-bold uppercase tracking-wider opacity-75">Founder</p>
+                <p class="text-xs font-extrabold">Success Empire Team</p>
+              </div>
             </div>
           </div>
 
-          <!-- Action Buttons -->
-          <div class="flex flex-wrap items-center gap-3 pt-2">
-            <a href="./login.html?mode=signup"
-              class="px-6 py-3.5 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-950 text-xs font-bold tracking-wide transition">
-              Start My Success Journey
-            </a>
-            <a href="./login.html"
-              class="px-6 py-3.5 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-900 dark:border-zinc-700 dark:hover:border-white dark:text-white text-xs font-semibold tracking-wide transition">
-              Continue My Journey
-            </a>
-            <a href="./contact.html"
-              class="px-6 py-3.5 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-700 hover:text-zinc-950 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-white text-xs font-semibold tracking-wide transition">
-              Contact Office
-            </a>
-          </div>
-        </div>
-
-        <!-- Portrait -->
-        <div class="lg:col-span-5 flex justify-center lg:justify-end">
-          <div class="relative w-full max-w-[460px] h-[540px] sm:h-[640px] rounded-3xl bg-zinc-100 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 overflow-hidden flex items-end justify-center">
-            <div class="absolute inset-x-0 top-8 text-center pointer-events-none select-none">
-              <span class="block text-6xl sm:text-7xl font-extrabold uppercase tracking-tighter text-zinc-200 dark:text-white/10 leading-none">EDSON</span>
-              <span class="block text-6xl sm:text-7xl font-extrabold uppercase tracking-tighter text-zinc-300/80 dark:text-white/15 leading-none">PRUCKA</span>
-            </div>
-            <img src="./hero-main.png" alt="Edson Prucka Portrait" class="relative z-10 w-full h-[92%] object-contain object-bottom" />
-          </div>
         </div>
       </div>
     </section>
 
-    <!-- ================= CORE PILLARS ================= -->
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-24">
-      <div class="border-t border-zinc-200 dark:border-zinc-800 pt-16">
-        <div class="max-w-2xl mb-10">
-          <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-500 dark:text-zinc-400">Philosophy &amp; Ecosystem</p>
-          <h2 class="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white mt-2">Four Pillars Driving Every Chapter</h2>
+    <!-- ================= 2. MY LEADERSHIP JOURNEY & NUMBERS ================= -->
+    <section class="py-20 bg-zinc-50 dark:bg-[#111113] border-y border-zinc-200 dark:border-zinc-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div class="lg:col-span-6 space-y-5 reveal-item">
+            <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">My Leadership Journey</p>
+            <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950 dark:text-white leading-tight">
+              Building Leaders Across Africa Through Structured Growth
+            </h2>
+            <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              As a <strong class="text-zinc-950 dark:text-white">Blue Diamond leader with Norland International</strong> and the founder of <strong class="text-zinc-950 dark:text-white">Success Empire Team</strong>, I have built a growing network of over <strong class="text-zinc-950 dark:text-white">18,000 distributors across Africa</strong>.
+            </p>
+            <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              Through structured Training, Mentorship and Leadership Development, our team has produced outstanding business leaders and celebrated numerous achievements across different markets.
+            </p>
+          </div>
+
+          <!-- Aligned Leadership Visual Grid -->
+          <div class="lg:col-span-6 grid grid-cols-2 gap-4 reveal-item">
+            <div class="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 h-60 sm:h-72 group">
+              <img src="./silverdiamond.jpg" alt="Blue Diamond Recognition" class="w-full h-full object-cover object-top group-hover:scale-105 transition duration-500" />
+            </div>
+            <div class="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 h-60 sm:h-72 group">
+              <img src="./winners.jpg" alt="Success Empire Award Achievers" class="w-full h-full object-cover object-center group-hover:scale-105 transition duration-500" />
+            </div>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div class="p-6 rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 space-y-3">
-            <i class="fas fa-chess-king text-lg text-zinc-950 dark:text-white"></i>
-            <h3 class="text-base font-bold text-zinc-950 dark:text-white">Leadership Mentorship</h3>
-            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Structured weekly coaching and executive masterclasses designed to turn new members into self-reliant chapter leaders.
+        <!-- Our Journey In Numbers -->
+        <div class="space-y-6 reveal-item">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Our Journey in Numbers</p>
+              <h3 class="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white mt-1">
+                A growing community of entrepreneurs across 11 African countries
+              </h3>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="p-6 rounded-2xl bg-white dark:bg-[#09090b] border border-zinc-200 dark:border-zinc-800 hover:-translate-y-1 transition duration-300">
+              <p class="text-3xl sm:text-4xl font-extrabold text-zinc-950 dark:text-white tabular-nums" data-countup="18000" data-suffix="+">18,000+</p>
+              <p class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 mt-2">Distributors across Africa</p>
+            </div>
+            <div class="p-6 rounded-2xl bg-white dark:bg-[#09090b] border border-zinc-200 dark:border-zinc-800 hover:-translate-y-1 transition duration-300">
+              <p class="text-3xl sm:text-4xl font-extrabold text-zinc-950 dark:text-white tabular-nums" data-countup="100" data-suffix="+">100+</p>
+              <p class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 mt-2">Car award achievers</p>
+            </div>
+            <div class="p-6 rounded-2xl bg-white dark:bg-[#09090b] border border-zinc-200 dark:border-zinc-800 hover:-translate-y-1 transition duration-300">
+              <p class="text-3xl sm:text-4xl font-extrabold text-zinc-950 dark:text-white tabular-nums" data-countup="300" data-suffix="+">300+</p>
+              <p class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 mt-2">International trip qualifiers</p>
+            </div>
+            <div class="p-6 rounded-2xl bg-white dark:bg-[#09090b] border border-zinc-200 dark:border-zinc-800 hover:-translate-y-1 transition duration-300">
+              <p class="text-3xl sm:text-4xl font-extrabold text-zinc-950 dark:text-white tabular-nums" data-countup="11" data-suffix="">11</p>
+              <p class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 mt-2">African countries &amp; hundreds of incentive award recipients</p>
+            </div>
+          </div>
+
+          <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 italic max-w-3xl">
+            "To me, these achievements represent more than numbers. They represent people who have developed new skills, embraced opportunities and worked towards their personal goals."
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= 3. MY PASSION FOR WELLNESS ================= -->
+    <section class="py-20">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+
+          <!-- Wellness Visuals -->
+          <div class="lg:col-span-6 grid grid-cols-2 gap-4 reveal-item order-2 lg:order-1">
+            <div class="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 h-64 sm:h-80 group">
+              <img src="./new-1.jpg" alt="Norwell Holistic Wellness" class="w-full h-full object-cover object-center group-hover:scale-105 transition duration-500" />
+            </div>
+            <div class="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 h-64 sm:h-80 mt-6 group">
+              <img src="./new-2.jpg" alt="Preventive Health &amp; Education" class="w-full h-full object-cover object-center group-hover:scale-105 transition duration-500" />
+            </div>
+          </div>
+
+          <!-- Wellness Copy -->
+          <div class="lg:col-span-6 space-y-5 reveal-item order-1 lg:order-2">
+            <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">My Passion for Wellness</p>
+            <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950 dark:text-white leading-tight">
+              Norwell Holistic Wellness Solutions
+            </h2>
+            <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              As the founder of <strong class="text-zinc-950 dark:text-white">Norwell Holistic Wellness Solutions</strong>, I am passionate about promoting preventive health, wellness education and informed lifestyle choices.
+            </p>
+            <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              I believe that health is an essential foundation for a productive, fulfilling and meaningful life. My mission is to help individuals and communities appreciate the value of wellness and make informed decisions about their well-being.
+            </p>
+            <div class="flex flex-wrap gap-3 pt-2">
+              <a href="./shop.html"
+                class="px-5 py-3 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-950 text-xs font-bold tracking-wide transition">
+                Explore Wellness Shop
+              </a>
+              <a href="./clinic.html"
+                class="px-5 py-3 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-900 dark:border-zinc-700 dark:hover:border-white dark:text-white text-xs font-semibold tracking-wide transition">
+                Visit Wellness Clinic
+              </a>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 4. MY APPROACH TO MENTORSHIP (4 PRINCIPLES) ================= -->
+    <section class="py-20 bg-zinc-50 dark:bg-[#111113] border-y border-zinc-200 dark:border-zinc-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div class="lg:col-span-7 space-y-4 reveal-item">
+            <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">My Approach to Mentorship</p>
+            <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-zinc-950 dark:text-white">
+              Success Is Not Accidental.
+            </h2>
+            <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              It requires vision, knowledge, discipline, consistency and the right support. My approach to mentorship is built around four principles:
             </p>
           </div>
-          <div class="p-6 rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 space-y-3">
-            <i class="fas fa-heart-pulse text-lg text-zinc-950 dark:text-white"></i>
-            <h3 class="text-base font-bold text-zinc-950 dark:text-white">Cellular Wellness</h3>
-            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Supporting thousands of households to achieve their health and preventive wellness goals through Norland formulations and clinic care.
+          <div class="lg:col-span-5 grid grid-cols-2 gap-3 reveal-item">
+            <div class="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 h-40 group">
+              <img src="./pruckasss.jpg" alt="Leadership Training Session" class="w-full h-full object-cover object-top group-hover:scale-105 transition duration-500" />
+            </div>
+            <div class="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 h-40 group">
+              <img src="./king.jpg" alt="Keynote Speaking" class="w-full h-full object-cover object-top group-hover:scale-105 transition duration-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Principles Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 reveal-item">
+          <div class="p-6 rounded-2xl bg-white dark:bg-[#09090b] border border-zinc-200 dark:border-zinc-800 space-y-3 hover:border-zinc-950 dark:hover:border-white transition">
+            <span class="inline-flex w-9 h-9 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 items-center justify-center text-xs font-black">01</span>
+            <h3 class="text-lg font-bold text-zinc-950 dark:text-white">Learn</h3>
+            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Acquire the right knowledge and practical skills.
             </p>
           </div>
-          <div class="p-6 rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 space-y-3">
-            <i class="fas fa-chart-line text-lg text-zinc-950 dark:text-white"></i>
-            <h3 class="text-base font-bold text-zinc-950 dark:text-white">Business Acceleration</h3>
-            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Repeatable sales frameworks, binary team mentorship, and transparent digital tracking for sustainable distributor growth.
+          <div class="p-6 rounded-2xl bg-white dark:bg-[#09090b] border border-zinc-200 dark:border-zinc-800 space-y-3 hover:border-zinc-950 dark:hover:border-white transition">
+            <span class="inline-flex w-9 h-9 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 items-center justify-center text-xs font-black">02</span>
+            <h3 class="text-lg font-bold text-zinc-950 dark:text-white">Lead</h3>
+            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Take responsibility for your personal growth and actions.
             </p>
           </div>
-          <div class="p-6 rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 space-y-3">
-            <i class="fas fa-globe-africa text-lg text-zinc-950 dark:text-white"></i>
-            <h3 class="text-base font-bold text-zinc-950 dark:text-white">Pan-African Chapters</h3>
-            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              A connected community of 18,000+ entrepreneurs collaborating across East, Central, and Southern Africa.
+          <div class="p-6 rounded-2xl bg-white dark:bg-[#09090b] border border-zinc-200 dark:border-zinc-800 space-y-3 hover:border-zinc-950 dark:hover:border-white transition">
+            <span class="inline-flex w-9 h-9 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 items-center justify-center text-xs font-black">03</span>
+            <h3 class="text-lg font-bold text-zinc-950 dark:text-white">Duplicate</h3>
+            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Develop systems that others can learn and implement.
             </p>
           </div>
+          <div class="p-6 rounded-2xl bg-white dark:bg-[#09090b] border border-zinc-200 dark:border-zinc-800 space-y-3 hover:border-zinc-950 dark:hover:border-white transition">
+            <span class="inline-flex w-9 h-9 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 items-center justify-center text-xs font-black">04</span>
+            <h3 class="text-lg font-bold text-zinc-950 dark:text-white">Succeed</h3>
+            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Turn knowledge into meaningful and measurable results.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-6 pt-2 reveal-item">
+          <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 max-w-3xl leading-relaxed">
+            Through personalized masterclasses, practical training, performance assessments and goal-oriented mentorship, I aim to meet people at their current level and equip them for their next level of growth.
+          </p>
+          <a href="./masterclasses.html"
+            class="px-5 py-3 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-900 dark:border-zinc-700 dark:hover:border-white dark:text-white text-xs font-bold tracking-wide transition flex-shrink-0">
+            Browse Masterclasses &rarr;
+          </a>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= 5. VISION, COMMITMENT & SIGNATURE CTA ================= -->
+    <section class="py-20">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+
+          <div class="lg:col-span-5 grid grid-cols-2 gap-4 reveal-item">
+            <div class="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 h-60 sm:h-72 group">
+              <img src="./edsonPrucka.jpg" alt="Edson Prucka Leadership" class="w-full h-full object-cover object-top group-hover:scale-105 transition duration-500" />
+            </div>
+            <div class="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 h-60 sm:h-72 mt-6 group">
+              <img src="./new-4.jpg" alt="Community Impact" class="w-full h-full object-cover object-center group-hover:scale-105 transition duration-500" />
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 space-y-8 reveal-item">
+            <div class="space-y-3">
+              <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">My Vision</p>
+              <p class="text-lg sm:text-xl font-semibold text-zinc-950 dark:text-white leading-relaxed">
+                To build a generation of healthy, empowered and purpose-driven individuals who create opportunities, develop other leaders and make a lasting positive impact on society.
+              </p>
+            </div>
+
+            <div class="space-y-3 pt-6 border-t border-zinc-200 dark:border-zinc-800">
+              <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">My Commitment to You</p>
+              <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                Whether you are here to explore wellness solutions, develop your entrepreneurial skills or advance your leadership journey, my commitment is to provide you with valuable knowledge, practical guidance and an environment that supports your growth.
+              </p>
+              <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                I cannot promise that the journey will always be easy, but I believe that with the right guidance and consistent effort, meaningful progress is possible.
+              </p>
+            </div>
+
+            <!-- Sellable Closing Banner -->
+            <div class="p-6 sm:p-8 rounded-3xl bg-zinc-950 text-white dark:bg-[#111113] border border-zinc-900 dark:border-zinc-800 space-y-5">
+              <div>
+                <p class="text-2xl sm:text-3xl font-extrabold tracking-tight">Small Thinking Ends Here!</p>
+                <p class="text-xs sm:text-sm text-zinc-300 mt-1">Welcome to my world of wellness, entrepreneurship and leadership.</p>
+              </div>
+              <div class="text-xs text-zinc-300 space-y-0.5 border-l-2 border-white/40 pl-4">
+                <p class="font-bold text-white text-sm">Prucka Edson</p>
+                <p>Founder, Success Empire Team</p>
+                <p>Blue Diamond – Norland International</p>
+                <p>Founder, Norwell Holistic Wellness Solutions</p>
+              </div>
+              <div class="flex flex-wrap gap-3 pt-1">
+                <a href="./login.html?mode=signup"
+                  class="px-6 py-3.5 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold tracking-wide transition">
+                  Start My Success Journey
+                </a>
+                <a href="./login.html"
+                  class="px-6 py-3.5 rounded-full border border-zinc-700 hover:border-white text-white text-xs font-semibold tracking-wide transition">
+                  Continue My Journey
+                </a>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
     </section>
@@ -151,7 +373,7 @@
 
   <footer class="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#050507] py-10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
-      <p>&copy; <span id="yr"></span> Edson Prucka. All rights reserved.</p>
+      <p>&copy; <span id="yr"></span> Prucka Edson. All rights reserved.</p>
       <div class="flex items-center gap-5">
         <a href="./index.html" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
         <a href="./about.html" class="hover:text-zinc-950 dark:hover:text-white transition">About</a>
@@ -163,20 +385,44 @@
 
   <script>
     document.getElementById('yr').textContent = new Date().getFullYear();
-    function syncThemeUi() {
-      const isDark = document.documentElement.classList.contains('dark');
-      const icon = document.getElementById('theme-toggle-icon');
-      const label = document.getElementById('theme-toggle-label');
-      if (icon) icon.className = isDark ? 'fas fa-sun text-[10px]' : 'fas fa-moon text-[10px]';
-      if (label) label.textContent = isDark ? 'Light' : 'Dark';
-    }
-    function toggleSiteTheme() {
-      const nextDark = !document.documentElement.classList.contains('dark');
-      document.documentElement.classList.toggle('dark', nextDark);
-      localStorage.setItem('norwell_theme', nextDark ? 'dark' : 'light');
-      syncThemeUi();
-    }
-    syncThemeUi();
+
+    // Scroll reveal + animated number counters
+    (function initAboutAnimations() {
+      const revealEls = document.querySelectorAll('.reveal-item');
+      const countEls = document.querySelectorAll('[data-countup]');
+
+      function animateCount(el) {
+        if (el.dataset.counted) return;
+        el.dataset.counted = '1';
+        const target = Number(el.dataset.countup || 0);
+        const suffix = el.dataset.suffix || '';
+        const duration = 1100;
+        const start = performance.now();
+        function frame(now) {
+          const t = Math.min((now - start) / duration, 1);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = Math.round(target * eased).toLocaleString() + suffix;
+          if (t < 1) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              entry.target.querySelectorAll('[data-countup]').forEach(animateCount);
+              io.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.14 });
+        revealEls.forEach((el) => io.observe(el));
+      } else {
+        revealEls.forEach((el) => el.classList.add('is-visible'));
+        countEls.forEach(animateCount);
+      }
+    })();
   </script>
 </body>
 </html>
