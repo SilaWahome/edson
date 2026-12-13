@@ -6898,6 +6898,87 @@ if ($action === 'delete_bill_payable' && $requestMethod === 'POST') {
     respond(['status' => 'success', 'message' => 'Bill removed.']);
 }
 
+function ensureTestimonialsTable(PDO $pdo): void {
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS testimonials (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_name TEXT NOT NULL,
+            person_role TEXT DEFAULT '',
+            image_url TEXT DEFAULT '',
+            story TEXT NOT NULL,
+            product_code TEXT DEFAULT '',
+            product_name TEXT DEFAULT '',
+            created_by TEXT DEFAULT '',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+}
+
+if ($action === 'testimonials' && $requestMethod === 'GET') {
+    ensureTestimonialsTable($pdo);
+    $rows = $pdo->query("SELECT id, person_name, person_role, image_url, story, product_code, product_name, created_at FROM testimonials ORDER BY id DESC LIMIT 100")->fetchAll();
+    respond(['status' => 'success', 'testimonials' => $rows]);
+}
+
+if ($action === 'save_testimonial' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $role = strtolower($user['role'] ?? '');
+    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Admin or Manager access required.'], 403);
+    }
+    ensureTestimonialsTable($pdo);
+
+    $personName = trim($input['person_name'] ?? '');
+    $personRole = trim($input['person_role'] ?? '');
+    $story = trim($input['story'] ?? '');
+    $productCode = trim($input['product_code'] ?? '');
+    $productName = trim($input['product_name'] ?? '');
+    $imageUrl = trim($input['image_url'] ?? '');
+    $imageBase64 = trim($input['image_base64'] ?? '');
+
+    if ($personName === '' || $story === '') {
+        respond(['status' => 'error', 'message' => 'Person name and story are required.'], 400);
+    }
+
+    $wordCount = count(preg_split('/\s+/u', trim($story), -1, PREG_SPLIT_NO_EMPTY));
+    if ($wordCount > 500) {
+        respond(['status' => 'error', 'message' => "Story exceeds 500 words ({$wordCount} words). Please keep it within 500 words."], 400);
+    }
+
+    if ($imageBase64 !== '' && preg_match('#^data:image/(png|jpe?g|webp|gif);base64,(.+)$#i', $imageBase64, $m)) {
+        $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
+        $bin = base64_decode($m[2], true);
+        if ($bin === false || strlen($bin) > 6 * 1024 * 1024) {
+            respond(['status' => 'error', 'message' => 'Invalid image or file exceeds 6MB limit.'], 400);
+        }
+        $dir = __DIR__ . '/uploads/testimonials';
+        if (!is_dir($dir)) @mkdir($dir, 0775, true);
+        $fname = 'tm_' . date('Ymd_His') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+        if (@file_put_contents($dir . '/' . $fname, $bin) !== false) {
+            $imageUrl = './uploads/testimonials/' . $fname;
+        }
+    }
+
+    $stmt = $pdo->prepare("INSERT INTO testimonials (person_name, person_role, image_url, story, product_code, product_name, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $stmt->execute([$personName, $personRole, $imageUrl, $story, $productCode, $productName, $user['name'] ?? 'Admin']);
+    $newId = (int)$pdo->lastInsertId();
+
+    logTelemetry($pdo, 'TESTIMONIAL', $user['name'] ?? 'Admin', $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Published testimonial for {$personName}", 'INFO', ['testimonial_id' => $newId, 'product_code' => $productCode]);
+    respond(['status' => 'success', 'id' => $newId, 'image_url' => $imageUrl, 'message' => 'Testimonial published successfully.']);
+}
+
+if ($action === 'delete_testimonial' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $role = strtolower($user['role'] ?? '');
+    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Admin or Manager access required.'], 403);
+    }
+    ensureTestimonialsTable($pdo);
+    $id = (int)($input['id'] ?? 0);
+    $pdo->prepare("DELETE FROM testimonials WHERE id = ?")->execute([$id]);
+    respond(['status' => 'success', 'message' => 'Testimonial removed.']);
+}
+
 if ($action === 'logout') {
     $token = getBearerToken();
     $u = getAuthenticatedUser($pdo);

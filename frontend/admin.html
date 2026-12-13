@@ -322,6 +322,10 @@
                 <span class="flex items-center gap-2.5"><i class="fas fa-images w-4 text-center text-pink-500"></i> Events &amp; Gallery</span>
                 <span id="sidebar-gallery-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-100 text-pink-700 font-mono">10 Photos</span>
               </button>
+              <button onclick="switchTab('testimonials', this)" class="nav-tab w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                <span class="flex items-center gap-2.5"><i class="fas fa-quote-left w-4 text-center text-emerald-600"></i> Testimonials</span>
+                <span id="sidebar-testimonials-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 font-mono">0</span>
+              </button>
               <div class="pt-1 flex gap-1.5 px-1">
                 <button onclick="openEmbedModal()" class="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
                   <i class="fas fa-plus-circle"></i> Video
@@ -816,6 +820,82 @@
             <!-- Gallery Cards Grid -->
             <div id="admin-gallery-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               <!-- Populated dynamically by renderAdminGallery() -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TAB: TESTIMONIALS & SUCCESS STORIES MANAGER ================= -->
+        <section id="tab-testimonials" class="tab-panel hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: Publish New Testimonial Form -->
+            <form id="admin-testimonial-form" onsubmit="submitTestimonialForm(event)" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900">Publish Success Story</h2>
+                  <p class="text-[11px] text-slate-500">Upload portrait, story (up to 500 words) &amp; product backlink.</p>
+                </div>
+                <a href="./testimonials.html" target="_blank" class="text-[11px] font-bold text-indigo-600 hover:underline">View Public Page &rarr;</a>
+              </div>
+
+              <div class="flex items-center gap-4">
+                <img id="tm-preview-img" src="./hero-main.png" alt="Preview" class="w-16 h-16 rounded-2xl object-cover border border-slate-200 flex-shrink-0 bg-slate-50" />
+                <div class="flex-1">
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Upload Person's Photo</label>
+                  <input id="tm-image-file" type="file" accept="image/*" onchange="previewTestimonialPhoto(this)"
+                    class="block w-full text-[11px] text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-700 cursor-pointer" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Full Name <span class="text-red-500">*</span></label>
+                  <input id="tm-name" type="text" required placeholder="e.g. Grace Namukasa"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-slate-900" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Title / Chapter</label>
+                  <input id="tm-role" type="text" placeholder="e.g. Silver Member • Kampala"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-slate-900" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Backlink Product Mentioned</label>
+                <select id="tm-product" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-900">
+                  <option value="">Loading products catalog...</option>
+                </select>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-bold text-slate-700">Success Story (Max 500 Words) <span class="text-red-500">*</span></label>
+                  <span id="tm-word-count" class="text-[11px] font-bold text-slate-500">0 / 500 words</span>
+                </div>
+                <textarea id="tm-story" rows="8" required oninput="updateTestimonialWordCount()"
+                  placeholder="Write the person's transformation and how the product/mentorship helped them..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs leading-relaxed focus:outline-none focus:border-slate-900"></textarea>
+              </div>
+
+              <p id="tm-form-msg" class="hidden text-xs font-bold"></p>
+
+              <button id="tm-submit-btn" type="submit"
+                class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold uppercase tracking-wider transition">
+                Publish Testimonial
+              </button>
+            </form>
+
+            <!-- Right: Published Testimonials List -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900">Published Testimonials</h2>
+                  <p class="text-[11px] text-slate-500">Shown live on the public Testimonials page with clickable product backlinks.</p>
+                </div>
+                <button type="button" onclick="loadAdminTestimonials()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Refresh</button>
+              </div>
+              <div id="admin-testimonials-list" class="space-y-3 max-h-[620px] overflow-y-auto pr-1">
+                <p class="text-xs text-slate-400 py-8 text-center">Loading testimonials...</p>
+              </div>
             </div>
           </div>
         </section>
@@ -3490,6 +3570,7 @@
       gallery: 'Events, Awards & Visual Highlights Gallery',
       inventory: 'Products & Inventory Manager • Norland Warehouse & Telemetry',
       blog: 'Editorial & Journal Studio • Live In-Place Edit & MS Word Ribbon',
+      testimonials: 'Testimonials & Success Stories Studio',
       payments: 'USD Payments & Gateway Settlements Ledger (Paystack & ioTec)',
       'event-bookings': 'Event Bookings & Attendee Pass Registry',
       'staff-users': 'Staff Users & Role-Based Access Control',
@@ -3517,7 +3598,8 @@
       'event-bookings': 'Content, Events & Email',
       vault: 'Content, Events & Email',
       blog: 'Content, Events & Email',
-      gallery: 'Content, Events & Email'
+      gallery: 'Content, Events & Email',
+      testimonials: 'Content, Events & Email'
     };
 
     function switchTab(tabId) {
@@ -3548,6 +3630,7 @@
       if (tabId === 'inventory') loadInventoryData();
       if (tabId === 'blog') loadAdminBlogData();
       if (tabId === 'gallery') loadAdminGalleryData();
+      if (tabId === 'testimonials') loadAdminTestimonials();
       if (tabId === 'payments') fetchAdminPayments();
       if (tabId === 'event-bookings') { fetchEventBookings(); loadAdminScheduledEvents(); }
       if (tabId === 'staff-users') fetchStaffUsers();
@@ -3576,6 +3659,146 @@
         sb.classList.add('-translate-x-full');
         bd.classList.add('hidden');
       }
+    }
+
+    // ================= TESTIMONIALS STUDIO LOGIC =================
+    let _tmImageBase64 = '';
+
+    function countWords(str) {
+      return (str || '').trim().split(/\s+/).filter(Boolean).length;
+    }
+
+    function updateTestimonialWordCount() {
+      const text = document.getElementById('tm-story')?.value || '';
+      const words = countWords(text);
+      const badge = document.getElementById('tm-word-count');
+      if (!badge) return;
+      badge.textContent = `${words} / 500 words`;
+      badge.className = words > 500
+        ? 'text-[11px] font-extrabold text-red-600'
+        : 'text-[11px] font-bold text-slate-500';
+    }
+
+    function previewTestimonialPhoto(input) {
+      const file = input?.files?.[0];
+      if (!file) { _tmImageBase64 = ''; return; }
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        _tmImageBase64 = String(ev.target?.result || '');
+        const img = document.getElementById('tm-preview-img');
+        if (img && _tmImageBase64) img.src = _tmImageBase64;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function loadAdminTestimonials() {
+      const listEl = document.getElementById('admin-testimonials-list');
+      const prodSel = document.getElementById('tm-product');
+      const token = localStorage.getItem('norland_token');
+
+      if (prodSel && prodSel.options.length <= 1) {
+        try {
+          const pRes = await NorwellApi.call('products', { method: 'GET', token });
+          const prods = pRes?.data?.products || [];
+          prodSel.innerHTML = `<option value="">-- Optional: Select Product Mentioned --</option>` +
+            prods.map(p => `<option value="${String(p.product_code || '').replace(/"/g, '&quot;')}" data-name="${String(p.name || '').replace(/"/g, '&quot;')}">${p.name} (${p.product_code})</option>`).join('');
+        } catch {}
+      }
+
+      try {
+        const res = await NorwellApi.call('testimonials', { method: 'GET' });
+        const rows = res?.data?.testimonials || [];
+        const badge = document.getElementById('sidebar-testimonials-count');
+        if (badge) badge.textContent = String(rows.length);
+
+        if (!listEl) return;
+        if (!rows.length) {
+          listEl.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">No testimonials published yet. Use the form on the left to add one.</p>`;
+          return;
+        }
+        listEl.innerHTML = rows.map(t => `
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-4">
+            <div class="flex items-start gap-3 min-w-0">
+              <img src="${t.image_url || './hero-main.png'}" alt="" class="w-12 h-12 rounded-xl object-cover border border-slate-200 flex-shrink-0" />
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-slate-900">${t.person_name}${t.person_role ? ` <span class="font-normal text-slate-500">&bull; ${t.person_role}</span>` : ''}</p>
+                <p class="text-[11px] text-slate-600 mt-1 line-clamp-3">${t.story}</p>
+                <div class="flex flex-wrap items-center gap-2 mt-2">
+                  <span class="text-[10px] font-bold text-slate-500">${countWords(t.story)} words</span>
+                  ${t.product_name || t.product_code ? `<a href="./product.html?code=${encodeURIComponent(t.product_code || '')}" target="_blank" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold hover:underline"><i class="fas fa-link mr-1"></i>${t.product_name || t.product_code}</a>` : ''}
+                </div>
+              </div>
+            </div>
+            <button type="button" onclick="deleteAdminTestimonial(${t.id})" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold flex-shrink-0">
+              Delete
+            </button>
+          </div>`).join('');
+      } catch (err) {
+        if (listEl) listEl.innerHTML = `<p class="text-xs text-red-500 py-6 text-center">Could not load testimonials.</p>`;
+      }
+    }
+
+    async function submitTestimonialForm(e) {
+      e.preventDefault();
+      const msgEl = document.getElementById('tm-form-msg');
+      const btn = document.getElementById('tm-submit-btn');
+      const story = document.getElementById('tm-story').value.trim();
+      const words = countWords(story);
+      if (words > 500) {
+        msgEl.textContent = `Story is ${words} words. Please keep it within 500 words.`;
+        msgEl.className = 'text-xs font-bold text-red-600';
+        msgEl.classList.remove('hidden');
+        return;
+      }
+      const sel = document.getElementById('tm-product');
+      const opt = sel?.options?.[sel.selectedIndex];
+      const productCode = sel?.value || '';
+      const productName = opt?.getAttribute('data-name') || '';
+
+      btn.disabled = true;
+      btn.textContent = 'Publishing...';
+      msgEl.classList.add('hidden');
+
+      try {
+        const token = localStorage.getItem('norland_token');
+        const res = await NorwellApi.call('save_testimonial', {
+          method: 'POST',
+          token,
+          body: {
+            person_name: document.getElementById('tm-name').value.trim(),
+            person_role: document.getElementById('tm-role').value.trim(),
+            story,
+            product_code: productCode,
+            product_name: productName,
+            image_base64: _tmImageBase64
+          }
+        });
+        if (!res.ok || res.data?.status !== 'success') {
+          throw new Error(res.data?.message || 'Failed to publish testimonial.');
+        }
+        msgEl.textContent = 'Testimonial published! Live on the Testimonials page.';
+        msgEl.className = 'text-xs font-bold text-emerald-700';
+        msgEl.classList.remove('hidden');
+        document.getElementById('admin-testimonial-form').reset();
+        _tmImageBase64 = '';
+        document.getElementById('tm-preview-img').src = './hero-main.png';
+        updateTestimonialWordCount();
+        await loadAdminTestimonials();
+      } catch (err) {
+        msgEl.textContent = err.message || 'Could not publish testimonial.';
+        msgEl.className = 'text-xs font-bold text-red-600';
+        msgEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Publish Testimonial';
+      }
+    }
+
+    async function deleteAdminTestimonial(id) {
+      if (!confirm('Remove this testimonial?')) return;
+      const token = localStorage.getItem('norland_token');
+      await NorwellApi.call('delete_testimonial', { method: 'POST', token, body: { id } });
+      await loadAdminTestimonials();
     }
 
     // ================= 2. LIVE BACKEND API & AUTHENTICATION =================

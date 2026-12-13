@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+  <title>Testimonials &amp; Success Stories | Prucka Edson</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    (function () {
+      const saved = localStorage.getItem('norwell_theme') || 'dark';
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    })();
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"DM Sans"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+
+<body class="bg-white text-zinc-950 dark:bg-[#09090b] dark:text-zinc-100 font-sans antialiased overflow-x-hidden min-h-screen flex flex-col transition-colors duration-300">
+
+  <div id="site-navbar"></div>
+  <script src="./navbar.js"></script>
+
+  <main class="flex-1 pt-14 pb-20 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+    <div class="max-w-3xl space-y-4">
+      <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Real People &bull; Real Results</p>
+      <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-zinc-950 dark:text-white leading-[1.06]">
+        Wellness &amp; Leadership Success Stories
+      </h1>
+      <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+        Verified transformations from members and distributors across our pan-African community. Click any featured product to explore the exact formulation mentioned in their story.
+      </p>
+    </div>
+
+    <div id="testimonials-grid" class="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div class="col-span-full py-16 text-center text-zinc-500 dark:text-zinc-400">
+        <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
+        <p class="text-xs">Loading verified success stories...</p>
+      </div>
+    </div>
+
+    <!-- Bottom CTA -->
+    <section class="p-8 sm:p-10 rounded-3xl bg-zinc-950 text-white dark:bg-[#111113] border border-zinc-900 dark:border-zinc-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+      <div class="space-y-2 max-w-xl">
+        <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-zinc-400">Your Next Chapter</p>
+        <h2 class="text-2xl sm:text-3xl font-bold">Ready to Write Your Own Success Story?</h2>
+        <p class="text-xs sm:text-sm text-zinc-300">Explore our holistic wellness products or start your distributor journey today.</p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <a href="./shop.html" class="px-6 py-3.5 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold tracking-wide transition">
+          Explore Wellness Shop
+        </a>
+        <a href="./login.html?mode=signup" class="px-6 py-3.5 rounded-full border border-zinc-700 hover:border-white text-white text-xs font-semibold tracking-wide transition">
+          Start My Success Journey
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#050507] py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+      <p>&copy; <span id="yr"></span> Prucka Edson. All rights reserved.</p>
+      <div class="flex items-center gap-5">
+        <a href="./index.html" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+        <a href="./about.html" class="hover:text-zinc-950 dark:hover:text-white transition">About Me</a>
+        <a href="./shop.html" class="hover:text-zinc-950 dark:hover:text-white transition">Wellness Shop</a>
+        <a href="./contact.html" class="hover:text-zinc-950 dark:hover:text-white transition">Contact</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./api-client.js"></script>
+  <script>
+    document.getElementById('yr').textContent = new Date().getFullYear();
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function resolveImg(url) {
+      if (!url) return './hero-main.png';
+      if (/^(https?:\/\/|data:|\.\/|\.\.\/|\/)/i.test(url)) return url;
+      return './' + url;
+    }
+
+    async function loadPublicTestimonials() {
+      const grid = document.getElementById('testimonials-grid');
+      try {
+        const res = await NorwellApi.call('testimonials', { method: 'GET' });
+        const list = res?.data?.testimonials || [];
+        if (!list.length) {
+          grid.innerHTML = `
+            <div class="col-span-full p-12 rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#111113] text-center space-y-3">
+              <i class="fas fa-quote-left text-2xl text-zinc-400"></i>
+              <p class="text-sm font-semibold text-zinc-950 dark:text-white">No testimonials published yet.</p>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">Admin can publish verified success stories from the Admin CRM &rarr; Testimonials tab.</p>
+            </div>`;
+          return;
+        }
+
+        grid.innerHTML = list.map(t => {
+          const hasProduct = Boolean(t.product_code || t.product_name);
+          const productHref = t.product_code ? `./product.html?code=${encodeURIComponent(t.product_code)}` : './shop.html';
+          const productLabel = t.product_name || t.product_code || 'Explore Wellness Product';
+          return `
+            <article class="rounded-3xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <div class="space-y-5">
+                <div class="flex items-center gap-4">
+                  <img src="${esc(resolveImg(t.image_url))}" alt="${esc(t.person_name)}"
+                    class="w-16 h-16 rounded-2xl object-cover object-top border border-zinc-200 dark:border-zinc-700 flex-shrink-0" />
+                  <div>
+                    <h2 class="text-lg font-bold text-zinc-950 dark:text-white">${esc(t.person_name)}</h2>
+                    ${t.person_role ? `<p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">${esc(t.person_role)}</p>` : ''}
+                  </div>
+                </div>
+                <p class="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-line">${esc(t.story)}</p>
+              </div>
+              ${hasProduct ? `
+                <div class="pt-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3 flex-wrap">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Product Mentioned</span>
+                  <a href="${productHref}"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-950 text-xs font-bold transition">
+                    <i class="fas fa-arrow-up-right-from-square text-[10px]"></i>
+                    <span>${esc(productLabel)}</span>
+                  </a>
+                </div>` : ''}
+            </article>`;
+        }).join('');
+      } catch (err) {
+        grid.innerHTML = `<div class="col-span-full text-center text-xs text-red-500 py-10">Could not load testimonials.</div>`;
+      }
+    }
+
+    loadPublicTestimonials();
+  </script>
+</body>
+</html>
