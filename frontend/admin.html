@@ -326,6 +326,10 @@
                 <span class="flex items-center gap-2.5"><i class="fas fa-quote-left w-4 text-center text-emerald-600"></i> Testimonials</span>
                 <span id="sidebar-testimonials-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 font-mono">0</span>
               </button>
+              <button onclick="switchTab('excellence', this)" class="nav-tab w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                <span class="flex items-center gap-2.5"><i class="fas fa-trophy w-4 text-center text-amber-500"></i> Hall of Excellence</span>
+                <span id="sidebar-excellence-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 font-mono">0</span>
+              </button>
               <div class="pt-1 flex gap-1.5 px-1">
                 <button onclick="openEmbedModal()" class="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
                   <i class="fas fa-plus-circle"></i> Video
@@ -895,6 +899,90 @@
               </div>
               <div id="admin-testimonials-list" class="space-y-3 max-h-[620px] overflow-y-auto pr-1">
                 <p class="text-xs text-slate-400 py-8 text-center">Loading testimonials...</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TAB: HALL OF EXCELLENCE (QUARTERLY AWARDS) ================= -->
+        <section id="tab-excellence" class="tab-panel hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: Add Quarterly Awardee -->
+            <form id="admin-excellence-form" onsubmit="submitExcellenceForm(event)" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900">Award Quarterly Honoree</h2>
+                  <p class="text-[11px] text-slate-500">Visible immediately on the public Hall of Excellence page.</p>
+                </div>
+                <a href="./hall-of-excellence.html" target="_blank" class="text-[11px] font-bold text-indigo-600 hover:underline">View Public Page &rarr;</a>
+              </div>
+
+              <div class="flex items-center gap-4">
+                <img id="ex-preview-img" src="./about-media/honoring-1.jpeg" alt="Preview" class="w-16 h-16 rounded-2xl object-cover border border-slate-200 flex-shrink-0 bg-slate-50" />
+                <div class="flex-1">
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Awardee Picture</label>
+                  <input id="ex-image-file" type="file" accept="image/*" onchange="previewExcellencePhoto(this)"
+                    class="block w-full text-[11px] text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-700 cursor-pointer" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Name of Awardee <span class="text-red-500">*</span></label>
+                <input id="ex-name" type="text" required placeholder="e.g. Samuel Kato"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-slate-900" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Excellence Award <span class="text-red-500">*</span></label>
+                <input id="ex-award" type="text" required placeholder="e.g. Blue Diamond Excellence Award"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-slate-900" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Quarter <span class="text-red-500">*</span></label>
+                  <input id="ex-quarter" type="text" required value="Q4 2026" placeholder="e.g. Q4 2026"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-slate-900" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Chapter / Country</label>
+                  <input id="ex-chapter" type="text" placeholder="e.g. Kampala Chapter"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-slate-900" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Display Section</label>
+                <select id="ex-is-current" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800">
+                  <option value="1" selected>Current Quarter Honorees</option>
+                  <option value="0">Previous Awardees Archive</option>
+                </select>
+              </div>
+
+              <p id="ex-form-msg" class="hidden text-xs font-bold"></p>
+
+              <button id="ex-submit-btn" type="submit"
+                class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold uppercase tracking-wider transition">
+                Publish to Hall of Excellence
+              </button>
+            </form>
+
+            <!-- Right: Awardees Registry & Quarter Transition -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900">Awardees Registry</h2>
+                  <p class="text-[11px] text-slate-500">Move a finished quarter to Previous Awardees with one click.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="archiveCurrentHallQuarter()" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold">
+                    Move Current Quarter to Previous Awardees
+                  </button>
+                  <button type="button" onclick="loadAdminExcellence()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Refresh</button>
+                </div>
+              </div>
+              <div id="admin-excellence-list" class="space-y-3 max-h-[600px] overflow-y-auto pr-1">
+                <p class="text-xs text-slate-400 py-8 text-center">Loading Hall of Excellence...</p>
               </div>
             </div>
           </div>
@@ -3571,6 +3659,7 @@
       inventory: 'Products & Inventory Manager • Norland Warehouse & Telemetry',
       blog: 'Editorial & Journal Studio • Live In-Place Edit & MS Word Ribbon',
       testimonials: 'Testimonials & Success Stories Studio',
+      excellence: 'Hall of Excellence • Quarterly Awards & Archive',
       payments: 'USD Payments & Gateway Settlements Ledger (Paystack & ioTec)',
       'event-bookings': 'Event Bookings & Attendee Pass Registry',
       'staff-users': 'Staff Users & Role-Based Access Control',
@@ -3599,7 +3688,8 @@
       vault: 'Content, Events & Email',
       blog: 'Content, Events & Email',
       gallery: 'Content, Events & Email',
-      testimonials: 'Content, Events & Email'
+      testimonials: 'Content, Events & Email',
+      excellence: 'Content, Events & Email'
     };
 
     function switchTab(tabId) {
@@ -3631,6 +3721,7 @@
       if (tabId === 'blog') loadAdminBlogData();
       if (tabId === 'gallery') loadAdminGalleryData();
       if (tabId === 'testimonials') loadAdminTestimonials();
+      if (tabId === 'excellence') loadAdminExcellence();
       if (tabId === 'payments') fetchAdminPayments();
       if (tabId === 'event-bookings') { fetchEventBookings(); loadAdminScheduledEvents(); }
       if (tabId === 'staff-users') fetchStaffUsers();
@@ -3799,6 +3890,127 @@
       const token = localStorage.getItem('norland_token');
       await NorwellApi.call('delete_testimonial', { method: 'POST', token, body: { id } });
       await loadAdminTestimonials();
+    }
+
+    // ================= HALL OF EXCELLENCE STUDIO LOGIC =================
+    let _exImageBase64 = '';
+
+    function previewExcellencePhoto(input) {
+      const file = input?.files?.[0];
+      if (!file) { _exImageBase64 = ''; return; }
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        _exImageBase64 = String(ev.target?.result || '');
+        const img = document.getElementById('ex-preview-img');
+        if (img && _exImageBase64) img.src = _exImageBase64;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function loadAdminExcellence() {
+      const listEl = document.getElementById('admin-excellence-list');
+      try {
+        const res = await NorwellApi.call('hall_of_excellence', { method: 'GET' });
+        const rows = res?.data?.awardees || [];
+        const badge = document.getElementById('sidebar-excellence-count');
+        if (badge) badge.textContent = String(rows.length);
+
+        if (!listEl) return;
+        if (!rows.length) {
+          listEl.innerHTML = `<p class="text-xs text-slate-400 py-8 text-center">No awardees added yet. Use the form on the left to add a quarterly honoree.</p>`;
+          return;
+        }
+        listEl.innerHTML = rows.map(a => {
+          const isCur = Number(a.is_current) === 1;
+          return `
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3 min-w-0">
+                <img src="${a.image_url || './about-media/honoring-1.jpeg'}" alt="" class="w-12 h-12 rounded-xl object-cover border border-slate-200 flex-shrink-0" />
+                <div class="min-w-0">
+                  <p class="text-xs font-extrabold text-slate-900 truncate">${a.awardee_name}</p>
+                  <p class="text-[11px] font-semibold text-slate-600 truncate">${a.award_title} &bull; ${a.quarter_label}${a.chapter ? ` &bull; ${a.chapter}` : ''}</p>
+                  <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${isCur ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
+                    ${isCur ? 'Current Quarter' : 'Previous Awardee'}
+                  </span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button type="button" onclick="toggleExcellenceStatus(${a.id}, ${isCur ? 0 : 1})"
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-[10px] font-bold">
+                  ${isCur ? 'Move to Previous' : 'Set Current'}
+                </button>
+                <button type="button" onclick="deleteExcellenceAwardee(${a.id})"
+                  class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[10px] font-bold">
+                  Delete
+                </button>
+              </div>
+            </div>`;
+        }).join('');
+      } catch (err) {
+        if (listEl) listEl.innerHTML = `<p class="text-xs text-red-500 py-6 text-center">Could not load awardees.</p>`;
+      }
+    }
+
+    async function submitExcellenceForm(e) {
+      e.preventDefault();
+      const msgEl = document.getElementById('ex-form-msg');
+      const btn = document.getElementById('ex-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Publishing...';
+      msgEl.classList.add('hidden');
+
+      try {
+        const token = localStorage.getItem('norland_token');
+        const res = await NorwellApi.call('save_hall_awardee', {
+          method: 'POST',
+          token,
+          body: {
+            awardee_name: document.getElementById('ex-name').value.trim(),
+            award_title: document.getElementById('ex-award').value.trim(),
+            quarter_label: document.getElementById('ex-quarter').value.trim(),
+            chapter: document.getElementById('ex-chapter').value.trim(),
+            is_current: Number(document.getElementById('ex-is-current').value),
+            image_base64: _exImageBase64
+          }
+        });
+        if (!res.ok || res.data?.status !== 'success') {
+          throw new Error(res.data?.message || 'Could not add awardee.');
+        }
+        msgEl.textContent = 'Awardee published to Hall of Excellence!';
+        msgEl.className = 'text-xs font-bold text-emerald-700';
+        msgEl.classList.remove('hidden');
+        document.getElementById('admin-excellence-form').reset();
+        _exImageBase64 = '';
+        document.getElementById('ex-preview-img').src = './about-media/honoring-1.jpeg';
+        await loadAdminExcellence();
+      } catch (err) {
+        msgEl.textContent = err.message || 'Could not publish awardee.';
+        msgEl.className = 'text-xs font-bold text-red-600';
+        msgEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Publish to Hall of Excellence';
+      }
+    }
+
+    async function toggleExcellenceStatus(id, nextCurrent) {
+      const token = localStorage.getItem('norland_token');
+      await NorwellApi.call('toggle_hall_awardee_status', { method: 'POST', token, body: { id, is_current: nextCurrent } });
+      await loadAdminExcellence();
+    }
+
+    async function archiveCurrentHallQuarter() {
+      if (!confirm('Move all Current Quarter honorees into the Previous Awardees archive?')) return;
+      const token = localStorage.getItem('norland_token');
+      await NorwellApi.call('archive_hall_quarter', { method: 'POST', token, body: {} });
+      await loadAdminExcellence();
+    }
+
+    async function deleteExcellenceAwardee(id) {
+      if (!confirm('Remove this awardee from Hall of Excellence?')) return;
+      const token = localStorage.getItem('norland_token');
+      await NorwellApi.call('delete_hall_awardee', { method: 'POST', token, body: { id } });
+      await loadAdminExcellence();
     }
 
     // ================= 2. LIVE BACKEND API & AUTHENTICATION =================

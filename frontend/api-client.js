@@ -701,6 +701,56 @@
       return { ok: true, status: 200, data: { status: 'success', message: 'Testimonial removed.' } };
     }
 
+    if (action === 'hall_of_excellence') {
+      if (!Array.isArray(db.hall_of_excellence)) db.hall_of_excellence = [];
+      return { ok: true, status: 200, data: { status: 'success', awardees: db.hall_of_excellence } };
+    }
+
+    if (action === 'save_hall_awardee') {
+      if (!Array.isArray(db.hall_of_excellence)) db.hall_of_excellence = [];
+      const name = String(body.awardee_name || '').trim();
+      const award = String(body.award_title || '').trim();
+      const quarter = String(body.quarter_label || '').trim();
+      if (!name || !award || !quarter) {
+        return { ok: false, status: 400, data: { status: 'error', message: 'Awardee name, excellence award, and quarter are required.' } };
+      }
+      const item = {
+        id: Date.now(),
+        awardee_name: name,
+        award_title: award,
+        quarter_label: quarter,
+        chapter: String(body.chapter || '').trim(),
+        image_url: String(body.image_base64 || body.image_url || './hero-main.png'),
+        is_current: body.is_current === 0 || body.is_current === false ? 0 : 1,
+        created_at: new Date().toISOString()
+      };
+      db.hall_of_excellence.unshift(item);
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', id: item.id, image_url: item.image_url, message: `${name} added to Hall of Excellence.` } };
+    }
+
+    if (action === 'toggle_hall_awardee_status') {
+      if (!Array.isArray(db.hall_of_excellence)) db.hall_of_excellence = [];
+      const row = db.hall_of_excellence.find(a => Number(a.id) === Number(body.id));
+      if (row) row.is_current = body.is_current ? 1 : 0;
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', message: row && row.is_current ? 'Moved to Current Quarter Honorees.' : 'Archived to Previous Awardees.' } };
+    }
+
+    if (action === 'archive_hall_quarter') {
+      if (!Array.isArray(db.hall_of_excellence)) db.hall_of_excellence = [];
+      db.hall_of_excellence.forEach(a => { a.is_current = 0; });
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', message: 'All current quarter awardees moved to Previous Awardees archive.' } };
+    }
+
+    if (action === 'delete_hall_awardee') {
+      if (!Array.isArray(db.hall_of_excellence)) db.hall_of_excellence = [];
+      db.hall_of_excellence = db.hall_of_excellence.filter(a => Number(a.id) !== Number(body.id));
+      saveLocalDb(db);
+      return { ok: true, status: 200, data: { status: 'success', message: 'Awardee removed.' } };
+    }
+
     if (action === 'book_virtual_consultation') {
       if (!Array.isArray(db.medical_appointments)) db.medical_appointments = [];
       const aptCode = 'APT-' + Math.random().toString(36).slice(2, 8).toUpperCase();

@@ -108,6 +108,9 @@
                   <a href="./testimonials.html" onclick="closeGrowthMenu()" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">
                     <span>Testimonials</span><span class="text-[10px] text-zinc-400">Stories</span>
                   </a>
+                  <a href="./hall-of-excellence.html" onclick="closeGrowthMenu()" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">
+                    <span>Hall of Excellence</span><span class="text-[10px] text-zinc-400">Awards</span>
+                  </a>
                 </div>
               </div>
             </div>
@@ -143,6 +146,7 @@
           <a href="./masterclasses.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">Masterclasses</a>
           <a href="./blog.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">Blog</a>
           <a href="./testimonials.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">Testimonials</a>
+          <a href="./hall-of-excellence.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">Hall of Excellence</a>
           <div class="border-t border-zinc-200 dark:border-zinc-800 my-2"></div>
           <a href="./about.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">About Me</a>
           <a href="./shop.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">Wellness Shop</a>

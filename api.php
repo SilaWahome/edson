@@ -6981,6 +6981,108 @@ if ($action === 'delete_testimonial' && $requestMethod === 'POST') {
     respond(['status' => 'success', 'message' => 'Testimonial removed.']);
 }
 
+function ensureHallOfExcellenceTable(PDO $pdo): void {
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $autoInc = $driver === 'sqlite' ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT AUTO_INCREMENT PRIMARY KEY';
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS hall_of_excellence (
+            id {$autoInc},
+            awardee_name VARCHAR(160) NOT NULL,
+            award_title VARCHAR(200) NOT NULL,
+            quarter_label VARCHAR(64) NOT NULL,
+            chapter VARCHAR(120) DEFAULT '',
+            image_url TEXT,
+            is_current TINYINT(1) NOT NULL DEFAULT 1,
+            created_by VARCHAR(140) DEFAULT '',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    ");
+}
+
+if ($action === 'hall_of_excellence' && $requestMethod === 'GET') {
+    ensureHallOfExcellenceTable($pdo);
+    $rows = $pdo->query("SELECT id, awardee_name, award_title, quarter_label, chapter, image_url, is_current, created_at FROM hall_of_excellence ORDER BY is_current DESC, id DESC LIMIT 200")->fetchAll();
+    respond(['status' => 'success', 'awardees' => $rows]);
+}
+
+if ($action === 'save_hall_awardee' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $role = strtolower($user['role'] ?? '');
+    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Admin or Manager access required.'], 403);
+    }
+    ensureHallOfExcellenceTable($pdo);
+
+    $name = trim($input['awardee_name'] ?? '');
+    $award = trim($input['award_title'] ?? '');
+    $quarter = trim($input['quarter_label'] ?? '');
+    $chapter = trim($input['chapter'] ?? '');
+    $isCurrent = isset($input['is_current']) ? (int)((bool)$input['is_current']) : 1;
+    $imageUrl = trim($input['image_url'] ?? '');
+    $imageBase64 = trim($input['image_base64'] ?? '');
+
+    if ($name === '' || $award === '' || $quarter === '') {
+        respond(['status' => 'error', 'message' => 'Awardee name, excellence award, and quarter are required.'], 400);
+    }
+
+    if ($imageBase64 !== '' && preg_match('#^data:image/(png|jpe?g|webp|gif);base64,(.+)$#i', $imageBase64, $m)) {
+        $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
+        $bin = base64_decode($m[2], true);
+        if ($bin === false || strlen($bin) > 6 * 1024 * 1024) {
+            respond(['status' => 'error', 'message' => 'Invalid image or file exceeds 6MB limit.'], 400);
+        }
+        $dir = __DIR__ . '/uploads/excellence';
+        if (!is_dir($dir)) @mkdir($dir, 0775, true);
+        $fname = 'hall_' . date('Ymd_His') . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+        if (@file_put_contents($dir . '/' . $fname, $bin) !== false) {
+            $imageUrl = './uploads/excellence/' . $fname;
+        }
+    }
+
+    $stmt = $pdo->prepare("INSERT INTO hall_of_excellence (awardee_name, award_title, quarter_label, chapter, image_url, is_current, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $stmt->execute([$name, $award, $quarter, $chapter, $imageUrl, $isCurrent, $user['name'] ?? 'Admin']);
+    $newId = (int)$pdo->lastInsertId();
+
+    logTelemetry($pdo, 'HALL_OF_EXCELLENCE', $user['name'] ?? 'Admin', $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Awarded {$name} ({$award} • {$quarter})", 'INFO', ['awardee_id' => $newId]);
+    respond(['status' => 'success', 'id' => $newId, 'image_url' => $imageUrl, 'message' => "{$name} added to Hall of Excellence."]);
+}
+
+if ($action === 'toggle_hall_awardee_status' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $role = strtolower($user['role'] ?? '');
+    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Admin or Manager access required.'], 403);
+    }
+    ensureHallOfExcellenceTable($pdo);
+    $id = (int)($input['id'] ?? 0);
+    $isCurrent = isset($input['is_current']) ? (int)((bool)$input['is_current']) : 0;
+    $pdo->prepare("UPDATE hall_of_excellence SET is_current = ? WHERE id = ?")->execute([$isCurrent, $id]);
+    respond(['status' => 'success', 'message' => $isCurrent ? 'Moved to Current Quarter Honorees.' : 'Archived to Previous Awardees.']);
+}
+
+if ($action === 'archive_hall_quarter' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $role = strtolower($user['role'] ?? '');
+    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Admin or Manager access required.'], 403);
+    }
+    ensureHallOfExcellenceTable($pdo);
+    $pdo->exec("UPDATE hall_of_excellence SET is_current = 0 WHERE is_current = 1");
+    respond(['status' => 'success', 'message' => 'All current quarter awardees moved to Previous Awardees archive.']);
+}
+
+if ($action === 'delete_hall_awardee' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $role = strtolower($user['role'] ?? '');
+    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Admin or Manager access required.'], 403);
+    }
+    ensureHallOfExcellenceTable($pdo);
+    $id = (int)($input['id'] ?? 0);
+    $pdo->prepare("DELETE FROM hall_of_excellence WHERE id = ?")->execute([$id]);
+    respond(['status' => 'success', 'message' => 'Awardee removed.']);
+}
+
 if ($action === 'logout') {
     $token = getBearerToken();
     $u = getAuthenticatedUser($pdo);
