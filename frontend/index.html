@@ -345,15 +345,43 @@
         </div>
       </a>
 
-      <!-- Desktop Nav Items (Whisper-Quiet Minimal Links) -->
+      <!-- Desktop Nav Items (Hierarchical Monochrome Links) -->
       <nav id="nav-links" class="hidden md:flex items-center gap-6 text-xs font-medium text-zinc-600 dark:text-zinc-300/85">
-        <a href="#mentorship" class="hover:text-zinc-950 dark:hover:text-white transition">Mentorship</a>
-        <a href="./masterclasses.html" class="hover:text-zinc-950 dark:hover:text-white transition">Masterclasses</a>
-        <a href="./blog.html" class="hover:text-zinc-950 dark:hover:text-white transition">Blog</a>
-        <a href="./gallery.html" class="hover:text-zinc-950 dark:hover:text-white transition">Gallery</a>
+        <!-- 1. Primary Pillar: Growth Centre (Parent of Mentorship, Masterclasses, Blog) -->
+        <div class="relative group" id="nav-growth-menu">
+          <button id="nav-growth-trigger" type="button" aria-expanded="false" aria-haspopup="true"
+            onclick="toggleGrowthMenu(event)"
+            class="inline-flex items-center gap-1.5 font-semibold text-zinc-950 dark:text-white hover:opacity-80 transition py-2">
+            <span>Growth Centre</span>
+            <i class="fas fa-chevron-down text-[9px] opacity-70 transition-transform duration-200 group-hover:rotate-180"></i>
+          </button>
+          <div id="nav-growth-dropdown"
+            class="hidden group-hover:block absolute left-0 top-full pt-1.5 w-52 z-50">
+            <div class="rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 shadow-xl py-1.5 backdrop-blur-md">
+              <a href="#mentorship" onclick="closeGrowthMenu()"
+                class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">
+                <span>Mentorship</span>
+                <span class="text-[10px] text-zinc-400">Pillars</span>
+              </a>
+              <a href="./masterclasses.html" onclick="closeGrowthMenu()"
+                class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">
+                <span>Masterclasses</span>
+                <span class="text-[10px] text-zinc-400">48+ Sessions</span>
+              </a>
+              <a href="./blog.html" onclick="closeGrowthMenu()"
+                class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 transition">
+                <span>Blog</span>
+                <span class="text-[10px] text-zinc-400">Insights</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2-5. Core Offerings, Network & Media -->
         <a href="./shop.html" class="hover:text-zinc-950 dark:hover:text-white transition">Shop</a>
         <a href="./clinic.html" class="hover:text-zinc-950 dark:hover:text-white transition">Wellness Clinic</a>
         <a href="#global" class="hover:text-zinc-950 dark:hover:text-white transition">Chapters</a>
+        <a href="./gallery.html" class="hover:text-zinc-950 dark:hover:text-white transition">Gallery</a>
       </nav>
 
       <!-- Right Actions (Theme Toggle + Ghost Pills) -->
@@ -2280,6 +2308,31 @@
     const navBrandTitle = document.getElementById('nav-brand-title');
     const navBrandSub = document.getElementById('nav-brand-sub');
     const navLinks = document.getElementById('nav-links');
+
+    function toggleGrowthMenu(e) {
+      if (e) e.stopPropagation();
+      const dd = document.getElementById('nav-growth-dropdown');
+      const btn = document.getElementById('nav-growth-trigger');
+      if (!dd || !btn) return;
+      const open = dd.classList.contains('hidden');
+      dd.classList.toggle('hidden', !open);
+      btn.setAttribute('aria-expanded', String(open));
+    }
+
+    function closeGrowthMenu() {
+      const dd = document.getElementById('nav-growth-dropdown');
+      const btn = document.getElementById('nav-growth-trigger');
+      if (dd) dd.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('nav-growth-menu');
+      if (wrap && !wrap.contains(e.target)) closeGrowthMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeGrowthMenu();
+    });
 
     function syncThemeUi() {
       const isDark = document.documentElement.classList.contains('dark');
