@@ -49,10 +49,23 @@
         </div>
 
         <form id="clinic-booking-form" onsubmit="submitClinicBooking(event)" class="space-y-4">
-          <div class="p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 flex items-center justify-between gap-3">
+          <!-- CONSULTATION TYPE TOGGLE: PAID IN-PERSON vs FREE VIRTUAL -->
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 border border-slate-200">
+            <button type="button" id="cl-type-inperson" onclick="setClinicVisitMode('IN_PERSON')"
+              class="py-2.5 px-3 rounded-lg text-xs font-extrabold transition bg-white text-slate-900 shadow-sm">
+              In-Person Checkup (UGX 250,000)
+            </button>
+            <button type="button" id="cl-type-virtual" onclick="setClinicVisitMode('VIRTUAL')"
+              class="py-2.5 px-3 rounded-lg text-xs font-extrabold transition text-slate-600 hover:text-slate-900">
+              Virtual Consultation (FREE)
+            </button>
+          </div>
+          <input type="hidden" id="cl-visit-mode" value="IN_PERSON" />
+
+          <div id="cl-price-card" class="p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 flex items-center justify-between gap-3">
             <div>
-              <span class="text-xs font-black text-slate-900 block">Consultation + Full Checkup</span>
-              <span class="text-[10px] text-slate-600">Clinical exam, diagnosis &amp; full bio-scan checkup</span>
+              <span id="cl-pkg-title" class="text-xs font-black text-slate-900 block">Consultation + Full Checkup</span>
+              <span id="cl-pkg-desc" class="text-[10px] text-slate-600">Clinical exam, diagnosis &amp; full bio-scan checkup</span>
             </div>
             <span id="cl-price-full" class="text-base font-black text-emerald-700">UGX 250,000</span>
           </div>
@@ -81,7 +94,7 @@
             <input id="cl-reason" type="text" placeholder="e.g. Digestive checkup, fatigue, follow-up..." class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-emerald-600" />
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div id="cl-gateways-wrap" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <label class="p-3 rounded-xl border border-slate-200 flex items-center gap-2 text-xs font-bold cursor-pointer">
               <input type="radio" name="cl_gw" value="iotech_momo" checked class="w-4 h-4 text-emerald-600" />
               <span>ioTec Mobile Money</span>
@@ -97,6 +110,7 @@
           </div>
 
           <div id="cl-alert" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold"></div>
+          <div id="cl-success" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold"></div>
 
           <button id="cl-submit-btn" type="submit" class="w-full min-h-[48px] py-3.5 px-6 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg transition">
             Pay &amp; Book Consultation
@@ -146,8 +160,35 @@
       const usd = consultUsd();
       const priceEl = document.getElementById('cl-price-full');
       if (priceEl) priceEl.textContent = fmt(usd);
-      document.getElementById('cl-submit-btn').textContent = `Pay ${fmt(usd)} & Book Consultation`;
+      const isVirtual = document.getElementById('cl-visit-mode')?.value === 'VIRTUAL';
+      if (isVirtual) {
+        document.getElementById('cl-price-full').textContent = 'FREE';
+        document.getElementById('cl-submit-btn').textContent = 'Book Free Virtual Consultation';
+      } else {
+        document.getElementById('cl-price-full').textContent = fmt(usd);
+        document.getElementById('cl-submit-btn').textContent = `Pay ${fmt(usd)} & Book Consultation`;
+      }
     }
+
+    function setClinicVisitMode(mode) {
+      const isVirtual = mode === 'VIRTUAL';
+      document.getElementById('cl-visit-mode').value = isVirtual ? 'VIRTUAL' : 'IN_PERSON';
+      const btnIn = document.getElementById('cl-type-inperson');
+      const btnVi = document.getElementById('cl-type-virtual');
+      const onCls = 'py-2.5 px-3 rounded-lg text-xs font-extrabold transition bg-white text-slate-900 shadow-sm';
+      const offCls = 'py-2.5 px-3 rounded-lg text-xs font-extrabold transition text-slate-600 hover:text-slate-900';
+      if (btnIn) btnIn.className = isVirtual ? offCls : onCls;
+      if (btnVi) btnVi.className = isVirtual ? onCls : offCls;
+      document.getElementById('cl-gateways-wrap')?.classList.toggle('hidden', isVirtual);
+      document.getElementById('cl-pkg-title').textContent = isVirtual ? 'Virtual Doctor Consultation' : 'Consultation + Full Checkup';
+      document.getElementById('cl-pkg-desc').textContent = isVirtual ? 'Free online / WhatsApp video session with an on-duty doctor' : 'Clinical exam, diagnosis & full bio-scan checkup';
+      syncClinicPrices();
+    }
+
+    (function initClinicQueryMode() {
+      const t = new URLSearchParams(window.location.search).get('type');
+      if (t && t.toLowerCase() === 'virtual') setClinicVisitMode('VIRTUAL');
+    })();
 
     function setClinicCurrency(cur) {
       if (window.NorwellCurrency) NorwellCurrency.set(cur);
@@ -157,12 +198,39 @@
     async function submitClinicBooking(e) {
       e.preventDefault();
       const alertEl = document.getElementById('cl-alert');
+      const successEl = document.getElementById('cl-success');
       alertEl.classList.add('hidden');
+      if (successEl) successEl.classList.add('hidden');
       const btn = document.getElementById('cl-submit-btn');
+      const isVirtual = document.getElementById('cl-visit-mode')?.value === 'VIRTUAL';
       btn.disabled = true;
-      btn.textContent = 'Contacting Payment Gateway...';
+      btn.textContent = isVirtual ? 'Scheduling Free Consultation...' : 'Contacting Payment Gateway...';
 
       try {
+        if (isVirtual) {
+          const res = await NorwellApi.call('book_virtual_consultation', {
+            method: 'POST',
+            body: {
+              patient_name: document.getElementById('cl-name').value.trim(),
+              patient_email: document.getElementById('cl-email').value.trim(),
+              patient_phone: document.getElementById('cl-phone').value.trim(),
+              scheduled_at: document.getElementById('cl-datetime').value.replace('T', ' '),
+              reason: document.getElementById('cl-reason').value.trim() || 'Free Virtual Wellness Consultation'
+            }
+          });
+          if (!res.ok || res.data?.status !== 'success') {
+            throw new Error(res.data?.message || 'Unable to schedule virtual consultation.');
+          }
+          if (successEl) {
+            successEl.textContent = res.data.message || 'Your free virtual consultation is scheduled! Our doctor queue has received your booking.';
+            successEl.classList.remove('hidden');
+          }
+          document.getElementById('clinic-booking-form').reset();
+          setClinicVisitMode('VIRTUAL');
+          btn.disabled = false;
+          return;
+        }
+
         const fx = (window.NorwellCurrency && typeof NorwellCurrency.getFxRate === 'function') ? NorwellCurrency.getFxRate() : 4350;
         const usd = Number((250000 / (fx || 4350)).toFixed(4));
         const gwVal = document.querySelector('input[name="cl_gw"]:checked')?.value || 'iotech_momo';

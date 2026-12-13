@@ -3586,6 +3586,31 @@ function ensureVirtualVisitColumns(PDO $pdo): void {
     try { $pdo->exec("ALTER TABLE medical_appointments ADD COLUMN meeting_link VARCHAR(255) DEFAULT NULL"); } catch (Throwable $e) {}
 }
 
+if ($action === 'book_virtual_consultation' && $requestMethod === 'POST') {
+    ensureVirtualVisitColumns($pdo);
+    $patientName = trim($input['patient_name'] ?? '');
+    $patientPhone = trim($input['patient_phone'] ?? '');
+    $patientEmail = trim($input['patient_email'] ?? '');
+    $scheduledAt = trim($input['scheduled_at'] ?? '');
+    $reason = trim($input['reason'] ?? 'Free Virtual Wellness Consultation');
+
+    if ($patientName === '' || $patientPhone === '' || $scheduledAt === '') {
+        respond(['status' => 'error', 'message' => 'Name, phone/WhatsApp, and preferred date & time are required.'], 400);
+    }
+
+    $docRow = $pdo->query("SELECT id, name FROM users WHERE LOWER(role) = 'doctor' ORDER BY id ASC LIMIT 1")->fetch();
+    $doctorId = $docRow ? (int)$docRow['id'] : null;
+    $doctorName = $docRow ? $docRow['name'] : 'On-Duty Doctor';
+    $aptCode = 'APT-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+
+    $stmt = $pdo->prepare("INSERT INTO medical_appointments (appointment_code, patient_name, patient_phone, patient_email, doctor_id, doctor_name, scheduled_at, reason, consultation_fee_usd, payment_status, status, notes, booked_by, visit_type, meeting_link) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'FREE', 'SCHEDULED', 'Booked online (Free Virtual Consultation)', 'Public Clinic Portal', 'VIRTUAL', '')");
+    $stmt->execute([$aptCode, $patientName, $patientPhone, $patientEmail, $doctorId, $doctorName, $scheduledAt, $reason]);
+    $aptId = (int)$pdo->lastInsertId();
+
+    logTelemetry($pdo, 'CLINIC_APPOINTMENT', $patientName, null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Public FREE virtual consultation {$aptCode} booked with {$doctorName}", 'INFO', ['appointment_id' => $aptId, 'visit_type' => 'VIRTUAL', 'payment_status' => 'FREE']);
+    respond(['status' => 'success', 'appointment_code' => $aptCode, 'message' => "Free virtual consultation ({$aptCode}) scheduled with {$doctorName}."]);
+}
+
 if ($action === 'schedule_appointment' && $requestMethod === 'POST') {
     ensureVirtualVisitColumns($pdo);
     $user = getAuthenticatedUser($pdo);
