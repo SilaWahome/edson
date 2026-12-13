@@ -394,19 +394,18 @@
 
           <!-- Unified Fade-In Block (Triggered after names merge — NOT split into two parts) -->
           <div class="hero-welcome-fade space-y-5 text-center lg:text-left">
-            <p class="text-[10px] font-semibold tracking-[0.24em] uppercase text-zinc-500 dark:text-zinc-400">
-              Prucka Edson &bull; Speaker &bull; Entrepreneur &bull; Mentor
-            </p>
-
             <h1 class="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-zinc-950 dark:text-white leading-[1.08]"
               style="font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif;">
               YOUR journey to success starts here!
             </h1>
 
-            <!-- Single Unsplit Welcome Paragraph -->
-            <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed max-w-2xl mx-auto lg:mx-0">
-              Welcome! I am <strong class="text-zinc-950 dark:text-white font-semibold">Prucka Edson</strong>, a wellness entrepreneur, business leader and mentor. Having built a network of over <span class="text-zinc-950 dark:text-white font-medium">17,000 distributors across Africa</span> and mentored hundreds of achievers, I am passionate about helping people unlock their potential and build a life of purpose, prosperity and impact. Through practical training, proven business strategies and dedicated mentorship, I am here to equip you with the knowledge, skills and confidence to achieve your goals. <strong class="text-zinc-950 dark:text-white font-semibold">You bring the ambition, together, we build the future.</strong> Join me today and take the first step towards your next level of success.
-            </p>
+            <!-- Single Unsplit Welcome Paragraph with Realistic Typing Effect (height-reserved to prevent layout shift) -->
+            <div class="relative max-w-2xl mx-auto lg:mx-0">
+              <p aria-hidden="true" class="text-sm sm:text-base leading-relaxed opacity-0 select-none pointer-events-none">
+                Welcome! I am Prucka Edson, a wellness entrepreneur, business leader and mentor. Having built a network of over 17,000 distributors across Africa and mentored hundreds of achievers, I am passionate about helping people unlock their potential and build a life of purpose, prosperity and impact. Through practical training, proven business strategies and dedicated mentorship, I am here to equip you with the knowledge, skills and confidence to achieve your goals. You bring the ambition, together, we build the future. Join me today and take the first step towards your next level of success.
+              </p>
+              <p id="hero-typed-paragraph" class="absolute inset-0 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed"></p>
+            </div>
 
             <!-- Monochrome Metrics -->
             <div class="flex flex-wrap items-start justify-center lg:justify-start gap-8 pt-4 border-t border-zinc-200 dark:border-zinc-800">
@@ -2319,6 +2318,68 @@
       }
     }, { passive: true });
     syncThemeUi();
+
+    // Realistic Typing Effect for Hero Welcome Paragraph (starts right after Edson + Prucka merge)
+    (function startHeroParagraphTyping() {
+      const target = document.getElementById('hero-typed-paragraph');
+      if (!target) return;
+
+      const segments = [
+        { text: 'Welcome! I am ' },
+        { text: 'Prucka Edson', tag: 'strong', cls: 'text-zinc-950 dark:text-white font-semibold' },
+        { text: ', a wellness entrepreneur, business leader and mentor. Having built a network of over ' },
+        { text: '17,000 distributors across Africa', tag: 'span', cls: 'text-zinc-950 dark:text-white font-medium' },
+        { text: ' and mentored hundreds of achievers, I am passionate about helping people unlock their potential and build a life of purpose, prosperity and impact. Through practical training, proven business strategies and dedicated mentorship, I am here to equip you with the knowledge, skills and confidence to achieve your goals. ' },
+        { text: 'You bring the ambition, together, we build the future.', tag: 'strong', cls: 'text-zinc-950 dark:text-white font-semibold' },
+        { text: ' Join me today and take the first step towards your next level of success.' }
+      ];
+
+      const cursor = document.createElement('span');
+      cursor.className = 'inline-block w-[2px] h-[1.05em] align-middle ml-0.5 bg-zinc-950 dark:bg-white animate-pulse';
+      target.appendChild(cursor);
+
+      let segIdx = 0;
+      let charIdx = 0;
+      let currentNode = null;
+
+      function typeNext() {
+        if (segIdx >= segments.length) {
+          setTimeout(() => { cursor.style.opacity = '0'; }, 1800);
+          return;
+        }
+
+        const seg = segments[segIdx];
+        if (!currentNode) {
+          if (seg.tag) {
+            currentNode = document.createElement(seg.tag);
+            if (seg.cls) currentNode.className = seg.cls;
+            target.insertBefore(currentNode, cursor);
+          } else {
+            currentNode = document.createTextNode('');
+            target.insertBefore(currentNode, cursor);
+          }
+        }
+
+        const ch = seg.text[charIdx];
+        if (seg.tag) {
+          currentNode.textContent += ch;
+        } else {
+          currentNode.nodeValue += ch;
+        }
+        charIdx++;
+
+        if (charIdx >= seg.text.length) {
+          segIdx++;
+          charIdx = 0;
+          currentNode = null;
+        }
+
+        const delay = (ch === '.' || ch === '!') ? 110 : (ch === ',' ? 45 : 16);
+        setTimeout(typeNext, delay);
+      }
+
+      setTimeout(typeNext, 850);
+    })();
 
     // ================= 3. MAGICAL KENYA 5 STAGGERED VERTICAL CARDS =================
     const staggerCardsData = [
