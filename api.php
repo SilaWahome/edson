@@ -2479,7 +2479,8 @@ function buildStoreReminderHtml(PDO $pdo): string {
         $pCode = htmlspecialchars($p['code'] ?? '');
         $pBv = (int)($p['bv'] ?? 0);
         $pUsd = number_format((float)($p['price'] ?? 0), 2);
-        $pUgx = number_format((int)round((float)($p['price'] ?? 0) * 4350));
+        $fxEmail = getLatestUsdUgxRate(false);
+        $pUgx = number_format((int)round((float)($p['price'] ?? 0) * (float)($fxEmail['rate'] ?? 4350)));
         $stockNote = ((int)($p['stock_quantity'] ?? 0) > 0) ? ((int)$p['stock_quantity'] . ' in stock') : 'Available via Order Desk';
         $itemsHtml .= "<li style='margin-bottom:6px'><strong>{$pName}</strong> <span style='color:#64748b;font-size:12px'>({$pCode} • {$pBv} BV • UGX {$pUgx} / \${$pUsd} • {$stockNote})</span></li>";
     }
@@ -2627,13 +2628,25 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
 }
 
 function getLatestUsdUgxRate(bool $forceRefresh = false): array {
-    $fallback = defined('UGX_TO_USD_RATE') && UGX_TO_USD_RATE >= 4300 ? (float)UGX_TO_USD_RATE : 4350.0;
-    $cacheFile = __DIR__ . '/uploads/fx_usd_ugx.json';
     $today = date('Y-m-d');
+    $envRaw = function_exists('getEnvValue') ? trim((string)getEnvValue('UGX_TO_USD_RATE', '')) : '';
+    if ($envRaw !== '' && (float)$envRaw > 100) {
+        return [
+            'base' => 'USD',
+            'target' => 'UGX',
+            'rate' => round((float)$envRaw, 2),
+            'date' => $today,
+            'fetched_at' => date('Y-m-d H:i:s'),
+            'source' => 'env_config'
+        ];
+    }
+
+    $fallback = defined('UGX_TO_USD_RATE') && UGX_TO_USD_RATE > 100 ? (float)UGX_TO_USD_RATE : 4350.0;
+    $cacheFile = __DIR__ . '/uploads/fx_usd_ugx.json';
 
     if (!$forceRefresh && file_exists($cacheFile)) {
         $cached = json_decode(@file_get_contents($cacheFile) ?: '{}', true);
-        if (is_array($cached) && ($cached['date'] ?? '') === $today && !empty($cached['rate']) && (float)$cached['rate'] >= 4300) {
+        if (is_array($cached) && ($cached['date'] ?? '') === $today && !empty($cached['rate']) && (float)$cached['rate'] > 100) {
             return $cached;
         }
     }
@@ -2673,7 +2686,7 @@ function getLatestUsdUgxRate(bool $forceRefresh = false): array {
 
     if (file_exists($cacheFile)) {
         $cached = json_decode(@file_get_contents($cacheFile) ?: '{}', true);
-        if (is_array($cached) && !empty($cached['rate']) && (float)$cached['rate'] >= 4300) return $cached;
+        if (is_array($cached) && !empty($cached['rate']) && (float)$cached['rate'] > 100) return $cached;
     }
 
     return [
