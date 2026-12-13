@@ -396,12 +396,18 @@
               YOUR journey to success starts here!
             </h1>
 
-            <!-- Single Unsplit Welcome Paragraph with Realistic Typing Effect (height-reserved to prevent layout shift) -->
+            <!-- 3-Paragraph Welcome Message with Realistic Typing Effect (height-reserved to prevent layout shift) -->
             <div class="relative max-w-xl mx-auto lg:mx-0">
-              <p aria-hidden="true" class="text-sm sm:text-base leading-relaxed opacity-0 select-none pointer-events-none">
-                Welcome! I am Prucka Edson, a wellness entrepreneur, business leader and mentor. Having built a network of over 17,000 distributors across Africa and mentored hundreds of achievers, I am passionate about helping people unlock their potential and build a life of purpose, prosperity and impact. Through practical training, proven business strategies and dedicated mentorship, I am here to equip you with the knowledge, skills and confidence to achieve your goals. You bring the ambition, together, we build the future. Join me today and take the first step towards your next level of success.
-              </p>
-              <p id="hero-typed-paragraph" class="absolute inset-0 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed"></p>
+              <div aria-hidden="true" class="space-y-3 text-sm sm:text-base leading-relaxed opacity-0 select-none pointer-events-none">
+                <p>Welcome! I am Prucka Edson, a wellness entrepreneur, business leader and mentor. Having built a network of over 18,000 distributors across Africa and mentored hundreds of achievers, I am passionate about helping people unlock their potential and build a life of purpose, prosperity and impact.</p>
+                <p>Through practical training, proven business strategies and dedicated mentorship, I am here to equip you with the knowledge, skills and confidence to achieve your goals.</p>
+                <p>You bring the ambition, together, we build the future. Join me today and take the first step towards your next level of success.</p>
+              </div>
+              <div id="hero-typed-container" class="absolute inset-0 space-y-3 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                <p id="hero-typed-p1"></p>
+                <p id="hero-typed-p2"></p>
+                <p id="hero-typed-p3"></p>
+              </div>
             </div>
 
             <!-- Monochrome Metrics -->
@@ -582,38 +588,38 @@
         <!-- Left: Primary CTAs (Logo-Matched Clean Monochrome) -->
         <div class="lg:col-span-5 flex flex-wrap items-center justify-center lg:justify-start gap-2.5">
           <a href="./masterclasses.html"
-            class="px-5 py-3 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 font-bold text-xs tracking-wide shadow flex items-center gap-2 transition">
+            class="px-5 py-3 rounded-full bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 font-bold text-xs tracking-wide shadow flex items-center gap-2 transition">
             <span>Business &amp; Leadership Mentorship</span>
           </a>
           <a href="./shop.html"
-            class="px-5 py-3 rounded-full border border-zinc-700 hover:border-white text-white font-semibold text-xs tracking-wide transition">
+            class="px-5 py-3 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-900 dark:border-zinc-700 dark:hover:border-white dark:text-white font-semibold text-xs tracking-wide transition">
             <span>Health Products</span>
           </a>
           <a href="./clinic.html"
-            class="px-5 py-3 rounded-full border border-zinc-700 hover:border-white text-zinc-300 hover:text-white font-semibold text-xs tracking-wide transition">
+            class="px-5 py-3 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-700 hover:text-zinc-950 dark:border-zinc-700 dark:hover:border-white dark:text-zinc-300 dark:hover:text-white font-semibold text-xs tracking-wide transition">
             <span>Wellness Clinic</span>
           </a>
         </div>
 
-        <!-- Center: Magical Kenya "SCROLL DOWN" Vertical Pill -->
+        <!-- Center: Scroll Down Vertical Pill -->
         <div class="lg:col-span-2 flex justify-center">
           <a href="#credentials-bar"
-            class="flex flex-col items-center gap-1.5 text-white/80 hover:text-white transition group">
-            <div class="w-6 h-10 rounded-full border-2 border-white/60 flex items-start justify-center p-1.5">
-              <span class="w-1 h-2 rounded-full bg-white animate-bounce"></span>
+            class="flex flex-col items-center gap-1.5 text-zinc-700 hover:text-zinc-950 dark:text-white/80 dark:hover:text-white transition group">
+            <div class="w-6 h-10 rounded-full border-2 border-zinc-400 dark:border-white/60 flex items-start justify-center p-1.5">
+              <span class="w-1 h-2 rounded-full bg-zinc-950 dark:bg-white animate-bounce"></span>
             </div>
             <span class="text-[9px] font-bold uppercase tracking-[0.25em]">Scroll Down</span>
           </a>
         </div>
 
-        <!-- Right: Handwritten Script Tagline + Tilted Norwell Stamp (Magical Kenya Signature) -->
+        <!-- Right: Handwritten Script Tagline + Tilted Norland Stamp -->
         <div class="lg:col-span-5 flex items-center justify-center lg:justify-end gap-4">
-          <p class="font-script text-3xl sm:text-4xl text-white/95 tracking-wide drop-shadow">
+          <p class="font-script text-3xl sm:text-4xl text-zinc-950 dark:text-white/95 tracking-wide drop-shadow-sm">
             The Home of Mentorship
           </p>
-          <div class="mk-stamp px-3 py-2 rounded-lg bg-white/10 backdrop-blur-sm text-center">
-            <p class="text-[8px] font-black uppercase tracking-widest text-[#F7941E]">Norland</p>
-            <p class="text-xs font-black text-white">5★ DIAMOND</p>
+          <div class="mk-stamp px-3 py-2 rounded-lg bg-zinc-950/5 border border-zinc-300 dark:bg-white/10 dark:border-white/20 backdrop-blur-sm text-center">
+            <p class="text-[8px] font-black uppercase tracking-widest text-zinc-700 dark:text-[#F7941E]">Norland</p>
+            <p class="text-xs font-black text-zinc-950 dark:text-white">5★ DIAMOND</p>
           </div>
         </div>
 
@@ -2329,44 +2335,79 @@
     }, { passive: true });
     syncThemeUi();
 
-    // Realistic Typing Effect for Hero Welcome Paragraph (starts right after Edson + Prucka merge)
+    // Realistic Typing Effect for 3-Paragraph Hero Welcome Message
     (function startHeroParagraphTyping() {
-      const target = document.getElementById('hero-typed-paragraph');
-      if (!target) return;
+      const p1 = document.getElementById('hero-typed-p1');
+      const p2 = document.getElementById('hero-typed-p2');
+      const p3 = document.getElementById('hero-typed-p3');
+      if (!p1 || !p2 || !p3) return;
 
-      const segments = [
-        { text: 'Welcome! I am ' },
-        { text: 'Prucka Edson', tag: 'strong', cls: 'text-zinc-950 dark:text-white font-semibold' },
-        { text: ', a wellness entrepreneur, business leader and mentor. Having built a network of over ' },
-        { text: '17,000 distributors across Africa', tag: 'span', cls: 'text-zinc-950 dark:text-white font-medium' },
-        { text: ' and mentored hundreds of achievers, I am passionate about helping people unlock their potential and build a life of purpose, prosperity and impact. Through practical training, proven business strategies and dedicated mentorship, I am here to equip you with the knowledge, skills and confidence to achieve your goals. ' },
-        { text: 'You bring the ambition, together, we build the future.', tag: 'strong', cls: 'text-zinc-950 dark:text-white font-semibold' },
-        { text: ' Join me today and take the first step towards your next level of success.' }
+      const paragraphs = [
+        {
+          el: p1,
+          segments: [
+            { text: 'Welcome! I am ' },
+            { text: 'Prucka Edson', tag: 'strong', cls: 'text-zinc-950 dark:text-white font-semibold' },
+            { text: ', a wellness entrepreneur, business leader and mentor. Having built a network of over ' },
+            { text: '18,000 distributors across Africa', tag: 'span', cls: 'text-zinc-950 dark:text-white font-medium' },
+            { text: ' and mentored hundreds of achievers, I am passionate about helping people unlock their potential and build a life of purpose, prosperity and impact.' }
+          ]
+        },
+        {
+          el: p2,
+          segments: [
+            { text: 'Through practical training, proven business strategies and dedicated mentorship, I am here to equip you with the knowledge, skills and confidence to achieve your goals.' }
+          ]
+        },
+        {
+          el: p3,
+          segments: [
+            { text: 'You bring the ambition, together, we build the future.', tag: 'strong', cls: 'text-zinc-950 dark:text-white font-semibold' },
+            { text: ' Join me today and take the first step towards your next level of success.' }
+          ]
+        }
       ];
 
       const cursor = document.createElement('span');
       cursor.className = 'inline-block w-[2px] h-[1.05em] align-middle ml-0.5 bg-zinc-950 dark:bg-white animate-pulse';
-      target.appendChild(cursor);
 
+      let pIdx = 0;
       let segIdx = 0;
       let charIdx = 0;
       let currentNode = null;
 
+      paragraphs[0].el.appendChild(cursor);
+
       function typeNext() {
-        if (segIdx >= segments.length) {
+        if (pIdx >= paragraphs.length) {
           setTimeout(() => { cursor.style.opacity = '0'; }, 1800);
           return;
         }
 
-        const seg = segments[segIdx];
+        const para = paragraphs[pIdx];
+        if (segIdx >= para.segments.length) {
+          pIdx++;
+          segIdx = 0;
+          charIdx = 0;
+          currentNode = null;
+          if (pIdx < paragraphs.length) {
+            paragraphs[pIdx].el.appendChild(cursor);
+            setTimeout(typeNext, 220);
+          } else {
+            setTimeout(() => { cursor.style.opacity = '0'; }, 1800);
+          }
+          return;
+        }
+
+        const seg = para.segments[segIdx];
         if (!currentNode) {
           if (seg.tag) {
             currentNode = document.createElement(seg.tag);
             if (seg.cls) currentNode.className = seg.cls;
-            target.insertBefore(currentNode, cursor);
+            para.el.insertBefore(currentNode, cursor);
           } else {
             currentNode = document.createTextNode('');
-            target.insertBefore(currentNode, cursor);
+            para.el.insertBefore(currentNode, cursor);
           }
         }
 
@@ -2388,7 +2429,7 @@
         setTimeout(typeNext, delay);
       }
 
-      setTimeout(typeNext, 850);
+      setTimeout(typeNext, 750);
     })();
 
     // ================= 3. MAGICAL KENYA 5 STAGGERED VERTICAL CARDS =================
