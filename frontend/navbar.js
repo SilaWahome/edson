@@ -108,7 +108,7 @@
                 </div>
               </div>
             </div>
-            <a href="./about.html" class="${linkCls(isActive('about.html'))}">About</a>
+            <a href="./about.html" class="${linkCls(isActive('about.html'))}">About Me</a>
             <a href="./shop.html" class="${linkCls(isActive('shop.html'))}">Wellness Shop</a>
             <a href="./clinic.html" class="${linkCls(isActive('clinic.html'))}">Wellness Clinic</a>
             <a href="./index.html#global" class="hover:text-zinc-950 dark:hover:text-white transition">Chapters</a>
@@ -140,7 +140,7 @@
           <a href="./masterclasses.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">Masterclasses</a>
           <a href="./blog.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">Blog</a>
           <div class="border-t border-zinc-200 dark:border-zinc-800 my-2"></div>
-          <a href="./about.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">About</a>
+          <a href="./about.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">About Me</a>
           <a href="./shop.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">Wellness Shop</a>
           <a href="./clinic.html" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">Wellness Clinic</a>
           <a href="./index.html#global" class="block px-2 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5">Chapters</a>
