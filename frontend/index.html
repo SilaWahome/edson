@@ -269,7 +269,7 @@
 
   <!-- ================= EXECUTIVE EDITORIAL HERO (LOGO-MATCHED MONOCHROME) ================= -->
   <section id="hero-section"
-    class="relative text-white min-h-[90vh] pt-28 pb-16 lg:pt-32 lg:pb-20 overflow-hidden flex flex-col justify-between bg-[#09090b]">
+    class="relative text-white min-h-screen pt-14 sm:pt-16 pb-16 overflow-hidden flex flex-col justify-between bg-[#09090b]">
 
     <!-- Subtle Architectural Dark Vignette -->
     <div class="absolute inset-0 pointer-events-none overflow-hidden">
@@ -279,41 +279,37 @@
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full my-auto">
 
-      <!-- Centered Subtitle + Bold Headline (Reference Composition) -->
-      <div class="text-center max-w-4xl mx-auto mb-4 sm:mb-6">
-        <p class="text-[11px] sm:text-xs font-medium tracking-[0.22em] uppercase text-zinc-400 mb-3">
-          Prucka Edson &bull; Speaker &bull; Entrepreneur &bull; Mentor
-        </p>
-        <h1 class="text-3xl sm:text-5xl lg:text-[3.5rem] font-semibold tracking-tight text-white leading-[1.1]" style="font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif;">
-          YOUR journey to success starts here!
-        </h1>
-      </div>
-
-      <!-- ===== CENTERED CUTOUT PORTRAIT IN FRONT OF METALLIC-FADE "Edson Prucka" + FLANKING EDITORIAL COLUMNS ===== -->
-      <div class="relative pt-2 sm:pt-4 pb-2">
+      <!-- ===== FULL-HEIGHT PORTRAIT STAGE FROM TOP EDGE OF NAVBAR ===== -->
+      <div class="relative">
         <!-- Giant Metallic-Fade "Edson Prucka" Typography BEHIND Portrait -->
-        <div class="hidden sm:flex items-center justify-center absolute inset-x-0 top-4 sm:top-6 z-10 pointer-events-none select-none overflow-hidden">
+        <div class="hidden sm:flex items-center justify-center absolute inset-x-0 top-[14%] lg:top-[16%] z-10 pointer-events-none select-none overflow-hidden">
           <div class="flex flex-nowrap whitespace-nowrap items-baseline justify-center gap-x-6 lg:gap-x-10" style="font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif; letter-spacing: -0.045em;">
             <span id="kinetic-edson"
-              class="kinetic-word text-[clamp(4rem,13.5vw,11.5rem)] font-bold leading-[0.85] bg-gradient-to-b from-white via-zinc-300 to-transparent bg-clip-text text-transparent">
+              class="kinetic-word text-[clamp(4.2rem,14vw,12rem)] font-bold leading-[0.85] bg-gradient-to-b from-white via-zinc-300 to-transparent bg-clip-text text-transparent">
               Edson
             </span>
             <span id="kinetic-prucka"
-              class="kinetic-word text-[clamp(4rem,13.5vw,11.5rem)] font-bold leading-[0.85] bg-gradient-to-b from-white via-zinc-300 to-transparent bg-clip-text text-transparent">
+              class="kinetic-word text-[clamp(4.2rem,14vw,12rem)] font-bold leading-[0.85] bg-gradient-to-b from-white via-zinc-300 to-transparent bg-clip-text text-transparent">
               Prucka
             </span>
           </div>
         </div>
 
-        <!-- 3-Column Editorial Stage: Left Bio & Stats | Center Portrait | Right Mission & CTA -->
-        <div class="relative z-20 grid grid-cols-1 lg:grid-cols-12 items-end gap-6 lg:gap-4 pt-2 sm:pt-4">
+        <!-- 3-Column Editorial Stage: Left Headline & Bio | Center Full-Height Portrait | Right Mission & CTA -->
+        <div class="relative z-20 grid grid-cols-1 lg:grid-cols-12 items-end gap-6 lg:gap-4">
 
-          <!-- Left Column: Welcome & Key Metrics -->
-          <div class="lg:col-span-3 order-2 lg:order-1 space-y-6 pb-6">
+          <!-- Left Column: Repositioned Headline, Welcome & Key Metrics -->
+          <div class="lg:col-span-3 order-2 lg:order-1 space-y-4 pb-6">
+            <p class="text-[10px] font-semibold tracking-[0.22em] uppercase text-zinc-400">
+              Prucka Edson &bull; Speaker &bull; Mentor
+            </p>
+            <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white leading-[1.12]" style="font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif;">
+              YOUR journey to success starts here!
+            </h1>
             <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-sm">
               Welcome! I am <strong class="text-white font-semibold">Prucka Edson</strong>, a wellness entrepreneur, business leader and mentor. Having built a network of over <span class="text-white">17,000 distributors across Africa</span> and mentored hundreds of achievers, I help people unlock purpose, prosperity and impact.
             </p>
-            <div class="flex items-start gap-6 pt-2 border-t border-zinc-800">
+            <div class="flex items-start gap-6 pt-3 border-t border-zinc-800">
               <div>
                 <p id="hero-graph-count" class="text-2xl sm:text-3xl font-semibold text-white tabular-nums" style="font-family: 'DM Sans', sans-serif;">18,000+</p>
                 <p class="text-[11px] text-zinc-400 mt-0.5">Distributors Across Africa</p>
@@ -325,12 +321,12 @@
             </div>
           </div>
 
-          <!-- Center Column: Large Cutout Portrait Standing in Front of Typography -->
+          <!-- Center Column: Dominant Full-Height Cutout Portrait from Navbar Top Edge -->
           <div class="lg:col-span-6 order-1 lg:order-2 flex justify-center">
-            <div class="relative w-[340px] sm:w-[440px] lg:w-[520px] h-[440px] sm:h-[540px] lg:h-[620px] flex items-end justify-center">
+            <div class="relative w-full max-w-[460px] sm:max-w-[540px] lg:max-w-[620px] h-[68vh] sm:h-[78vh] lg:h-[85vh] min-h-[460px] max-h-[820px] flex items-end justify-center">
               <img src="./hero-main.png" alt="Edson Prucka — Official Portrait"
                 class="w-full h-full object-contain object-bottom drop-shadow-[0_28px_56px_rgba(0,0,0,0.92)]"
-                style="-webkit-mask-image: linear-gradient(to bottom, black 82%, transparent 100%); mask-image: linear-gradient(to bottom, black 82%, transparent 100%);" />
+                style="-webkit-mask-image: linear-gradient(to bottom, black 84%, transparent 100%); mask-image: linear-gradient(to bottom, black 84%, transparent 100%);" />
             </div>
           </div>
 
