@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+  <title>About Edson Prucka | Speaker • Entrepreneur • Mentor</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    (function () {
+      const saved = localStorage.getItem('norwell_theme') || 'dark';
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    })();
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"DM Sans"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+
+<body class="bg-white text-zinc-950 dark:bg-[#09090b] dark:text-zinc-100 font-sans antialiased overflow-x-hidden transition-colors duration-300">
+
+  <!-- ================= MONOCHROME NAVIGATION BAR ================= -->
+  <header id="main-navbar"
+    class="fixed top-0 inset-x-0 z-40 bg-white/85 dark:bg-[#09090b]/85 backdrop-blur-md border-b border-zinc-200 dark:border-white/10 transition-colors duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+
+      <a href="./index.html" class="flex items-center gap-2.5 group">
+        <img src="./logo-white.png" alt="Edson Prucka Logo" class="h-8 w-auto object-contain hidden dark:block" />
+        <img src="./logo.png" alt="Edson Prucka Logo" class="h-8 w-auto object-contain block dark:hidden" />
+        <div class="flex flex-col">
+          <span class="text-sm font-bold tracking-wider text-zinc-950 dark:text-white uppercase leading-tight">EDSON PRUCKA</span>
+          <span class="text-[8px] font-medium tracking-[0.22em] text-zinc-500 dark:text-zinc-400 uppercase">Speaker &bull; Entrepreneur &bull; Mentor</span>
+        </div>
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-6 text-xs font-medium text-zinc-600 dark:text-zinc-300/85">
+        <div class="relative group">
+          <button type="button" class="inline-flex items-center gap-1.5 hover:text-zinc-950 dark:hover:text-white transition py-2">
+            <span>Growth Centre</span>
+            <i class="fas fa-chevron-down text-[9px] opacity-70"></i>
+          </button>
+          <div class="hidden group-hover:block absolute left-0 top-full pt-1.5 w-52 z-50">
+            <div class="rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 shadow-xl py-1.5">
+              <a href="./index.html#mentorship" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
+                <span>Mentorship</span><span class="text-[10px] text-zinc-400">Pillars</span>
+              </a>
+              <a href="./masterclasses.html" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
+                <span>Masterclasses</span><span class="text-[10px] text-zinc-400">48+ Sessions</span>
+              </a>
+              <a href="./blog.html" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
+                <span>Blog</span><span class="text-[10px] text-zinc-400">Insights</span>
+              </a>
+            </div>
+          </div>
+        </div>
+        <a href="./about.html" class="font-semibold text-zinc-950 dark:text-white">About</a>
+        <a href="./shop.html" class="hover:text-zinc-950 dark:hover:text-white transition">Wellness Shop</a>
+        <a href="./clinic.html" class="hover:text-zinc-950 dark:hover:text-white transition">Wellness Clinic</a>
+        <a href="./index.html#global" class="hover:text-zinc-950 dark:hover:text-white transition">Chapters</a>
+        <a href="./gallery.html" class="hover:text-zinc-950 dark:hover:text-white transition">Gallery</a>
+        <a href="./contact.html" class="hover:text-zinc-950 dark:hover:text-white transition">Contact</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button id="theme-toggle-btn" type="button" onclick="toggleSiteTheme()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border border-zinc-300 text-zinc-700 hover:border-zinc-900 dark:border-white/15 dark:text-zinc-300 dark:hover:border-white/40 transition">
+          <i id="theme-toggle-icon" class="fas fa-sun text-[10px]"></i>
+          <span id="theme-toggle-label" class="hidden sm:inline">Light</span>
+        </button>
+        <a href="./login.html"
+          class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white/10 dark:hover:bg-white/20 border border-zinc-950 dark:border-white/15 text-[11px] font-semibold tracking-wide transition">
+          <span>Portal</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= EDITORIAL ABOUT HERO ================= -->
+  <main class="pt-28 pb-20">
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+
+        <div class="lg:col-span-7 space-y-6">
+          <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">
+            About Edson Prucka
+          </p>
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-zinc-950 dark:text-white leading-[1.06]">
+            Empowering Purpose, Wellness &amp; Leadership Across Africa.
+          </h1>
+          <div class="space-y-4 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed max-w-2xl">
+            <p>
+              Welcome! I am <strong class="text-zinc-950 dark:text-white">Prucka Edson</strong>, a wellness entrepreneur, business leader, and mentor dedicated to helping everyday individuals transform ambition into measurable impact.
+            </p>
+            <p>
+              Recognised as the <strong class="text-zinc-950 dark:text-white">1st Blue Diamond Leader in East Africa</strong> and a multiple-time award winner, I have built a thriving network of over <strong class="text-zinc-950 dark:text-white">18,000 distributors across Africa</strong> in different chapters — spanning Kenya, Uganda, Tanzania, Rwanda, South Sudan, and Zambia.
+            </p>
+            <p>
+              Through practical training, proven business strategies, and dedicated mentorship, my mission is to equip you with the knowledge, skills, and confidence to achieve your health and financial goals.
+            </p>
+          </div>
+
+          <!-- Key Metrics -->
+          <div class="grid grid-cols-3 gap-6 pt-6 border-t border-zinc-200 dark:border-zinc-800 max-w-xl">
+            <div>
+              <p class="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white">18,000+</p>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Distributors Across Africa</p>
+            </div>
+            <div>
+              <p class="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white">1st</p>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Blue Diamond in East Africa</p>
+            </div>
+            <div>
+              <p class="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white">6+</p>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Active Country Chapters</p>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <a href="./login.html?mode=signup"
+              class="px-6 py-3.5 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-950 text-xs font-bold tracking-wide transition">
+              Start My Success Journey
+            </a>
+            <a href="./login.html"
+              class="px-6 py-3.5 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-900 dark:border-zinc-700 dark:hover:border-white dark:text-white text-xs font-semibold tracking-wide transition">
+              Continue My Journey
+            </a>
+            <a href="./contact.html"
+              class="px-6 py-3.5 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-700 hover:text-zinc-950 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-white text-xs font-semibold tracking-wide transition">
+              Contact Office
+            </a>
+          </div>
+        </div>
+
+        <!-- Portrait -->
+        <div class="lg:col-span-5 flex justify-center lg:justify-end">
+          <div class="relative w-full max-w-[460px] h-[540px] sm:h-[640px] rounded-3xl bg-zinc-100 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 overflow-hidden flex items-end justify-center">
+            <div class="absolute inset-x-0 top-8 text-center pointer-events-none select-none">
+              <span class="block text-6xl sm:text-7xl font-extrabold uppercase tracking-tighter text-zinc-200 dark:text-white/10 leading-none">EDSON</span>
+              <span class="block text-6xl sm:text-7xl font-extrabold uppercase tracking-tighter text-zinc-300/80 dark:text-white/15 leading-none">PRUCKA</span>
+            </div>
+            <img src="./hero-main.png" alt="Edson Prucka Portrait" class="relative z-10 w-full h-[92%] object-contain object-bottom" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CORE PILLARS ================= -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-24">
+      <div class="border-t border-zinc-200 dark:border-zinc-800 pt-16">
+        <div class="max-w-2xl mb-10">
+          <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-500 dark:text-zinc-400">Philosophy &amp; Ecosystem</p>
+          <h2 class="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white mt-2">Four Pillars Driving Every Chapter</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div class="p-6 rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 space-y-3">
+            <i class="fas fa-chess-king text-lg text-zinc-950 dark:text-white"></i>
+            <h3 class="text-base font-bold text-zinc-950 dark:text-white">Leadership Mentorship</h3>
+            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Structured weekly coaching and executive masterclasses designed to turn new members into self-reliant chapter leaders.
+            </p>
+          </div>
+          <div class="p-6 rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 space-y-3">
+            <i class="fas fa-heart-pulse text-lg text-zinc-950 dark:text-white"></i>
+            <h3 class="text-base font-bold text-zinc-950 dark:text-white">Cellular Wellness</h3>
+            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Supporting thousands of households to achieve their health and preventive wellness goals through Norland formulations and clinic care.
+            </p>
+          </div>
+          <div class="p-6 rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 space-y-3">
+            <i class="fas fa-chart-line text-lg text-zinc-950 dark:text-white"></i>
+            <h3 class="text-base font-bold text-zinc-950 dark:text-white">Business Acceleration</h3>
+            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Repeatable sales frameworks, binary team mentorship, and transparent digital tracking for sustainable distributor growth.
+            </p>
+          </div>
+          <div class="p-6 rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 space-y-3">
+            <i class="fas fa-globe-africa text-lg text-zinc-950 dark:text-white"></i>
+            <h3 class="text-base font-bold text-zinc-950 dark:text-white">Pan-African Chapters</h3>
+            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              A connected community of 18,000+ entrepreneurs collaborating across East, Central, and Southern Africa.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#050507] py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+      <p>&copy; <span id="yr"></span> Edson Prucka. All rights reserved.</p>
+      <div class="flex items-center gap-5">
+        <a href="./index.html" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+        <a href="./about.html" class="hover:text-zinc-950 dark:hover:text-white transition">About</a>
+        <a href="./contact.html" class="hover:text-zinc-950 dark:hover:text-white transition">Contact</a>
+        <a href="./login.html?mode=signup" class="hover:text-zinc-950 dark:hover:text-white transition">Sign Up</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('yr').textContent = new Date().getFullYear();
+    function syncThemeUi() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const icon = document.getElementById('theme-toggle-icon');
+      const label = document.getElementById('theme-toggle-label');
+      if (icon) icon.className = isDark ? 'fas fa-sun text-[10px]' : 'fas fa-moon text-[10px]';
+      if (label) label.textContent = isDark ? 'Light' : 'Dark';
+    }
+    function toggleSiteTheme() {
+      const nextDark = !document.documentElement.classList.contains('dark');
+      document.documentElement.classList.toggle('dark', nextDark);
+      localStorage.setItem('norwell_theme', nextDark ? 'dark' : 'light');
+      syncThemeUi();
+    }
+    syncThemeUi();
+  </script>
+</body>
+</html>

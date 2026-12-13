@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+  <title>Contact Edson Prucka | Office, Email &amp; Sign Up</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    (function () {
+      const saved = localStorage.getItem('norwell_theme') || 'dark';
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    })();
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"DM Sans"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+
+<body class="bg-white text-zinc-950 dark:bg-[#09090b] dark:text-zinc-100 font-sans antialiased overflow-x-hidden transition-colors duration-300">
+
+  <!-- ================= MONOCHROME NAVIGATION BAR ================= -->
+  <header id="main-navbar"
+    class="fixed top-0 inset-x-0 z-40 bg-white/85 dark:bg-[#09090b]/85 backdrop-blur-md border-b border-zinc-200 dark:border-white/10 transition-colors duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+
+      <a href="./index.html" class="flex items-center gap-2.5 group">
+        <img src="./logo-white.png" alt="Edson Prucka Logo" class="h-8 w-auto object-contain hidden dark:block" />
+        <img src="./logo.png" alt="Edson Prucka Logo" class="h-8 w-auto object-contain block dark:hidden" />
+        <div class="flex flex-col">
+          <span class="text-sm font-bold tracking-wider text-zinc-950 dark:text-white uppercase leading-tight">EDSON PRUCKA</span>
+          <span class="text-[8px] font-medium tracking-[0.22em] text-zinc-500 dark:text-zinc-400 uppercase">Speaker &bull; Entrepreneur &bull; Mentor</span>
+        </div>
+      </a>
+
+      <nav class="hidden lg:flex items-center gap-6 text-xs font-medium text-zinc-600 dark:text-zinc-300/85">
+        <div class="relative group">
+          <button type="button" class="inline-flex items-center gap-1.5 hover:text-zinc-950 dark:hover:text-white transition py-2">
+            <span>Growth Centre</span>
+            <i class="fas fa-chevron-down text-[9px] opacity-70"></i>
+          </button>
+          <div class="hidden group-hover:block absolute left-0 top-full pt-1.5 w-52 z-50">
+            <div class="rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 shadow-xl py-1.5">
+              <a href="./index.html#mentorship" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
+                <span>Mentorship</span><span class="text-[10px] text-zinc-400">Pillars</span>
+              </a>
+              <a href="./masterclasses.html" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
+                <span>Masterclasses</span><span class="text-[10px] text-zinc-400">48+ Sessions</span>
+              </a>
+              <a href="./blog.html" class="flex items-center justify-between px-4 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
+                <span>Blog</span><span class="text-[10px] text-zinc-400">Insights</span>
+              </a>
+            </div>
+          </div>
+        </div>
+        <a href="./about.html" class="hover:text-zinc-950 dark:hover:text-white transition">About</a>
+        <a href="./shop.html" class="hover:text-zinc-950 dark:hover:text-white transition">Wellness Shop</a>
+        <a href="./clinic.html" class="hover:text-zinc-950 dark:hover:text-white transition">Wellness Clinic</a>
+        <a href="./index.html#global" class="hover:text-zinc-950 dark:hover:text-white transition">Chapters</a>
+        <a href="./gallery.html" class="hover:text-zinc-950 dark:hover:text-white transition">Gallery</a>
+        <a href="./contact.html" class="font-semibold text-zinc-950 dark:text-white">Contact</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button id="theme-toggle-btn" type="button" onclick="toggleSiteTheme()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border border-zinc-300 text-zinc-700 hover:border-zinc-900 dark:border-white/15 dark:text-zinc-300 dark:hover:border-white/40 transition">
+          <i id="theme-toggle-icon" class="fas fa-sun text-[10px]"></i>
+          <span id="theme-toggle-label" class="hidden sm:inline">Light</span>
+        </button>
+        <a href="./login.html"
+          class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white/10 dark:hover:bg-white/20 border border-zinc-950 dark:border-white/15 text-[11px] font-semibold tracking-wide transition">
+          <span>Portal</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="pt-28 pb-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="max-w-2xl mb-12">
+      <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Get In Touch</p>
+      <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-zinc-950 dark:text-white mt-2">
+        Contact Our Kampala Office &amp; Mentorship Desk
+      </h1>
+      <p class="text-sm sm:text-base text-zinc-600 dark:text-zinc-300 mt-4 leading-relaxed">
+        Reach out for leadership mentorship, speaking engagements, wellness consultations, or distributor onboarding. Ready to begin right away?
+        <a href="./login.html?mode=signup" class="font-semibold text-zinc-950 dark:text-white underline underline-offset-4">Create your account on Sign Up</a>
+        or
+        <a href="./login.html" class="font-semibold text-zinc-950 dark:text-white underline underline-offset-4">sign in to continue your journey</a>.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+
+      <!-- Left: Official Office Details + Sign Up Backlinks -->
+      <div class="lg:col-span-5 space-y-6">
+        <div class="p-6 sm:p-8 rounded-3xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 space-y-6">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">Official Email</p>
+            <a href="mailto:info@edsonprucka.com"
+              class="mt-1 inline-flex items-center gap-2 text-lg font-bold text-zinc-950 dark:text-white hover:underline underline-offset-4">
+              <i class="fas fa-envelope text-sm"></i>
+              <span>info@edsonprucka.com</span>
+            </a>
+          </div>
+
+          <div class="border-t border-zinc-200 dark:border-zinc-800 pt-5">
+            <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">Office Location</p>
+            <p class="mt-1 text-base font-semibold text-zinc-950 dark:text-white flex items-start gap-2.5">
+              <i class="fas fa-location-dot text-sm mt-1"></i>
+              <span>Cham Towers, LEVEL 1, ROOM 159, Kampala Road</span>
+            </p>
+          </div>
+
+          <div class="border-t border-zinc-200 dark:border-zinc-800 pt-5">
+            <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">Phone</p>
+            <p class="mt-1 text-base font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-2.5">
+              <i class="fas fa-phone text-sm"></i>
+              <span>TBD</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Sign Up & Platform Backlinks Card -->
+        <div class="p-6 sm:p-8 rounded-3xl bg-zinc-950 text-white dark:bg-[#141417] border border-zinc-900 dark:border-zinc-800 space-y-4">
+          <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">Quick Start &amp; Sign Up</p>
+          <h2 class="text-xl font-bold leading-snug">Join 18,000+ Distributors Across Africa</h2>
+          <p class="text-xs text-zinc-300 leading-relaxed">
+            Whether you are exploring new business opportunities or connecting an existing Norland ID, register in two quick steps.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <a href="./login.html?mode=signup"
+              class="px-5 py-3 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold tracking-wide transition">
+              Sign Up — Start My Journey
+            </a>
+            <a href="./login.html"
+              class="px-5 py-3 rounded-full border border-zinc-700 hover:border-white text-white text-xs font-semibold tracking-wide transition">
+              Sign In to Portal
+            </a>
+          </div>
+          <div class="pt-4 border-t border-zinc-800 flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-zinc-400">
+            <a href="./shop.html" class="hover:text-white underline underline-offset-4">Wellness Shop</a>
+            <a href="./clinic.html" class="hover:text-white underline underline-offset-4">Wellness Clinic</a>
+            <a href="./masterclasses.html" class="hover:text-white underline underline-offset-4">Masterclasses</a>
+            <a href="./blog.html" class="hover:text-white underline underline-offset-4">Blog</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Direct Message Form -->
+      <div class="lg:col-span-7">
+        <form id="contact-form" class="p-6 sm:p-8 rounded-3xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 space-y-5">
+          <div>
+            <h2 class="text-xl font-bold text-zinc-950 dark:text-white">Send a Direct Message</h2>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Messages are routed to <span class="font-medium text-zinc-950 dark:text-white">info@edsonprucka.com</span>.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="c-name" class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Full Name</label>
+              <input id="c-name" type="text" required placeholder="Your full name"
+                class="w-full rounded-xl bg-white dark:bg-[#09090b] border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm text-zinc-950 dark:text-white focus:outline-none focus:border-zinc-950 dark:focus:border-white" />
+            </div>
+            <div>
+              <label for="c-email" class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Email Address</label>
+              <input id="c-email" type="email" required placeholder="you@example.com"
+                class="w-full rounded-xl bg-white dark:bg-[#09090b] border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm text-zinc-950 dark:text-white focus:outline-none focus:border-zinc-950 dark:focus:border-white" />
+            </div>
+          </div>
+
+          <div>
+            <label for="c-topic" class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Inquiry Topic</label>
+            <select id="c-topic"
+              class="w-full rounded-xl bg-white dark:bg-[#09090b] border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm text-zinc-950 dark:text-white focus:outline-none focus:border-zinc-950 dark:focus:border-white">
+              <option value="Distributor Sign Up &amp; Onboarding">Distributor Sign Up &amp; Onboarding</option>
+              <option value="Business &amp; Leadership Mentorship">Business &amp; Leadership Mentorship</option>
+              <option value="Wellness Products &amp; Clinic">Wellness Products &amp; Clinic</option>
+              <option value="Keynote Speaking &amp; Media">Keynote Speaking &amp; Media</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="c-message" class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Message</label>
+            <textarea id="c-message" rows="5" required placeholder="How can our team help you?"
+              class="w-full rounded-xl bg-white dark:bg-[#09090b] border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm text-zinc-950 dark:text-white focus:outline-none focus:border-zinc-950 dark:focus:border-white"></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-4 pt-1">
+            <button type="submit"
+              class="px-7 py-3.5 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-950 text-xs font-bold tracking-wide transition">
+              Send Message
+            </button>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+              New distributor? <a href="./login.html?mode=signup" class="font-semibold text-zinc-950 dark:text-white underline underline-offset-4">Sign up here</a>
+            </p>
+          </div>
+          <p id="contact-status" class="hidden text-xs font-semibold text-emerald-600 dark:text-emerald-400"></p>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer class="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#050507] py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+      <p>&copy; <span id="yr"></span> Edson Prucka. Cham Towers, Level 1, Room 159, Kampala Road.</p>
+      <div class="flex items-center gap-5">
+        <a href="./index.html" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+        <a href="./about.html" class="hover:text-zinc-950 dark:hover:text-white transition">About</a>
+        <a href="./contact.html" class="hover:text-zinc-950 dark:hover:text-white transition">Contact</a>
+        <a href="./login.html?mode=signup" class="hover:text-zinc-950 dark:hover:text-white transition">Sign Up</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('yr').textContent = new Date().getFullYear();
+    function syncThemeUi() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const icon = document.getElementById('theme-toggle-icon');
+      const label = document.getElementById('theme-toggle-label');
+      if (icon) icon.className = isDark ? 'fas fa-sun text-[10px]' : 'fas fa-moon text-[10px]';
+      if (label) label.textContent = isDark ? 'Light' : 'Dark';
+    }
+    function toggleSiteTheme() {
+      const nextDark = !document.documentElement.classList.contains('dark');
+      document.documentElement.classList.toggle('dark', nextDark);
+      localStorage.setItem('norwell_theme', nextDark ? 'dark' : 'light');
+      syncThemeUi();
+    }
+    syncThemeUi();
+
+    document.getElementById('contact-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const name = document.getElementById('c-name').value.trim();
+      const email = document.getElementById('c-email').value.trim();
+      const topic = document.getElementById('c-topic').value;
+      const msg = document.getElementById('c-message').value.trim();
+      const subject = encodeURIComponent(`[Website Inquiry] ${topic} — ${name}`);
+      const body = encodeURIComponent(`From: ${name} (${email})\nTopic: ${topic}\n\n${msg}`);
+      const status = document.getElementById('contact-status');
+      status.textContent = 'Opening your email client to send to info@edsonprucka.com...';
+      status.classList.remove('hidden');
+      window.location.href = `mailto:info@edsonprucka.com?subject=${subject}&body=${body}`;
+    });
+  </script>
+</body>
+</html>
