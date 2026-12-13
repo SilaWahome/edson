@@ -118,21 +118,28 @@
           const hasProduct = Boolean(t.product_code || t.product_name);
           const productHref = t.product_code ? `./product.html?code=${encodeURIComponent(t.product_code)}` : './shop.html';
           const productLabel = t.product_name || t.product_code || 'Explore Wellness Product';
+          const imgUrl = resolveImg(t.image_url);
           return `
-            <article class="rounded-3xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 p-6 sm:p-8 flex flex-col justify-between gap-6">
-              <div class="space-y-5">
-                <div class="flex items-center gap-4">
-                  <img src="${esc(resolveImg(t.image_url))}" alt="${esc(t.person_name)}"
-                    class="w-16 h-16 rounded-2xl object-cover object-top border border-zinc-200 dark:border-zinc-700 flex-shrink-0" />
+            <article class="rounded-3xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 overflow-hidden flex flex-col justify-between">
+              <div>
+                <button type="button" onclick="openTmLightbox('${esc(imgUrl)}', '${esc(t.person_name)}')"
+                  class="w-full h-72 sm:h-80 bg-zinc-100 dark:bg-zinc-900 overflow-hidden block group relative focus:outline-none">
+                  <img src="${esc(imgUrl)}" alt="${esc(t.person_name)}"
+                    class="w-full h-full object-cover object-top group-hover:scale-105 transition duration-500" />
+                  <span class="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-zinc-950/75 text-white text-[10px] font-semibold backdrop-blur-sm opacity-85 group-hover:opacity-100 transition">
+                    <i class="fas fa-expand mr-1"></i> View Full Photo
+                  </span>
+                </button>
+                <div class="p-6 sm:p-8 space-y-4">
                   <div>
-                    <h2 class="text-lg font-bold text-zinc-950 dark:text-white">${esc(t.person_name)}</h2>
-                    ${t.person_role ? `<p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">${esc(t.person_role)}</p>` : ''}
+                    <h2 class="text-xl font-bold text-zinc-950 dark:text-white">${esc(t.person_name)}</h2>
+                    ${t.person_role ? `<p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">${esc(t.person_role)}</p>` : ''}
                   </div>
+                  <p class="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-line">${esc(t.story)}</p>
                 </div>
-                <p class="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-line">${esc(t.story)}</p>
               </div>
               ${hasProduct ? `
-                <div class="pt-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3 flex-wrap">
+                <div class="px-6 sm:px-8 pb-6 sm:pb-8 pt-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3 flex-wrap">
                   <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Product Mentioned</span>
                   <a href="${productHref}"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-950 text-xs font-bold transition">
@@ -148,6 +155,35 @@
     }
 
     loadPublicTestimonials();
+
+    function openTmLightbox(src, name) {
+      const m = document.getElementById('tm-lightbox');
+      const img = document.getElementById('tm-lightbox-img');
+      const cap = document.getElementById('tm-lightbox-caption');
+      if (!m || !img) return;
+      img.src = src;
+      if (cap) cap.textContent = name || '';
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeTmLightbox() {
+      const m = document.getElementById('tm-lightbox');
+      if (!m) return;
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
   </script>
+
+  <div id="tm-lightbox" onclick="closeTmLightbox()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
+    <div onclick="event.stopPropagation()" class="relative max-w-3xl w-full flex flex-col items-center gap-3">
+      <button type="button" onclick="closeTmLightbox()" aria-label="Close photo"
+        class="self-end w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
+        <i class="fas fa-times"></i>
+      </button>
+      <img id="tm-lightbox-img" src="" alt="" class="max-h-[82vh] w-auto rounded-2xl object-contain shadow-2xl border border-white/15" />
+      <p id="tm-lightbox-caption" class="text-xs font-semibold text-zinc-200"></p>
+    </div>
+  </div>
 </body>
 </html>
