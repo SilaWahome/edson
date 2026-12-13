@@ -119,10 +119,24 @@
         </div>
       </form>
 
-      <!-- CREATE ACCOUNT / BECOME A DISTRIBUTOR FORM -->
+      <!-- CREATE ACCOUNT / BECOME A DISTRIBUTOR FORM (2-STEP FLOW) -->
       <form id="signup-form" data-form class="space-y-4 hidden" novalidate>
-        <!-- MEMBER TYPE CLASSIFICATION -->
-        <div>
+        <!-- STEP INDICATOR -->
+        <div class="pb-1">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-2">
+            <span id="signup-step-label" class="text-stone-900">Step 1 of 2 &bull; Profile &amp; Contact</span>
+            <span id="signup-step-pct">50%</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div id="signup-bar-1" class="h-1.5 rounded-full bg-stone-900 transition-colors"></div>
+            <div id="signup-bar-2" class="h-1.5 rounded-full bg-stone-200 transition-colors"></div>
+          </div>
+        </div>
+
+        <!-- ==================== STEP 1: PROFILE & CONTACT ==================== -->
+        <div id="signup-step-1" class="space-y-4">
+          <!-- MEMBER TYPE CLASSIFICATION -->
+          <div>
           <label class="text-xs text-stone-700 font-bold block mb-1.5 uppercase tracking-wider">Are you an existing Norland Member?</label>
           <div class="grid grid-cols-2 gap-2 p-1 bg-[#EFE9DF] rounded-xl border border-[#E4DDD1]">
             <button type="button" id="btn-type-new" onclick="setMemberRegType('NEW')"
@@ -185,12 +199,6 @@
           <p class="text-[10px] text-stone-500 mt-1">An official Norland ID will be automatically generated upon submission.</p>
         </div>
 
-        <!-- NORLAND ID (ALWAYS ASKED DURING REGISTRATION) -->
-        <div>
-          <label for="reg-norland-id" class="text-xs text-stone-700 font-bold block mb-1">Norland ID <span class="text-stone-400 font-normal">(e.g. NL-88492)</span></label>
-          <input id="reg-norland-id" type="text" placeholder="Enter your Norland ID (or leave blank to auto-generate)" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-base sm:text-sm font-mono font-bold text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10 uppercase">
-        </div>
-
         <!-- FULL NAME -->
         <div>
           <label for="reg-name" class="text-xs text-stone-700 font-bold block mb-1">Full Legal Name <span class="text-red-500">*</span></label>
@@ -222,6 +230,21 @@
             <input id="reg-phone" type="tel" required placeholder="+254 700 000000" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-base sm:text-sm text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10">
           </div>
         </div>
+
+        <button type="button" onclick="goSignupStep(2)"
+          class="w-full mt-1 bg-stone-900 hover:bg-stone-800 text-white font-semibold text-sm py-3.5 rounded-xl transition shadow-md flex items-center justify-center gap-2">
+          <span>Continue to Step 2</span>
+          <i class="fa-solid fa-arrow-right text-xs"></i>
+        </button>
+        </div>
+
+        <!-- ==================== STEP 2: NORLAND SETUP & PASSWORD ==================== -->
+        <div id="signup-step-2" class="space-y-4 hidden">
+          <!-- NORLAND ID (ALWAYS ASKED DURING REGISTRATION) -->
+          <div>
+            <label for="reg-norland-id" class="text-xs text-stone-700 font-bold block mb-1">Norland ID <span class="text-stone-400 font-normal">(e.g. NL-88492)</span></label>
+            <input id="reg-norland-id" type="text" placeholder="Enter your Norland ID (or leave blank to auto-generate)" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-base sm:text-sm font-mono font-bold text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10 uppercase">
+          </div>
 
         <!-- UPLINE IN CHARGE -->
         <div>
@@ -276,9 +299,17 @@
           </div>
         </div>
 
-        <button type="submit" id="reg-submit-btn" data-loading="Creating distributor account..." class="w-full mt-2 bg-[#E11B22] hover:bg-red-700 text-white font-semibold text-sm py-3.5 rounded-xl transition shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-700/30">
-          Create Account &amp; Unlock Dashboard
-        </button>
+        <div class="flex items-center gap-2.5 pt-1">
+          <button type="button" onclick="goSignupStep(1)"
+            class="px-4 py-3.5 rounded-xl border border-stone-300 hover:border-stone-900 text-stone-700 hover:text-stone-950 font-semibold text-xs transition flex items-center gap-1.5 flex-shrink-0">
+            <i class="fa-solid fa-arrow-left text-[10px]"></i>
+            <span>Back</span>
+          </button>
+          <button type="submit" id="reg-submit-btn" data-loading="Creating distributor account..." class="flex-1 bg-[#E11B22] hover:bg-red-700 text-white font-semibold text-sm py-3.5 rounded-xl transition shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-700/30">
+            Create Account &amp; Unlock Dashboard
+          </button>
+        </div>
+        </div>
       </form>
 
       <p id="auth-footer-prompt" class="text-center text-sm text-stone-500 mt-7">
@@ -295,6 +326,46 @@
   <script>
     const SPIN = '<svg class="animate-spin h-4 w-4 inline-block mr-2 -mt-0.5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>';
 
+    function goSignupStep(step) {
+      hideAuthError();
+      const s1 = document.getElementById('signup-step-1');
+      const s2 = document.getElementById('signup-step-2');
+      const label = document.getElementById('signup-step-label');
+      const pct = document.getElementById('signup-step-pct');
+      const bar2 = document.getElementById('signup-bar-2');
+      if (!s1 || !s2) return;
+
+      if (step === 2) {
+        const memberStatus = document.getElementById('reg-member-status')?.value || 'NEW';
+        const existingIdEl = document.getElementById('reg-existing-id');
+        if (memberStatus === 'EXISTING' && existingIdEl && !existingIdEl.value.trim()) {
+          showAuthError('Please enter your existing official Norland Member ID.');
+          existingIdEl.focus();
+          return;
+        }
+        const step1Inputs = ['reg-name', 'reg-email', 'reg-country', 'reg-phone']
+          .map(id => document.getElementById(id))
+          .filter(Boolean);
+        for (const el of step1Inputs) {
+          if (!el.checkValidity()) {
+            el.reportValidity();
+            return;
+          }
+        }
+        s1.classList.add('hidden');
+        s2.classList.remove('hidden');
+        if (label) label.textContent = 'Step 2 of 2 • Norland Track & Password';
+        if (pct) pct.textContent = '100%';
+        if (bar2) { bar2.classList.remove('bg-stone-200'); bar2.classList.add('bg-stone-900'); }
+      } else {
+        s2.classList.add('hidden');
+        s1.classList.remove('hidden');
+        if (label) label.textContent = 'Step 1 of 2 • Profile & Contact';
+        if (pct) pct.textContent = '50%';
+        if (bar2) { bar2.classList.remove('bg-stone-900'); bar2.classList.add('bg-stone-200'); }
+      }
+    }
+
     function setAuthMode(mode) {
       const isSignup = mode === 'signup';
       const signinForm = document.getElementById('signin-form');
@@ -309,6 +380,7 @@
       const footerPrompt = document.getElementById('auth-footer-prompt');
 
       if (isSignup) {
+        goSignupStep(1);
         signinForm.classList.add('hidden');
         signupForm.classList.remove('hidden');
         if (googleBtn) googleBtn.classList.add('hidden');
