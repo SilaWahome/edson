@@ -74,16 +74,16 @@ async function startSocket() {
         : await fetchLatestBaileysVersion();
       if (latest?.version) {
         version = latest.version;
-        console.log('[Norwell WA Bot] Using live WA Web version:', version);
+        console.log('[Norland WA Bot] Using live WA Web version:', version);
       }
     } catch (e) {
       try {
         const fb = await fetchLatestBaileysVersion();
         version = fb?.version;
-        console.log('[Norwell WA Bot] Fallback Baileys version:', version);
+        console.log('[Norland WA Bot] Fallback Baileys version:', version);
       } catch (e2) {
         version = undefined;
-        console.warn('[Norwell WA Bot] Version fetch failed:', e2.message);
+        console.warn('[Norland WA Bot] Version fetch failed:', e2.message);
       }
     }
 
@@ -114,7 +114,7 @@ async function startSocket() {
           ).trim();
           if (!text) continue;
           const cmd = text.toLowerCase().split(/\s+/)[0].replace(/[^a-z]/g, '');
-          const triggers = ['hi', 'hello', 'hey', 'help', 'menu', 'guide', 'norwell', 'docs', 'doc', 'documentation', 'manual', 'howto', 'how', 'financials', 'financial', 'attendance', 'logs', 'log', 'stock', 'products', 'addstock', 'stockin', 'stockout', 'bills', 'masterclasses', 'masterclass', 'cob'];
+          const triggers = ['hi', 'hello', 'hey', 'help', 'menu', 'guide', 'norland', 'docs', 'doc', 'documentation', 'manual', 'howto', 'how', 'financials', 'financial', 'attendance', 'logs', 'log', 'stock', 'products', 'addstock', 'stockin', 'stockout', 'bills', 'masterclasses', 'masterclass', 'cob'];
           if (!triggers.includes(cmd)) continue;
 
           const headers = { 'Content-Type': 'application/json' };
@@ -133,7 +133,7 @@ async function startSocket() {
             await sock.sendMessage(remoteJid, { text: data.reply });
           }
         } catch (err) {
-          console.error('[Norwell WA Bot] Trigger error:', err.message);
+          console.error('[Norland WA Bot] Trigger error:', err.message);
         }
       }
     });
@@ -143,7 +143,7 @@ async function startSocket() {
       if (qr) {
         qrRaw = qr;
         connState = 'qr_ready';
-        console.log('[Norwell WA Bot] QR code generated and ready to scan!');
+        console.log('[Norland WA Bot] QR code generated and ready to scan!');
         try {
           qrDataUrl = await QRCode.toDataURL(qr, { width: 280, margin: 2 });
         } catch {
@@ -155,11 +155,11 @@ async function startSocket() {
         qrRaw = null;
         qrDataUrl = null;
         lastError = null;
-        console.log('[Norwell WA Bot] Connected to WhatsApp:', sock?.user?.id || '');
+        console.log('[Norland WA Bot] Connected to WhatsApp:', sock?.user?.id || '');
       } else if (connection === 'close') {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const errMsg = lastDisconnect?.error?.message || 'Connection closed';
-        console.error(`[Norwell WA Bot] Connection closed (code=${statusCode}, msg=${errMsg})`);
+        console.error(`[Norland WA Bot] Connection closed (code=${statusCode}, msg=${errMsg})`);
         const loggedOut = statusCode === DisconnectReason.loggedOut || statusCode === 401 || statusCode === 405;
         connState = 'disconnected';
         if (loggedOut) {
@@ -177,7 +177,7 @@ async function startSocket() {
   } catch (err) {
     connState = 'disconnected';
     lastError = err.message || 'Failed to start Baileys socket';
-    console.error('[Norwell WA Bot] startSocket error:', lastError);
+    console.error('[Norland WA Bot] startSocket error:', lastError);
     reconnectTimer = setTimeout(() => startSocket(), 8000);
   } finally {
     isStarting = false;
@@ -227,7 +227,7 @@ app.post('/groups/create', async (req, res) => {
   if (!sock || connState !== 'open') {
     return res.status(409).json({ status: 'error', message: 'WhatsApp is not connected. Scan QR first.' });
   }
-  const name = String(req.body?.name || 'Norwell').trim() || 'Norwell';
+  const name = String(req.body?.name || 'Norland').trim() || 'Norland';
   const announcementOnly = Boolean(req.body?.announcement_only);
   const rawList = Array.isArray(req.body?.participants) ? req.body.participants : [];
   const jids = [...new Set(rawList.map(normalizeJid).filter(Boolean))];
@@ -281,10 +281,10 @@ app.post('/community/setup', async (req, res) => {
   if (!sock || connState !== 'open') {
     return res.status(409).json({ status: 'error', message: 'WhatsApp is not connected. Scan QR first.' });
   }
-  const communityName = String(req.body?.community_name || 'Edson Prucka • Norwell Community').trim();
-  const communityDesc = String(req.body?.description || 'Official Norwell Community: choose Masterclasses & Announcements or Office Operations.').trim();
-  const opsName = String(req.body?.ops_group_name || 'Norwell Office Operations').trim();
-  const mcName = String(req.body?.mc_group_name || 'Norwell Masterclasses & Announcements').trim();
+  const communityName = String(req.body?.community_name || 'Edson Prucka • Norland Community').trim();
+  const communityDesc = String(req.body?.description || 'Official Norland Community: choose Masterclasses & Announcements or Office Operations.').trim();
+  const opsName = String(req.body?.ops_group_name || 'Norland Office Operations').trim();
+  const mcName = String(req.body?.mc_group_name || 'Norland Masterclasses & Announcements').trim();
   const existingOpsJid = String(req.body?.existing_ops_jid || '').trim();
   const existingMcJid = String(req.body?.existing_mc_jid || '').trim();
   const rawList = Array.isArray(req.body?.participants) ? req.body.participants : [];
@@ -316,7 +316,7 @@ app.post('/community/setup', async (req, res) => {
           communityInviteLink = await getInvite(communityJid);
         }
       } catch (e) {
-        console.warn('[Norwell WA Bot] communityCreate note:', e.message);
+        console.warn('[Norland WA Bot] communityCreate note:', e.message);
       }
     }
 
@@ -413,6 +413,6 @@ app.post('/send', async (req, res) => {
 });
 
 app.listen(PORT, HOST, () => {
-  console.log(`[Norwell WA Bot] Listening on http://${HOST}:${PORT}`);
+  console.log(`[Norland WA Bot] Listening on http://${HOST}:${PORT}`);
   startSocket();
 });

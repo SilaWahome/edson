@@ -6,7 +6,7 @@
     <!-- Website Icon (Favicon) -->
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="apple-touch-icon" href="./logo.png" />
-  <title>Distributor Portal - Edson Prucka | Norwell</title>
+  <title>Distributor Portal - Edson Prucka | Norland</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,7 +27,7 @@
         </a>
       </div>
 
-      <p class="text-center text-xs uppercase tracking-[0.2em] text-stone-500 font-semibold">Edson Prucka • Norwell</p>
+      <p class="text-center text-xs uppercase tracking-[0.2em] text-stone-500 font-semibold">Edson Prucka • Norland</p>
       <h1 id="auth-heading" class="text-center text-3xl sm:text-4xl text-stone-900 mt-2 leading-tight" style="font-family:'Playfair Display',serif;font-weight:500">Welcome back</h1>
       <p id="auth-subheading" class="text-center text-sm text-stone-500 mt-1.5 mb-6" style="font-family:'Playfair Display',serif;font-style:italic">Sign in to your Norland &amp; Masterclass portal</p>
 
@@ -43,7 +43,7 @@
 
       <!-- Google Identity Services (GIS) Official OAuth Button & One-Tap Container -->
       <div id="g_id_onload"
-           data-client_id="812345678901-norwell-google-oauth.apps.googleusercontent.com"
+           data-client_id="812345678901-norland-google-oauth.apps.googleusercontent.com"
            data-context="signin"
            data-ux_mode="popup"
            data-callback="handleGoogleOAuthCredentialResponse"
@@ -80,7 +80,7 @@
 
         <div>
           <label for="email" class="text-sm text-stone-700 font-medium block mb-1.5">Norland ID or Email</label>
-          <input id="email" type="text" required autocomplete="username" placeholder="NL-778201 or distributor@norwell.com" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-sm text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10">
+          <input id="email" type="text" required autocomplete="username" placeholder="NL-778201 or distributor@norland.com" class="w-full bg-white border border-stone-300 rounded-xl px-4 py-3 text-sm text-stone-900 placeholder-stone-400 transition focus:outline-none focus:border-stone-800 focus:ring-4 focus:ring-stone-800/10">
         </div>
 
         <div>
@@ -656,10 +656,10 @@
       }
 
       // Add default leadership / sample accounts
-      knownAccounts.push({ name: 'Edson Prucka', email: 'edson@norwell.com', role: 'superadmin', badge: 'Super Admin' });
-      knownAccounts.push({ name: 'Sarah Ochieng', email: 'sarah@norwell.com', role: 'distributor', badge: 'High Potential' });
-      knownAccounts.push({ name: 'Bob Lee', email: 'bob@norwell.com', role: 'distributor', badge: 'Middle Level' });
-      knownAccounts.push({ name: 'Grace Muthoni', email: 'grace@norwell.com', role: 'distributor', badge: 'Graduate' });
+      knownAccounts.push({ name: 'Edson Prucka', email: 'edson@norland.com', role: 'superadmin', badge: 'Super Admin' });
+      knownAccounts.push({ name: 'Sarah Ochieng', email: 'sarah@norland.com', role: 'distributor', badge: 'High Potential' });
+      knownAccounts.push({ name: 'Bob Lee', email: 'bob@norland.com', role: 'distributor', badge: 'Middle Level' });
+      knownAccounts.push({ name: 'Grace Muthoni', email: 'grace@norland.com', role: 'distributor', badge: 'Graduate' });
 
       // De-duplicate by email
       const seen = new Set();
@@ -927,7 +927,7 @@
       } catch (e) {}
 
       const wrap = document.getElementById('google-gsi-button-wrap');
-      if (!clientId || clientId.includes('your-google-client-id') || clientId.includes('norwell-google-oauth')) {
+      if (!clientId || clientId.includes('your-google-client-id') || clientId.includes('norland-google-oauth')) {
         if (wrap) {
           wrap.innerHTML = `<div class="w-full py-2.5 px-4 rounded-xl bg-stone-100 border border-stone-200 text-[11px] text-stone-600 text-center">Google Sign-In ready — set <code class="font-mono font-bold">GOOGLE_CLIENT_ID</code> in <code class="font-mono">.env</code> to activate live OAuth button.</div>`;
         }

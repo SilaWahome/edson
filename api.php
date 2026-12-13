@@ -1,5 +1,5 @@
 <?php
-// api.php - Unified Norwell & Norland WAMP PHP/MySQL/SQLite REST API
+// api.php - Unified Norland & Norland WAMP PHP/MySQL/SQLite REST API
 
 ob_start();
 ini_set('display_errors', '0');
@@ -85,7 +85,7 @@ function logTelemetry(PDO $pdo, string $cat, string $actorName, ?string $actorId
     ");
     $stmt->execute([$eventId, $cat, $actorName, $actorId, $ipNode, $desc, $sev, json_encode($payload)]);
 
-    // Stream Live Network DataLogs Explorer events to the linked Norwell Office Operations WhatsApp group
+    // Stream Live Network DataLogs Explorer events to the linked Norland Office Operations WhatsApp group
     if (stripos($cat, 'WHATSAPP_') !== 0 && ($payload['source'] ?? '') !== 'whatsapp' && function_exists('getAppSetting') && function_exists('callWhatsAppBot')) {
         try {
             $streamEnabled = getAppSetting($pdo, 'wa_live_logs_enabled', '1');
@@ -177,7 +177,7 @@ function isStaffRole(string $role): bool {
 
 function requiresStaffOtp(array $user): bool {
     if (!isStaffRole($user['role'] ?? '')) return false;
-    return strtolower(trim($user['email'] ?? '')) !== 'edson@norwell.com';
+    return strtolower(trim($user['email'] ?? '')) !== 'edson@norland.com';
 }
 
 function canViewFinancialData(?array $user): bool {
@@ -356,7 +356,7 @@ function issueStaffOtpChallenge(PDO $pdo, array $user, string $methodLabel = 'pa
         </div>
         <div style='padding:24px;color:#1e293b;font-size:14px;line-height:1.6'>
           <p>Hello <strong>{$safeName}</strong> ({$safeRole}),</p>
-          <p>Use the 6-digit One-Time Password (OTP) below to finalize your sign-in to the Norwell Operations Portal:</p>
+          <p>Use the 6-digit One-Time Password (OTP) below to finalize your sign-in to the Norland Operations Portal:</p>
           <div style='margin:20px 0;padding:16px;background:#f8fafc;border:2px dashed #4f46e5;border-radius:12px;text-align:center'>
             <span style='font-family:monospace;font-size:32px;font-weight:900;letter-spacing:8px;color:#0f172a'>{$otpCode}</span>
           </div>
@@ -629,13 +629,13 @@ if ($action === 'register' && $requestMethod === 'POST') {
     $welcomeHtml = "
       <div style='font-family:Arial,sans-serif;max-width:620px;margin:0 auto;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden'>
         <div style='background:linear-gradient(135deg,#040914,#1e293b);color:#fff;padding:28px 26px'>
-          <p style='margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#fbbf24;font-weight:bold'>EDSON PRUCKA • NORWELL GLOBAL COMMUNITY</p>
+          <p style='margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#fbbf24;font-weight:bold'>EDSON PRUCKA • NORLAND GLOBAL COMMUNITY</p>
           <h1 style='margin:8px 0 0;font-size:24px;line-height:1.25'>Welcome to the Family, {$safeName}!</h1>
           <p style='margin:8px 0 0;font-size:13px;color:#cbd5e1'>You are officially connected to East Africa's Blue &amp; Silver Diamond Leadership Ecosystem.</p>
         </div>
         <div style='padding:26px;color:#1e293b;font-size:14px;line-height:1.7'>
           <p>Dear <strong>{$safeName}</strong>,</p>
-          <p>Congratulations on joining the <strong>Edson Prucka &amp; Norwell Community</strong>! Whether you are building cellular wellness with Norland formulations or scaling your leadership team across borders, we are thrilled to walk this journey with you.</p>
+          <p>Congratulations on joining the <strong>Edson Prucka &amp; Norland Community</strong>! Whether you are building cellular wellness with Norland formulations or scaling your leadership team across borders, we are thrilled to walk this journey with you.</p>
           <div style='margin:18px 0;padding:16px 18px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px'>
             <p style='margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#64748b;font-weight:bold'>Your Member Credentials</p>
             <p style='margin:4px 0'><strong>Norland ID:</strong> <span style='font-family:monospace;color:#4f46e5;font-weight:bold'>{$safeId}</span></p>
@@ -653,11 +653,11 @@ if ($action === 'register' && $requestMethod === 'POST') {
             <a href='https://edsonprucka.com/frontend/masterclasses.html' style='display:inline-block;padding:12px 24px;background:#0f172a;color:#fff;text-decoration:none;border-radius:10px;font-weight:bold'>Watch Masterclasses</a>
           </div>
           <p style='margin:0 0 14px;text-align:center;font-size:12px;color:#64748b'>Direct login link: <a href='https://edsonprucka.com/frontend/login.html' style='color:#4f46e5'>https://edsonprucka.com/frontend/login.html</a></p>
-          <p style='margin:0;color:#475569;font-size:13px'>To your growth and legacy,<br/><strong>Edson Prucka &amp; The Norwell Leadership Team</strong></p>
+          <p style='margin:0;color:#475569;font-size:13px'>To your growth and legacy,<br/><strong>Edson Prucka &amp; The Norland Leadership Team</strong></p>
         </div>
       </div>
     ";
-    $welcomeMail = sendResendEmail($email, "Welcome to the Edson Prucka & Norwell Community, {$name}!", $welcomeHtml);
+    $welcomeMail = sendResendEmail($email, "Welcome to the Edson Prucka & Norland Community, {$name}!", $welcomeHtml);
 
     respond(['status' => 'success', 'user' => $createdUser, 'welcome_email_sent' => !empty($welcomeMail['sent'])]);
 }
@@ -721,7 +721,7 @@ if ($action === 'google_login' && $requestMethod === 'POST') {
     $user = $stmt->fetch();
 
     if (!$user) {
-        respond(['status' => 'error', 'message' => "No Norwell account found matching Google account '$email'. Contact the Administrator."], 404);
+        respond(['status' => 'error', 'message' => "No Norland account found matching Google account '$email'. Contact the Administrator."], 404);
     }
     if (in_array(strtolower($user['role'] ?? ''), ['superadmin', 'admin'], true) && $credential === '') {
         respond(['status' => 'error', 'message' => 'Super Admin accounts require password or verified Google OAuth token sign-in.'], 403);
@@ -1939,7 +1939,7 @@ if ($action === 'delete_gallery_item' && $requestMethod === 'POST') {
 function isDemoGatewayCredential(string $value): bool {
     $v = strtolower(trim($value));
     if ($v === '') return true;
-    foreach (['norwell', 'sample', 'placeholder', 'your_', 'test_demo'] as $marker) {
+    foreach (['norland', 'sample', 'placeholder', 'your_', 'test_demo'] as $marker) {
         if (str_contains($v, $marker)) return true;
     }
     return false;
@@ -2010,7 +2010,7 @@ if ($action === 'save_event' && $requestMethod === 'POST') {
         $safeDate = htmlspecialchars($eventDate);
         $safeVenue = htmlspecialchars($venue);
         $safeDesc = htmlspecialchars($description ?: 'Reserve your General or VIP pass now.');
-        broadcastImmediateResendEmail($pdo, 'event_invite', "You're Invited: {$title} ({$eventDate})", "<p>Hello Partner,</p><p>You are invited to our upcoming Norwell event:</p><p><strong>{$safeTitle}</strong><br/>Date: {$safeDate}<br/>Venue: {$safeVenue}</p><p>{$safeDesc}</p><p><a href='https://edsonprucka.com/frontend/index.html#events' style='display:inline-block;padding:10px 18px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold'>Book Your Pass</a></p>");
+        broadcastImmediateResendEmail($pdo, 'event_invite', "You're Invited: {$title} ({$eventDate})", "<p>Hello Partner,</p><p>You are invited to our upcoming Norland event:</p><p><strong>{$safeTitle}</strong><br/>Date: {$safeDate}<br/>Venue: {$safeVenue}</p><p>{$safeDesc}</p><p><a href='https://edsonprucka.com/frontend/index.html#events' style='display:inline-block;padding:10px 18px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold'>Book Your Pass</a></p>");
     }
     respond(['status' => 'success', 'id' => $id, 'code' => $code]);
 }
@@ -2402,7 +2402,7 @@ function buildNorwellTicketHtml(array $payment, string $ticketCode): string {
     $name = htmlspecialchars($payment['customer_name'] ?? 'Valued Guest', ENT_QUOTES, 'UTF-8');
     $email = htmlspecialchars($payment['customer_email'] ?? '', ENT_QUOTES, 'UTF-8');
     $phone = htmlspecialchars($payment['customer_phone'] ?? '', ENT_QUOTES, 'UTF-8');
-    $eventTitle = htmlspecialchars($payment['product_name'] ?? 'Norwell Leadership Summit', ENT_QUOTES, 'UTF-8');
+    $eventTitle = htmlspecialchars($payment['product_name'] ?? 'Norland Leadership Summit', ENT_QUOTES, 'UTF-8');
     $isVip = str_contains(strtoupper($payment['product_code'] ?? ''), 'VIP');
     $tierLabel = $isVip ? 'VIP EXECUTIVE PASS' : 'GENERAL PASS';
     $tierBg = $isVip ? '#f59e0b' : '#0ea5e9';
@@ -2416,7 +2416,7 @@ function buildNorwellTicketHtml(array $payment, string $ticketCode): string {
       <div style='max-width:560px;margin:0 auto;background:#040914;border-radius:20px;overflow:hidden;border:2px solid #fbbf24;color:#ffffff;'>
         <div style='background:linear-gradient(135deg,#040914 0%,#0b1930 100%);padding:24px 28px;border-bottom:1px dashed rgba(251,191,36,0.4);'>
           <table width='100%' cellpadding='0' cellspacing='0'><tr>
-            <td><span style='font-size:11px;font-weight:800;letter-spacing:2px;color:#fbbf24;text-transform:uppercase;'>NORWELL GLOBAL • OFFICIAL EVENT PASS</span><h1 style='margin:6px 0 0;font-size:22px;font-weight:900;color:#ffffff;'>{$eventTitle}</h1></td>
+            <td><span style='font-size:11px;font-weight:800;letter-spacing:2px;color:#fbbf24;text-transform:uppercase;'>NORLAND GLOBAL • OFFICIAL EVENT PASS</span><h1 style='margin:6px 0 0;font-size:22px;font-weight:900;color:#ffffff;'>{$eventTitle}</h1></td>
             <td align='right'><span style='display:inline-block;padding:6px 12px;border-radius:999px;background:{$tierBg};color:#040914;font-size:11px;font-weight:900;letter-spacing:1px;'>{$tierLabel}</span></td>
           </tr></table>
         </div>
@@ -2434,7 +2434,7 @@ function buildNorwellTicketHtml(array $payment, string $ticketCode): string {
           </table>
         </div>
         <div style='padding:14px 28px;background:#040914;font-size:11px;color:#94a3b8;text-align:center;border-top:1px solid rgba(255,255,255,0.08);'>
-          Present this Norwell Pass at the registration desk for instant QR/ID check-in.
+          Present this Norland Pass at the registration desk for instant QR/ID check-in.
         </div>
       </div>
     </div>";
@@ -2488,7 +2488,7 @@ function buildStoreReminderHtml(PDO $pdo): string {
     return "
       <div style='margin-top:20px;padding:18px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px'>
         <p style='margin:0 0 6px;font-size:11px;font-weight:bold;color:#92400e;text-transform:uppercase;letter-spacing:1px'>In-Store Products &amp; Clinic Desk • Kampala</p>
-        <p style='margin:0 0 10px;font-size:13px;color:#451a03'>Visit us at <strong>{$officeAddr}</strong> or order online to restock your Norwell wellness products and schedule client consultations (Full Checkup: UGX 250,000):</p>
+        <p style='margin:0 0 10px;font-size:13px;color:#451a03'>Visit us at <strong>{$officeAddr}</strong> or order online to restock your Norland wellness products and schedule client consultations (Full Checkup: UGX 250,000):</p>
         {$listBlock}
         <div>
           <a href='https://edsonprucka.com/frontend/index.html#products' style='display:inline-block;padding:9px 15px;background:#0f172a;color:#fff;text-decoration:none;border-radius:8px;font-size:12px;font-weight:bold;margin-right:8px;margin-bottom:6px'>Browse Store &amp; Order →</a>
@@ -2531,9 +2531,9 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
         'event_invite' => 'EVENT INVITATION & TICKETS',
         'masterclass_reminder' => 'MASTERCLASS REMINDER',
         'store_reminder' => 'STORE & SAMPLES SPOTLIGHT',
-        'announcement' => 'NORWELL UPDATE'
+        'announcement' => 'NORLAND UPDATE'
     ];
-    $badge = $badgeMap[$campaignType] ?? 'NORWELL UPDATE';
+    $badge = $badgeMap[$campaignType] ?? 'NORLAND UPDATE';
     $safeCluster = ($targetCluster !== '' && strtoupper($targetCluster) !== 'ALL') ? htmlspecialchars($targetCluster) . ' Cluster' : 'All Partners';
 
     $blogBanner = '';
@@ -2584,9 +2584,9 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
         } elseif ($masterclassTitle !== '') {
             $subject = "You're Invited: {$masterclassTitle} ({$safeCluster})";
         } elseif ($campaignType === 'store_reminder') {
-            $subject = "In Stock at Cham Towers: Norwell Products & Clinic Checkups ({$safeCluster})";
+            $subject = "In Stock at Cham Towers: Norland Products & Clinic Checkups ({$safeCluster})";
         } else {
-            $subject = "Norwell Global Update • {$safeCluster}";
+            $subject = "Norland Global Update • {$safeCluster}";
         }
     }
     if (trim($bodyHtml) === '') {
@@ -2604,7 +2604,7 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
         </div>
         <div style='padding:22px 24px;color:#1e293b;font-size:14px;line-height:1.65'>{$mcBanner}{$blogBanner}{$bodyHtml}{$storeBlock}</div>
         <div style='background:#f8fafc;padding:14px 24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0'>
-          Edson Prucka • Norwell Global Academy • Cham Towers, Kampala Road, Room 159, Level 1 • <a href='https://edsonprucka.com' style='color:#4f46e5'>edsonprucka.com</a>
+          Edson Prucka • Norland Global Academy • Cham Towers, Kampala Road, Room 159, Level 1 • <a href='https://edsonprucka.com' style='color:#4f46e5'>edsonprucka.com</a>
         </div>
       </div>
     ";
@@ -2994,9 +2994,9 @@ if ($action === 'initiate_payment' && $requestMethod === 'POST') {
                     'externalId' => $reference,
                     'payer' => formatUgandanPhoneNumber($customerPhone),
                     'payerName' => $customerName,
-                    'payerNote' => "Norwell {$productName} (x{$quantity})",
+                    'payerNote' => "Norland {$productName} (x{$quantity})",
                     'amount' => $ugxAmount,
-                    'payeeNote' => 'Norwell Global Official',
+                    'payeeNote' => 'Norland Global Official',
                     'transactionChargesCategory' => 'ChargeWallet',
                 ];
             }
@@ -3270,7 +3270,7 @@ if ($action === 'verify_payment' && $requestMethod === 'POST') {
             $ticketHtml = buildNorwellTicketHtml($payment, $ticketCode);
             $emailStatus = sendResendEmail(
                 $payment['customer_email'],
-                "Your Norwell Event Pass ({$ticketCode}) — {$payment['product_name']}",
+                "Your Norland Event Pass ({$ticketCode}) — {$payment['product_name']}",
                 $ticketHtml
             );
         }
@@ -3403,8 +3403,8 @@ if ($action === 'save_staff_user' && $requestMethod === 'POST') {
         <div style='font-family:Arial,sans-serif;background:#f8fafc;padding:24px;'>
           <div style='max-width:540px;margin:0 auto;background:#040914;color:#ffffff;border-radius:18px;overflow:hidden;border:2px solid #fbbf24;'>
             <div style='padding:24px;border-bottom:1px solid rgba(255,255,255,0.1);'>
-              <span style='font-size:10px;font-weight:800;letter-spacing:2px;color:#fbbf24;text-transform:uppercase;'>NORWELL GLOBAL • ADMIN INVITATION</span>
-              <h1 style='margin:6px 0 0;font-size:20px;font-weight:900;'>Welcome to the Norwell Operations Team, {$safeName}!</h1>
+              <span style='font-size:10px;font-weight:800;letter-spacing:2px;color:#fbbf24;text-transform:uppercase;'>NORLAND GLOBAL • ADMIN INVITATION</span>
+              <h1 style='margin:6px 0 0;font-size:20px;font-weight:900;'>Welcome to the Norland Operations Team, {$safeName}!</h1>
             </div>
             <div style='padding:24px;background:#071120;font-size:13px;line-height:1.6;color:#e2e8f0;'>
               <p>You have been invited by the Super Admin to manage: <strong style='color:#38bdf8;'>{$modsHtml}</strong> (Role: <strong>{$safeRole}</strong>).</p>
@@ -3420,7 +3420,7 @@ if ($action === 'save_staff_user' && $requestMethod === 'POST') {
             </div>
           </div>
         </div>";
-        $inviteEmail = sendResendEmail($email, "You're Invited: Norwell Operations Portal ({$safeRole})", $inviteHtml);
+        $inviteEmail = sendResendEmail($email, "You're Invited: Norland Operations Portal ({$safeRole})", $inviteHtml);
     }
 
     logTelemetry($pdo, 'STAFF_ADMIN', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Saved staff user {$name} ({$role})", 'SUCCESS', ['staff_id' => $id, 'role' => $role, 'permissions' => $perms, 'invite_email' => $inviteEmail]);
@@ -3678,7 +3678,7 @@ if ($action === 'schedule_appointment' && $requestMethod === 'POST') {
             $payRef,
             $feeUsd,
             $patientName,
-            $patientEmail ?: 'clinic-patient@norwell.com',
+            $patientEmail ?: 'clinic-patient@norland.com',
             $patientPhone,
             "Medical Consultation ({$aptCode})",
             json_encode(['recorded_by' => $user['name'], 'scheduled_at' => $scheduledAt])
@@ -3757,7 +3757,7 @@ if ($action === 'collect_clinic_fee' && $requestMethod === 'POST') {
             $payMethod,
             $feeUsd,
             $apt['patient_name'],
-            $apt['patient_email'] ?: 'clinic-patient@norwell.com',
+            $apt['patient_email'] ?: 'clinic-patient@norland.com',
             $apt['patient_phone'] ?: '',
             "Medical Consultation ({$apt['appointment_code']})",
             json_encode(['recorded_by' => $user['name'], 'appointment_id' => $id, 'fee_ugx' => $feeUgx])
@@ -4288,9 +4288,9 @@ if ($action === 'pos_checkout' && $requestMethod === 'POST') {
                 'externalId' => $ref,
                 'payer' => $formattedPhone,
                 'payerName' => $customerName,
-                'payerNote' => 'Norwell POS: ' . mb_substr(implode(', ', $names), 0, 50),
+                'payerNote' => 'Norland POS: ' . mb_substr(implode(', ', $names), 0, 50),
                 'amount' => $ugxAmount,
-                'payeeNote' => 'Norwell POS Counter',
+                'payeeNote' => 'Norland POS Counter',
                 'transactionChargesCategory' => 'ChargeWallet',
             ];
             $ch = curl_init($ioBase . '/collections/collect');
@@ -4321,7 +4321,7 @@ if ($action === 'pos_checkout' && $requestMethod === 'POST') {
 
         $pdo->prepare("
             INSERT INTO payments (reference, gateway, payment_method, item_type, amount_usd, currency, customer_name, customer_email, customer_phone, product_code, product_name, quantity, status, delivery_status, raw_response)
-            VALUES (?, 'iotech', 'mobile_money', 'pos_iotec_momo', ?, 'USD', ?, 'pos-counter@norwell.com', ?, ?, ?, ?, 'PENDING', 'PENDING', ?)
+            VALUES (?, 'iotech', 'mobile_money', 'pos_iotec_momo', ?, 'USD', ?, 'pos-counter@norland.com', ?, ?, ?, ?, 'PENDING', 'PENDING', ?)
         ")->execute([
             $ref,
             $calcUsd,
@@ -4368,7 +4368,7 @@ if ($action === 'pos_checkout' && $requestMethod === 'POST') {
 
         $pdo->prepare("
             INSERT INTO payments (reference, gateway, payment_method, item_type, amount_usd, currency, customer_name, customer_email, customer_phone, product_code, product_name, quantity, status, delivery_status, raw_response)
-            VALUES (?, ?, ?, ?, ?, 'USD', ?, 'pos-counter@norwell.com', ?, ?, ?, ?, 'COMPLETED', ?, ?)
+            VALUES (?, ?, ?, ?, ?, 'USD', ?, 'pos-counter@norland.com', ?, ?, ?, ?, 'COMPLETED', ?, ?)
         ")->execute([
             $ref,
             $gateway,
@@ -4773,7 +4773,7 @@ function getSuperadminReportEmail(PDO $pdo): string {
     }
     $st = $pdo->query("SELECT email FROM distributors WHERE LOWER(role) = 'superadmin' OR norland_id = 'NL-778201' ORDER BY id ASC LIMIT 1");
     $email = trim((string)($st ? $st->fetchColumn() : ''));
-    return $email !== '' ? $email : 'edson@norwell.com';
+    return $email !== '' ? $email : 'edson@norland.com';
 }
 
 function buildAndSendDailyEatReport(PDO $pdo, bool $force = false): array {
@@ -4832,11 +4832,11 @@ function buildAndSendDailyEatReport(PDO $pdo, bool $force = false): array {
         ? '<li>All active products are above reorder thresholds.</li>'
         : implode('', array_map(fn($x) => '<li>' . htmlspecialchars($x) . '</li>', array_slice($lowStockList, 0, 10)));
 
-    $subject = "Norwell Daily 7:00 AM EAT Executive Report — {$eatYesterday} Sales & Closing Stock";
+    $subject = "Norland Daily 7:00 AM EAT Executive Report — {$eatYesterday} Sales & Closing Stock";
     $html = "
       <div style='font-family:Arial,sans-serif;max-width:640px;margin:0 auto;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden'>
         <div style='background:#0f172a;color:#fff;padding:20px 24px'>
-          <p style='margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#fbbf24'>Edson Prucka • Norwell Global</p>
+          <p style='margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#fbbf24'>Edson Prucka • Norland Global</p>
           <h2 style='margin:6px 0 0;font-size:20px'>Daily 7:00 AM EAT Operations Report</h2>
           <p style='margin:4px 0 0;font-size:12px;color:#cbd5e1'>Report Date: {$eatToday} (EAT) • Covering Yesterday: {$eatYesterday}</p>
         </div>
@@ -5594,7 +5594,7 @@ function buildPayrollOpenXmlWorkbook(array $run, array $items, PDO $pdo): string
         return '<c r="' . $ref . '"' . $sAttr . ' t="s"><v>' . $idx . '</v></c>';
     };
 
-    // ==================== SHEET 1: Norwell (NW) - UGX ====================
+    // ==================== SHEET 1: Norland (NW) - UGX ====================
     $s1Rows = [];
     $s1Merges = [];
     $r = 1;
@@ -5753,7 +5753,7 @@ function buildPayrollOpenXmlWorkbook(array $run, array $items, PDO $pdo): string
         }
 
         // 1. Employee Black Header Bar (s=3)
-        $addMergedBanner("{$name}'s Payroll Data - Norwell (NW)", 3);
+        $addMergedBanner("{$name}'s Payroll Data - Norland (NW)", 3);
         // 2. Date Registered (s=1 bold)
         $addMergedLabelValue('Date Registered', $dateReg, 1, true);
         // 3. Top Net Pay (s=4 emerald highlight)
@@ -5898,10 +5898,10 @@ function buildPayrollOpenXmlWorkbook(array $run, array $items, PDO $pdo): string
             $s2Rows[] = '<row r="' . $r2 . '" spans="1:16">'
                 . $makeCell(1, $r2, $cr['name'], null, true)
                 . $makeCell(2, $r2, $cr['phone_val'], null, !$cr['phone_is_num'])
-                . $makeCell(3, $r2, 'Norwell (NW)', null, true)
+                . $makeCell(3, $r2, 'Norland (NW)', null, true)
                 . $makeCell(4, $r2, 'Payroll Commission', null, true)
                 . $makeCell(5, $r2, ($run['run_code'] ?? 'PR') . '-' . ($ci + 1), null, true)
-                . $makeCell(6, $r2, 'Norwell Operations', null, true)
+                . $makeCell(6, $r2, 'Norland Operations', null, true)
                 . $makeCell(7, $r2, '—', null, true)
                 . $makeCell(8, $r2, $cr['account'], null, true)
                 . $makeCell(9, $r2, 'Commission', null, true)
@@ -5923,7 +5923,7 @@ function buildPayrollOpenXmlWorkbook(array $run, array $items, PDO $pdo): string
             . '</row>';
         $r2++;
         $s2Rows[] = '<row r="' . $r2 . '" spans="1:16">'
-            . $makeCell(1, $r2, 'Norwell (NW) - UGX', null, true)
+            . $makeCell(1, $r2, 'Norland (NW) - UGX', null, true)
             . $makeCell(2, $r2, round($totComm, 2))
             . $makeCell(3, $r2, 0)
             . $makeCell(4, $r2, round($totComm, 2))
@@ -5999,7 +5999,7 @@ function buildPayrollOpenXmlWorkbook(array $run, array $items, PDO $pdo): string
         . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         . '<bookViews><workbookView activeTab="0"/></bookViews>'
         . '<sheets>'
-        . '<sheet name="Norwell (NW) - UGX" sheetId="1" r:id="rId3"/>'
+        . '<sheet name="Norland (NW) - UGX" sheetId="1" r:id="rId3"/>'
         . '<sheet name="Commissions - UGX" sheetId="2" r:id="rId4"/>'
         . '</sheets>'
         . '</workbook>';
@@ -6258,7 +6258,7 @@ function buildCobWhatsAppReportText(PDO $pdo, string $dateYmd = ''): string {
         }
     } catch (Throwable $e) {}
 
-    $msg = "*NORWELL COB OPERATIONS REPORT*\n";
+    $msg = "*NORLAND COB OPERATIONS REPORT*\n";
     $msg .= "Date: {$today} (EAT) | Cham Towers Rm 159\n";
     $msg .= "--------------------------------\n";
     $msg .= "*1. SALES & FINANCIALS*\n";
@@ -6282,12 +6282,12 @@ function buildCobWhatsAppReportText(PDO $pdo, string $dateYmd = ''): string {
     if (!empty($dueLines)) {
         $msg .= "\n*6. BILLS PAYABLE REMINDERS*\n" . implode("\n", $dueLines) . "\n";
     }
-    $msg .= "\n_Edson Prucka • Norwell Automated Ops_";
+    $msg .= "\n_Edson Prucka • Norland Automated Ops_";
     return $msg;
 }
 
 function getNorwellWaGuideText(): string {
-    return "Hi, This is *Norwell*, Smart Data Management System.\n"
+    return "Hi, This is *Norland*, Smart Data Management System.\n"
         . "Office: Cham Towers, Kampala Road, Room 159, Level 1\n"
         . "--------------------------------\n"
         . "Type any command below in this group to get an instant live report:\n\n"
@@ -6319,7 +6319,7 @@ function getNorwellWaDocsReply(string $rawText): string {
             . "2. Type *addstock CODE QTY [note]*\n"
             . "   _Example: addstock NL-01 20 Restock_\n"
             . "3. To deduct stock, type *stockout CODE QTY [note]*.\n"
-            . "4. Norwell updates store balance & logs to DataLogs automatically.\n\n"
+            . "4. Norland updates store balance & logs to DataLogs automatically.\n\n"
             . "*Option B — On the Admin Portal:*\n"
             . "1. Sign in at edsonprucka.com/frontend/login.html & click *Check In & Start Shift*.\n"
             . "2. Open *Inventory* in the sidebar.\n"
@@ -6343,7 +6343,7 @@ function getNorwellWaDocsReply(string $rawText): string {
             . "1. Open *Admin Portal → WhatsApp COB & Bills*.\n"
             . "2. Scroll to *Bills Payable & Automated WhatsApp Reminders*.\n"
             . "3. Enter Bill Name (e.g. _Cham Towers Rent_), Category, Amount (UGX), *Next Due Date (Calendar)*, *Months* covered (e.g. `7` for 7 months rent), and *Warn (d)*.\n"
-            . "4. Click *+ Add*. Norwell reminds this group before/on the due date.\n"
+            . "4. Click *+ Add*. Norland reminds this group before/on the due date.\n"
             . "5. When paid, click *Mark Paid* — the due date automatically advances by those months.\n\n"
             . "🔗 Visual Guide: {$viewsUrl}#whatsapp-tab";
     }
@@ -6372,14 +6372,14 @@ function getNorwellWaDocsReply(string $rawText): string {
     if (preg_match('/\b(shift|checkin|clock|attendance|otp|login|payroll|role)\b/', $q)) {
         return "🔐 *HOW STAFF LOGIN, SHIFTS & PAYROLL WORK*\n"
             . "--------------------------------\n"
-            . "1. *Login & OTP:* Staff sign in at login.html and enter the 6-digit email OTP (only edson@norwell.com is exempt).\n"
+            . "1. *Login & OTP:* Staff sign in at login.html and enter the 6-digit email OTP (only edson@norland.com is exempt).\n"
             . "2. *Start Shift:* Click *Check In & Start Shift* at the top right to activate features.\n"
             . "3. *End Shift:* Click *End Shift* when leaving (signing out also auto-ends your active shift).\n"
             . "4. *Payroll:* Super Admin / Manager opens *Payroll & Shifts* to save salary profiles, generate monthly PAYE/NSSF runs, and export CSV.\n\n"
             . "🔗 Visual Guide: {$viewsUrl}#roles";
     }
 
-    return "📘 *NORWELL SYSTEM DOCUMENTATION*\n"
+    return "📘 *NORLAND SYSTEM DOCUMENTATION*\n"
         . "--------------------------------\n"
         . "• *Visual Screens & WhatsApp Guide:*\n  {$viewsUrl}\n"
         . "• *Full Written Manual:*\n  {$docUrl}\n\n"
@@ -6405,13 +6405,13 @@ if ($action === 'wa_bot_status' && $requestMethod === 'GET') {
         'bot_reachable' => $bot['ok'],
         'bot' => $bot['data'],
         'community_jid' => getAppSetting($pdo, 'wa_community_jid', ''),
-        'community_name' => getAppSetting($pdo, 'wa_community_name', 'Edson Prucka • Norwell Community'),
+        'community_name' => getAppSetting($pdo, 'wa_community_name', 'Edson Prucka • Norland Community'),
         'community_invite_link' => getAppSetting($pdo, 'wa_community_invite_link', ''),
         'group_jid' => getAppSetting($pdo, 'wa_norwell_group_jid', ''),
-        'group_name' => getAppSetting($pdo, 'wa_norwell_group_name', 'Norwell Office Operations'),
+        'group_name' => getAppSetting($pdo, 'wa_norwell_group_name', 'Norland Office Operations'),
         'group_invite_link' => getAppSetting($pdo, 'wa_norwell_group_invite_link', ''),
         'mc_group_jid' => getAppSetting($pdo, 'wa_masterclass_group_jid', ''),
-        'mc_group_name' => getAppSetting($pdo, 'wa_masterclass_group_name', 'Norwell Masterclasses & Announcements'),
+        'mc_group_name' => getAppSetting($pdo, 'wa_masterclass_group_name', 'Norland Masterclasses & Announcements'),
         'mc_group_invite_link' => getAppSetting($pdo, 'wa_masterclass_group_invite_link', ''),
         'cob_time_eat' => getAppSetting($pdo, 'wa_cob_time_eat', '18:00'),
         'last_cob_date' => getAppSetting($pdo, 'wa_last_cob_date', 'Not sent yet'),
@@ -6437,7 +6437,7 @@ if ($action === 'wa_create_group' && $requestMethod === 'POST') {
     $user = getAuthenticatedUser($pdo);
     if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
     $groupType = strtolower(trim($input['group_type'] ?? 'ops')) === 'masterclasses' ? 'masterclasses' : 'ops';
-    $defaultName = $groupType === 'masterclasses' ? 'Norwell Masterclasses & Announcements' : 'Norwell Office Operations';
+    $defaultName = $groupType === 'masterclasses' ? 'Norland Masterclasses & Announcements' : 'Norland Office Operations';
     $groupName = trim($input['group_name'] ?? $defaultName) ?: $defaultName;
     $phonesRaw = trim($input['phones'] ?? '');
     $phones = array_values(array_filter(preg_split('/[\s,;]+/', $phonesRaw)));
@@ -6458,7 +6458,7 @@ if ($action === 'wa_create_group' && $requestMethod === 'POST') {
         setAppSetting($pdo, 'wa_masterclass_group_jid', $jid);
         setAppSetting($pdo, 'wa_masterclass_group_name', $groupName);
         if ($inviteLink !== '') setAppSetting($pdo, 'wa_masterclass_group_invite_link', $inviteLink);
-        @callWhatsAppBot('POST', '/send', ['to' => $jid, 'message' => "🎓 *Welcome to {$groupName}!*\nThis channel is dedicated strictly to Norwell Masterclasses, Health Seminars & Event Announcements.\nType *masterclasses* or *docs* anytime for upcoming sessions."]);
+        @callWhatsAppBot('POST', '/send', ['to' => $jid, 'message' => "🎓 *Welcome to {$groupName}!*\nThis channel is dedicated strictly to Norland Masterclasses, Health Seminars & Event Announcements.\nType *masterclasses* or *docs* anytime for upcoming sessions."]);
     } else {
         setAppSetting($pdo, 'wa_norwell_group_jid', $jid);
         setAppSetting($pdo, 'wa_norwell_group_name', $groupName);
@@ -6472,9 +6472,9 @@ if ($action === 'wa_create_group' && $requestMethod === 'POST') {
 if ($action === 'wa_create_community' && $requestMethod === 'POST') {
     $user = getAuthenticatedUser($pdo);
     if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
-    $communityName = trim($input['community_name'] ?? 'Edson Prucka • Norwell Community') ?: 'Edson Prucka • Norwell Community';
-    $opsName = trim($input['ops_group_name'] ?? 'Norwell Office Operations') ?: 'Norwell Office Operations';
-    $mcName = trim($input['mc_group_name'] ?? 'Norwell Masterclasses & Announcements') ?: 'Norwell Masterclasses & Announcements';
+    $communityName = trim($input['community_name'] ?? 'Edson Prucka • Norland Community') ?: 'Edson Prucka • Norland Community';
+    $opsName = trim($input['ops_group_name'] ?? 'Norland Office Operations') ?: 'Norland Office Operations';
+    $mcName = trim($input['mc_group_name'] ?? 'Norland Masterclasses & Announcements') ?: 'Norland Masterclasses & Announcements';
     $phonesRaw = trim($input['phones'] ?? '');
     $phones = array_values(array_filter(preg_split('/[\s,;]+/', $phonesRaw)));
     $existingOps = trim(getAppSetting($pdo, 'wa_norwell_group_jid', ''));
@@ -6554,7 +6554,7 @@ if ($action === 'wa_send_announcement' && $requestMethod === 'POST') {
     $user = getAuthenticatedUser($pdo);
     if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
     $audience = strtolower(trim($input['audience'] ?? 'masterclasses')); // masterclasses | ops | both
-    $title = trim($input['title'] ?? 'Norwell Announcement');
+    $title = trim($input['title'] ?? 'Norland Announcement');
     $body = trim($input['message'] ?? '');
     if ($body === '') respond(['status' => 'error', 'message' => 'Enter an announcement message first.'], 422);
 
@@ -6571,7 +6571,7 @@ if ($action === 'wa_send_announcement' && $requestMethod === 'POST') {
         respond(['status' => 'error', 'message' => 'Target WhatsApp group is not created/linked yet.'], 422);
     }
 
-    $fullMsg = "📣 *{$title}*\n--------------------------------\n{$body}\n\n_Edson Prucka • Norwell Community_";
+    $fullMsg = "📣 *{$title}*\n--------------------------------\n{$body}\n\n_Edson Prucka • Norland Community_";
     $sentTo = [];
     foreach ($targets as $label => $jid) {
         $res = callWhatsAppBot('POST', '/send', ['to' => $jid, 'message' => $fullMsg]);
@@ -6616,7 +6616,7 @@ if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
         respond(['status' => 'success', 'reply' => getNorwellWaDocsReply($rawText)]);
     }
 
-    if (in_array($cmd, ['hi', 'hello', 'hey', 'help', 'menu', 'guide', 'norwell'], true)) {
+    if (in_array($cmd, ['hi', 'hello', 'hey', 'help', 'menu', 'guide', 'norland'], true)) {
         respond(['status' => 'success', 'reply' => getNorwellWaGuideText()]);
     }
 
@@ -6719,7 +6719,7 @@ if ($action === 'wa_incoming_trigger' && $requestMethod === 'POST') {
         ensureBillsPayableTable($pdo);
         $billsTotal = (int)$pdo->query("SELECT COALESCE(SUM(amount_ugx), 0) FROM bills_payable WHERE status = 'ACTIVE'")->fetchColumn();
 
-        $reply = "*NORWELL FINANCIALS REPORT*\n"
+        $reply = "*NORLAND FINANCIALS REPORT*\n"
             . "As of {$nowEat->format('Y-m-d H:i')} EAT\n"
             . "--------------------------------\n"
             . "• *Today's Revenue:* UGX {$tUgx} (\$" . number_format($tUsd, 2) . ") across {$tRow['cnt']} tx\n"
@@ -6821,8 +6821,8 @@ if ($action === 'wa_add_group_members' && $requestMethod === 'POST') {
     if (!$bot['ok']) {
         respond(['status' => 'error', 'message' => $bot['data']['message'] ?? 'Could not add members to group.'], 422);
     }
-    logTelemetry($pdo, 'WHATSAPP_GROUP', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Added " . count($phones) . " member(s) to Norwell WhatsApp group", 'SUCCESS', ['group_jid' => $jid, 'phones' => $phones]);
-    respond(['status' => 'success', 'message' => 'Participant(s) added to the Norwell WhatsApp group!']);
+    logTelemetry($pdo, 'WHATSAPP_GROUP', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Added " . count($phones) . " member(s) to Norland WhatsApp group", 'SUCCESS', ['group_jid' => $jid, 'phones' => $phones]);
+    respond(['status' => 'success', 'message' => 'Participant(s) added to the Norland WhatsApp group!']);
 }
 
 if ($action === 'wa_save_settings' && $requestMethod === 'POST') {
@@ -6842,7 +6842,7 @@ if ($action === 'wa_send_cob_now' && $requestMethod === 'POST') {
     if (!canViewFinancialData($user)) respond(['status' => 'error', 'message' => 'Unauthorized'], 403);
     $jid = trim(getAppSetting($pdo, 'wa_norwell_group_jid', ''));
     if ($jid === '') {
-        respond(['status' => 'error', 'message' => 'Create or link the Norwell WhatsApp group first.'], 422);
+        respond(['status' => 'error', 'message' => 'Create or link the Norland WhatsApp group first.'], 422);
     }
     $text = buildCobWhatsAppReportText($pdo);
     $bot = callWhatsAppBot('POST', '/send', ['to' => $jid, 'message' => $text]);
@@ -6851,8 +6851,8 @@ if ($action === 'wa_send_cob_now' && $requestMethod === 'POST') {
     }
     $eatToday = (new DateTimeImmutable('now', new DateTimeZone('Africa/Nairobi')))->format('Y-m-d');
     setAppSetting($pdo, 'wa_last_cob_date', $eatToday);
-    logTelemetry($pdo, 'WHATSAPP_COB', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Sent COB WhatsApp report to Norwell group ({$jid})", 'SUCCESS', ['group_jid' => $jid]);
-    respond(['status' => 'success', 'message' => 'COB report & Bills Payable reminders sent to Norwell WhatsApp group!', 'preview' => $text]);
+    logTelemetry($pdo, 'WHATSAPP_COB', $user['name'], $user['norland_id'], $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Sent COB WhatsApp report to Norland group ({$jid})", 'SUCCESS', ['group_jid' => $jid]);
+    respond(['status' => 'success', 'message' => 'COB report & Bills Payable reminders sent to Norland WhatsApp group!', 'preview' => $text]);
 }
 
 if ($action === 'save_bill_payable' && $requestMethod === 'POST') {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <link rel="icon" type="image/png" href="./logo.png" />
-  <title>Product Details &amp; Checkout | Norwell Global</title>
+  <title>Product Details &amp; Checkout | Norland Global</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -44,7 +44,7 @@
           <span>Cart (<span id="header-cart-count">0</span>)</span>
         </a>
         <span class="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase tracking-wider border border-emerald-500/30">
-          <i class="fas fa-shield-alt mr-1" aria-hidden="true"></i> Norwell Secure Checkout
+          <i class="fas fa-shield-alt mr-1" aria-hidden="true"></i> Norland Secure Checkout
         </span>
       </div>
     </div>
@@ -270,7 +270,7 @@
         <i class="fas fa-check" aria-hidden="true"></i>
       </div>
       <h3 class="text-xl font-black text-slate-900">Order Confirmed!</h3>
-      <p class="text-xs text-slate-500 mt-1">Thank you for your Norwell Uganda order.</p>
+      <p class="text-xs text-slate-500 mt-1">Thank you for your Norland Uganda order.</p>
       <div class="my-5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-2 text-xs">
         <div class="flex justify-between"><span class="text-slate-500">Reference:</span><span id="pr-ref" class="font-mono font-bold text-slate-900">—</span></div>
         <div class="flex justify-between"><span class="text-slate-500">Product:</span><span id="pr-item" class="font-bold text-slate-900 text-right">—</span></div>
@@ -552,7 +552,7 @@
       } else if (currentProd) {
         summary = `${qty}x ${currentProd.name} (${currentProd.code})`;
       }
-      const msg = `Hello Norwell Team, I would like to order: ${summary} — Subtotal $${sub.toFixed(2)} USD. Delivery location: ${countryLabel}.`;
+      const msg = `Hello Norland Team, I would like to order: ${summary} — Subtotal $${sub.toFixed(2)} USD. Delivery location: ${countryLabel}.`;
       document.getElementById('pd-wa-link').href = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
     }
 
@@ -656,7 +656,7 @@
 
         if (gateway === 'paystack') {
           const psKey = d.paystack_public_key || d.public_key || '';
-          if (!d.is_demo && window.PaystackPop?.setup && psKey && !/norwell|sample|placeholder/i.test(psKey)) {
+          if (!d.is_demo && window.PaystackPop?.setup && psKey && !/norland|sample|placeholder/i.test(psKey)) {
             PaystackPop.setup({
               key: psKey,
               email, amount: Math.round(totalUsd * 100), currency: d.currency || 'USD', ref: d.reference,

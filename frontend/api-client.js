@@ -6,12 +6,12 @@
 
   const SEED_DB = {
     distributors: [
-      { norland_id: 'NL-778201', username: 'superadmin', role: 'superadmin', name: 'Edson Prucka', email: 'edson@norwell.com', phone: '+254700100100', country: 'KE', password: 'Prucka@2026!', sponsor_id: null, leg: 'ROOT', rank_title: 'Blue Diamond', personal_bv: 0, group_bv: 0, total_sales_usd: 0, income_m1_usd: 0, income_m2_usd: 0, income_m3_usd: 0, avatar_url: './new-2.jpg', status: 'Active', current_monthly_sales: 0, projected_monthly_sales: 0, cluster_category: 'High Potential', consecutive_months_maintained: 0, masterclass_claimed: 0 }
+      { norland_id: 'NL-778201', username: 'superadmin', role: 'superadmin', name: 'Edson Prucka', email: 'edson@norland.com', phone: '+254700100100', country: 'KE', password: 'Prucka@2026!', sponsor_id: null, leg: 'ROOT', rank_title: 'Blue Diamond', personal_bv: 0, group_bv: 0, total_sales_usd: 0, income_m1_usd: 0, income_m2_usd: 0, income_m3_usd: 0, avatar_url: './new-2.jpg', status: 'Active', current_monthly_sales: 0, projected_monthly_sales: 0, cluster_category: 'High Potential', consecutive_months_maintained: 0, masterclass_claimed: 0 }
     ],
     datalogs: [],
     videos: [],
     events: [
-      { id: 1, code: 'EVT-NBO-2026', title: 'Norwell Regional Leadership Summit 2026', event_date: 'Saturday, 28th Nov 2026', venue: 'Sarit Expo Centre, Nairobi', description: 'Join Edson Prucka and top international guest speakers for an intensive 2-day in-person summit in Nairobi.', general_price_usd: 25.00, vip_price_usd: 75.00, image_url: './pruckasss.jpg', is_active: 1 }
+      { id: 1, code: 'EVT-NBO-2026', title: 'Norland Regional Leadership Summit 2026', event_date: 'Saturday, 28th Nov 2026', venue: 'Sarit Expo Centre, Nairobi', description: 'Join Edson Prucka and top international guest speakers for an intensive 2-day in-person summit in Nairobi.', general_price_usd: 25.00, vip_price_usd: 75.00, image_url: './pruckasss.jpg', is_active: 1 }
     ],
     site_metrics: {
       site_subscribers: 0,
@@ -74,8 +74,8 @@
       { id: 2, transaction_type: 'STOCK_OUT', product_id: 1, product_code: 'NL-GI01', product_name: 'Norland GI Vital Softgel (Cellular Regeneration)', quantity: 16, document_ref: 'INV-DISPATCH-4091', declared_qty: 16, ocr_detected_qty: 16, verification_status: 'VERIFIED_MATCH', verified_by: 'Sarah Ochieng', ocr_details: { notes: 'Sales order dispatch voucher confirmed 16 units for Mombasa center.', match: true }, created_at: '2026-11-21 16:15:00' }
     ],
     blog_posts: [
-      { id: 1, title: 'How to Duplicate Your First 10 Leaders Across East Africa in 90 Days', category: 'Leadership', date_str: 'Nov 12, 2026', read_time: '5 min read', img_url: './new-3.jpg', excerpt: 'Why raw recruiting alone stalls — and how structured Tuesday Masterclasses turn new sign-ups into independent regional builders.', body_html: '<p>Most new distributors focus exclusively on personal enrollments while neglecting structured onboarding. Within the Norwell system across Uganda, Kenya, South Sudan, Zambia, Burundi, and Rwanda, every new partner follows a 72-hour launch checklist:</p><ul><li><strong>Product Experience:</strong> Consuming GI Vital Softgel &amp; Anion Pads to gain conviction.</li><li><strong>Binary Leg Balance:</strong> Identifying 2 key anchor captains for Left and Right legs.</li><li><strong>Weekly Duplication:</strong> Attending Tuesday Masterclasses and regional weekend summits.</li></ul><p>When every distributor duplicates the same simple rhythm, momentum compounds exponentially without burn-out.</p>', author: 'Edson Prucka' },
-      { id: 2, title: 'Cellular Vitality: Positioning Norland Health Solutions Ethically', category: 'Health Science', date_str: 'Nov 04, 2026', read_time: '4 min read', img_url: './new-4.jpg', excerpt: 'Educating families and executives on preventative gut health, micro-circulation, and long-term cellular resilience.', body_html: '<p>Sustainable network growth is always anchored in genuine product value. Rather than making exaggerated claims, Norwell leaders lead with scientific education — helping busy professionals understand gastrointestinal rejuvenation, immune balance, and daily nutritional support backed by Norland’s certified formulations.</p><blockquote>"Preventative cellular nutrition is the greatest asset an entrepreneur can build."</blockquote><p>Our focus is on root-cause mucosal restoration with GI Vital Softgel, coupled with alkaline mineral balance from Calcium Iron Zinc chewables.</p>', author: 'Edson Prucka' },
+      { id: 1, title: 'How to Duplicate Your First 10 Leaders Across East Africa in 90 Days', category: 'Leadership', date_str: 'Nov 12, 2026', read_time: '5 min read', img_url: './new-3.jpg', excerpt: 'Why raw recruiting alone stalls — and how structured Tuesday Masterclasses turn new sign-ups into independent regional builders.', body_html: '<p>Most new distributors focus exclusively on personal enrollments while neglecting structured onboarding. Within the Norland system across Uganda, Kenya, South Sudan, Zambia, Burundi, and Rwanda, every new partner follows a 72-hour launch checklist:</p><ul><li><strong>Product Experience:</strong> Consuming GI Vital Softgel &amp; Anion Pads to gain conviction.</li><li><strong>Binary Leg Balance:</strong> Identifying 2 key anchor captains for Left and Right legs.</li><li><strong>Weekly Duplication:</strong> Attending Tuesday Masterclasses and regional weekend summits.</li></ul><p>When every distributor duplicates the same simple rhythm, momentum compounds exponentially without burn-out.</p>', author: 'Edson Prucka' },
+      { id: 2, title: 'Cellular Vitality: Positioning Norland Health Solutions Ethically', category: 'Health Science', date_str: 'Nov 04, 2026', read_time: '4 min read', img_url: './new-4.jpg', excerpt: 'Educating families and executives on preventative gut health, micro-circulation, and long-term cellular resilience.', body_html: '<p>Sustainable network growth is always anchored in genuine product value. Rather than making exaggerated claims, Norland leaders lead with scientific education — helping busy professionals understand gastrointestinal rejuvenation, immune balance, and daily nutritional support backed by Norland’s certified formulations.</p><blockquote>"Preventative cellular nutrition is the greatest asset an entrepreneur can build."</blockquote><p>Our focus is on root-cause mucosal restoration with GI Vital Softgel, coupled with alkaline mineral balance from Calcium Iron Zinc chewables.</p>', author: 'Edson Prucka' },
       { id: 3, title: 'The Road to Blue & Silver Diamond: Mindset Shifts for Passive Cashflow', category: 'Entrepreneurship', date_str: 'Oct 26, 2026', read_time: '6 min read', img_url: './silverdiamond.jpg', excerpt: 'Lessons from the awards stage on consistency, tracking group PV telemetry, and building multi-generational freedom.', body_html: '<p>Every Silver Diamond and Blue Diamond trophy on stage represents months of quiet, consistent execution. By tracking weekly Group PV balance through the Admin portal, mentoring your left and right leg leaders equally, and staying plugged into live summits, ordinary professionals build extraordinary residual income.</p><p>Key principles include:</p><ol><li>Protecting distributor margins through controlled pricing.</li><li>Never leaving a junior leg unmentored.</li><li>Leveraging digital systems to scale beyond borders.</li></ol>', author: 'Edson Prucka' }
     ],
     gallery: [
@@ -85,14 +85,14 @@
       { id: 4,  img_url: './new-1.jpg',          title: 'Silver Diamond Champions Lineup', cat: 'awards',   label: 'Awards & Trophies' },
       { id: 5,  img_url: './new-3.jpg',          title: 'Executive Mentorship Portrait',   cat: 'studio',   label: 'Studio Portraits' },
       { id: 6,  img_url: './pruckas.jpg',        title: 'Tuesday Masterclass Stage',       cat: 'keynotes', label: 'Keynotes' },
-      { id: 7,  img_url: './new-4.jpg',          title: 'Norwell Leadership Portrait',     cat: 'studio',   label: 'Studio Portraits' },
+      { id: 7,  img_url: './new-4.jpg',          title: 'Norland Leadership Portrait',     cat: 'studio',   label: 'Studio Portraits' },
       { id: 8,  img_url: './winners.jpg',        title: 'East Africa Qualifiers Gala',     cat: 'awards',   label: 'Awards & Trophies' },
       { id: 9,  img_url: './edddsson.jpg',       title: 'Youth & Campus Empowerment',      cat: 'keynotes', label: 'Keynotes' },
       { id: 10, img_url: './pruckasss.jpg',      title: 'Regional Directors Summit',       cat: 'keynotes', label: 'Keynotes' }
     ],
     payments: [
-      { id: 1, reference: 'PAY-PS-20261124-7701', gateway: 'paystack', payment_method: 'card', amount_usd: 45.00, currency: 'USD', customer_name: 'Grace Muthoni', customer_email: 'grace@norwell.com', customer_phone: '+254722500600', product_code: 'NL-GI01', product_name: 'Norland GI Vital Softgel (Cellular Regeneration)', quantity: 1, status: 'COMPLETED', created_at: '2026-11-24 11:20:00' },
-      { id: 2, reference: 'PAY-IOTEC-MOMO-20261124-3942', gateway: 'iotech', payment_method: 'mobile_money', amount_usd: 95.00, currency: 'USD', customer_name: 'David Kigozi', customer_email: 'david@norwell.com', customer_phone: '+256701600700', product_code: 'NL-WIN06', product_name: 'Moutai Town Herbal Health Wine', quantity: 1, status: 'COMPLETED', created_at: '2026-11-24 13:45:00' }
+      { id: 1, reference: 'PAY-PS-20261124-7701', gateway: 'paystack', payment_method: 'card', amount_usd: 45.00, currency: 'USD', customer_name: 'Grace Muthoni', customer_email: 'grace@norland.com', customer_phone: '+254722500600', product_code: 'NL-GI01', product_name: 'Norland GI Vital Softgel (Cellular Regeneration)', quantity: 1, status: 'COMPLETED', created_at: '2026-11-24 11:20:00' },
+      { id: 2, reference: 'PAY-IOTEC-MOMO-20261124-3942', gateway: 'iotech', payment_method: 'mobile_money', amount_usd: 95.00, currency: 'USD', customer_name: 'David Kigozi', customer_email: 'david@norland.com', customer_phone: '+256701600700', product_code: 'NL-WIN06', product_name: 'Moutai Town Herbal Health Wine', quantity: 1, status: 'COMPLETED', created_at: '2026-11-24 13:45:00' }
     ],
     sessions: {}
   };
@@ -234,7 +234,7 @@
         user = db.distributors.find(u => u.role === 'superadmin') || db.distributors[0];
       }
       if (!user) {
-        return { ok: false, status: 404, data: { status: 'error', message: `No Norwell distributor account found matching Google account '${targetEmail}'. Please sign up first to set up your cluster profile.` } };
+        return { ok: false, status: 404, data: { status: 'error', message: `No Norland distributor account found matching Google account '${targetEmail}'. Please sign up first to set up your cluster profile.` } };
       }
       const tok = 'local_tok_' + Math.random().toString(36).slice(2);
       db.sessions[tok] = user.norland_id;
@@ -816,7 +816,7 @@
           iotech_client_id: 'iotech_client_norwell_usd',
           iotech_api_base: 'https://pay.iotec.io/api',
           iotech_currency: 'USD',
-          google_client_id: '812345678901-norwell-google-oauth.apps.googleusercontent.com'
+          google_client_id: '812345678901-norland-google-oauth.apps.googleusercontent.com'
         }
       };
     }
@@ -827,7 +827,7 @@
       const method = (body.payment_method || 'card').toLowerCase();
       const itemType = (body.item_type || 'product').toLowerCase();
       const amount = Number(body.amount_usd || body.amount || 0);
-      const email = body.customer_email || 'client@norwell.com';
+      const email = body.customer_email || 'client@norland.com';
       const name = body.customer_name || 'Valued Customer';
       const phone = body.customer_phone || '';
       const prodCode = body.product_code || 'NL-ORDER';
@@ -931,7 +931,7 @@
           amount_usd: Number(body.amount_usd || 45.00),
           currency: 'USD',
           customer_name: body.customer_name || 'Customer',
-          customer_email: body.customer_email || 'client@norwell.com',
+          customer_email: body.customer_email || 'client@norland.com',
           customer_phone: body.customer_phone || '',
           product_code: body.product_code || 'NL-GI01',
           product_name: body.product_name || 'Norland Formulation Pack',
@@ -1003,7 +1003,7 @@
       const evt = {
         id: id || Date.now(),
         code: (body.code || `EVT-${Date.now().toString().slice(-4)}`).toUpperCase(),
-        title: body.title || 'Norwell Event',
+        title: body.title || 'Norland Event',
         event_date: body.event_date || 'TBD',
         venue: body.venue || 'Nairobi',
         description: body.description || '',
@@ -1227,7 +1227,7 @@
           amount_usd: fee,
           currency: 'USD',
           customer_name: patientName,
-          customer_email: body.patient_email || 'clinic-patient@norwell.com',
+          customer_email: body.patient_email || 'clinic-patient@norland.com',
           customer_phone: body.patient_phone || '',
           product_code: 'CONSULT-01',
           product_name: `Medical Consultation (${aptCode})`,
@@ -1669,7 +1669,7 @@
         data: {
           status: 'success',
           emails: rows,
-          superadmin_email: db._superadmin_report_email || sa?.email || 'edson@norwell.com',
+          superadmin_email: db._superadmin_report_email || sa?.email || 'edson@norland.com',
           last_eat_report_date: db._last_eat_report_date || 'Not sent yet',
           last_eat_report_status: db._last_eat_report_status || 'Scheduled for 07:00 EAT daily',
           eat_now: new Date(Date.now() + 3 * 3600000).toISOString().replace('T', ' ').slice(0, 19) + ' EAT',
@@ -1710,7 +1710,7 @@
       db._last_eat_report_date = todayEat;
       db._last_eat_report_status = `Preview triggered at ${todayEat} EAT`;
       saveLocalDb(db);
-      return { ok: true, status: 200, data: { status: 'sent', recipient: db._superadmin_report_email || 'edson@norwell.com', eat_now: todayEat + ' EAT' } };
+      return { ok: true, status: 200, data: { status: 'sent', recipient: db._superadmin_report_email || 'edson@norland.com', eat_now: todayEat + ' EAT' } };
     }
 
     if (action === 'shift_checkin') {
@@ -2006,7 +2006,7 @@
     set(cur) {
       const next = String(cur || 'USD').toUpperCase() === 'UGX' ? 'UGX' : 'USD';
       localStorage.setItem(CURRENCY_KEY, next);
-      window.dispatchEvent(new CustomEvent('norwell:currency', { detail: { currency: next, rate: activeFxRate } }));
+      window.dispatchEvent(new CustomEvent('norland:currency', { detail: { currency: next, rate: activeFxRate } }));
       return next;
     },
     getRate() {
@@ -2027,7 +2027,7 @@
         try {
           localStorage.setItem(FX_CACHE_KEY, JSON.stringify({ rate: activeFxRate, date: activeFxDate, source: res.data.source || 'live' }));
         } catch {}
-        window.dispatchEvent(new CustomEvent('norwell:currency', { detail: { currency: this.get(), rate: activeFxRate } }));
+        window.dispatchEvent(new CustomEvent('norland:currency', { detail: { currency: this.get(), rate: activeFxRate } }));
       }
       return { rate: activeFxRate, date: activeFxDate };
     },
