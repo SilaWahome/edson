@@ -192,7 +192,7 @@
                 <div class="flex items-center gap-2.5">
                   <input type="radio" name="pd_gateway" value="paystack_card" checked onchange="togglePdMomo()" class="w-4 h-4 text-indigo-600" />
                   <div>
-                    <span class="text-xs font-black text-slate-900 block">Paystack (Card / Bank / M-Pesa)</span>
+                    <span class="text-xs font-black text-slate-900 block">M-Pesa / Card / Bank</span>
                     <span class="text-[10px] text-slate-500">Visa, Mastercard, Apple Pay</span>
                   </div>
                 </div>
@@ -203,7 +203,7 @@
                 <div class="flex items-center gap-2.5">
                   <input type="radio" name="pd_gateway" value="iotech_momo" onchange="togglePdMomo()" class="w-4 h-4 text-emerald-600" />
                   <div>
-                    <span class="text-xs font-black text-slate-900 block">ioTec Pay — Mobile Money</span>
+                    <span class="text-xs font-black text-slate-900 block">Mobile Money</span>
                     <span class="text-[10px] text-slate-500">MTN MoMo &amp; Airtel Money USSD Prompt</span>
                   </div>
                 </div>
@@ -214,8 +214,8 @@
                 <div class="flex items-center gap-2.5">
                   <input type="radio" name="pd_gateway" value="iotech_card" onchange="togglePdMomo()" class="w-4 h-4 text-indigo-600" />
                   <div>
-                    <span class="text-xs font-black text-slate-900 block">ioTec Pay — Card Checkout</span>
-                    <span class="text-[10px] text-slate-500">3DS Card via pay.iotec.io</span>
+                    <span class="text-xs font-black text-slate-900 block">Card Checkout</span>
+                    <span class="text-[10px] text-slate-500">Direct 3DS Visa / Mastercard</span>
                   </div>
                 </div>
                 <i class="fas fa-credit-card text-indigo-600" aria-hidden="true"></i>
@@ -661,19 +661,19 @@
               key: psKey,
               email, amount: Math.round(totalUsd * 100), currency: d.currency || 'USD', ref: d.reference,
               callback: (resp) => finish(resp).catch(err => { showPdAlert(err.message); btn.disabled = false; recalcOrder(); }),
-              onClose: () => { btn.disabled = false; recalcOrder(); showPdAlert('Paystack checkout window was closed. Payment was not completed.'); }
+              onClose: () => { btn.disabled = false; recalcOrder(); showPdAlert('Checkout window was closed. Payment was not completed.'); }
             }).openIframe();
           } else if (d.authorization_url) {
             window.location.href = d.authorization_url;
           } else {
-            throw new Error('Paystack checkout script failed to load. Please refresh and try again.');
+            throw new Error('Checkout script failed to load. Please refresh and try again.');
           }
         } else if (d.authorization_url) {
           window.location.href = d.authorization_url;
         } else {
           btnText.textContent = method === 'mobile_money'
             ? `STK Push Sent to ${phone} — Enter PIN...`
-            : 'Waiting for ioTec confirmation...';
+            : 'Waiting for payment confirmation...';
           let confirmed = false;
           for (let attempt = 0; attempt < 30; attempt++) {
             await new Promise(r => setTimeout(r, 3000));

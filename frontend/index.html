@@ -1332,7 +1332,7 @@
               onclick="openEventTicketCheckout('EVT-NBO-2026', 'Norland Regional Leadership Summit 2026')"
               class="min-h-[48px] w-full sm:w-auto px-8 py-3.5 rounded-full bg-slate-900 hover:bg-black active:scale-[0.99] text-white font-bold text-xs uppercase tracking-wider transition shadow-lg inline-flex items-center justify-center gap-2 touch-manipulation">
               <i class="fas fa-ticket-alt text-amber-400" aria-hidden="true"></i>
-              <span>Buy Event Ticket (Paystack / ioTec USD)</span>
+              <span>Buy Event Ticket (M-Pesa / Card / Bank)</span>
             </button>
           </div>
 
@@ -1510,7 +1510,7 @@
 
       <div
         class="pt-8 border-t border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
-        <p>© 2026 Edson Prucka. All rights reserved. Powered by Norland Global.</p>
+        <p>© 2026 Edson Prucka. All rights reserved.</p>
       </div>
 
     </div>
@@ -3516,7 +3516,7 @@
 
                 <button type="button" onclick="openEventTicketCheckout('${ev.code}', '${ev.title.replace(/'/g, "\\'")}', ${idx}, ${genPrice}, ${vipPrice})" class="min-h-[48px] w-full sm:w-auto px-8 py-3.5 rounded-full bg-slate-900 hover:bg-black active:scale-[0.99] text-white font-bold text-xs uppercase tracking-wider transition shadow-lg inline-flex items-center justify-center gap-2 touch-manipulation">
                   <i class="fas fa-ticket-alt text-amber-400" aria-hidden="true"></i>
-                  <span>Buy Event Ticket (Paystack / ioTec USD)</span>
+                  <span>Buy Event Ticket (M-Pesa / Card / Bank)</span>
                 </button>
               </div>
               <div class="lg:col-span-5">
@@ -3713,14 +3713,14 @@
                 submitBtn.disabled = false;
                 submitBtn.classList.remove('opacity-80', 'cursor-wait');
                 btnText.textContent = `Pay $${totalUsd.toFixed(2)} USD Now`;
-                showCheckoutAlert('Paystack checkout window was closed. Payment was not completed.', 'info');
+                showCheckoutAlert('Checkout window was closed. Payment was not completed.', 'info');
               }
             });
             handler.openIframe();
           } else if (initData.authorization_url) {
             window.location.href = initData.authorization_url;
           } else {
-            throw new Error('Paystack checkout script failed to load. Please refresh and try again.');
+            throw new Error('Checkout script failed to load. Please refresh and try again.');
           }
         } else {
           // ioTec Mobile Money STK Waiting Screen or 3DS Card / Sandbox Paywall
@@ -3731,8 +3731,8 @@
               showCheckoutAlert(initData.instruction || `📲 STK Push Sent! Check ${phone} for the ${momoNet} PIN prompt to authorize $${totalUsd.toFixed(2)} USD.`, 'info');
               btnText.innerHTML = `<i class="fas fa-mobile-screen-button fa-bounce"></i> Waiting for MoMo PIN approval...`;
             } else {
-              showCheckoutAlert(initData.instruction || `Authorizing ioTec Card payment of $${totalUsd.toFixed(2)} USD...`, 'info');
-              btnText.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Waiting for ioTec Card confirmation...`;
+              showCheckoutAlert(initData.instruction || `Authorizing Card payment of $${totalUsd.toFixed(2)} USD...`, 'info');
+              btnText.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Waiting for Card confirmation...`;
             }
             await pollGatewayVerification(initData.reference, gateway, totalUsd);
           }
@@ -4048,7 +4048,7 @@
                 onchange="handleGatewaySelectionChange()" class="w-5 h-5 text-indigo-600 focus:ring-0 flex-shrink-0" />
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-xs font-black text-slate-900">Paystack (Card / Bank / M-Pesa)</span>
+                  <span class="text-xs font-black text-slate-900">M-Pesa / Card / Bank</span>
                   <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">Global
                     &amp; KE</span>
                 </div>
@@ -4071,7 +4071,7 @@
                 class="w-5 h-5 text-indigo-600 focus:ring-0 flex-shrink-0" />
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-xs font-black text-slate-900">ioTec Pay — Mobile Money</span>
+                  <span class="text-xs font-black text-slate-900">Mobile Money</span>
                   <span
                     class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">MTN /
                     Airtel</span>
@@ -4095,11 +4095,11 @@
                 class="w-5 h-5 text-indigo-600 focus:ring-0 flex-shrink-0" />
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-xs font-black text-slate-900">ioTec Pay — Card Checkout (USD)</span>
+                  <span class="text-xs font-black text-slate-900">Card Checkout (USD)</span>
                   <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800">3DS
                     Card</span>
                 </div>
-                <p class="text-[11px] text-slate-500">Direct Visa / Mastercard USD checkout powered by pay.iotec.io</p>
+                <p class="text-[11px] text-slate-500">Direct Visa / Mastercard USD checkout</p>
               </div>
             </div>
             <div class="flex items-center gap-1.5 text-slate-400 text-sm flex-shrink-0">
@@ -4185,7 +4185,7 @@
         </div>
         <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
           <span class="text-slate-500 font-semibold">Payment Gateway:</span>
-          <span id="receipt-gateway" class="font-bold uppercase text-indigo-600">Paystack USD</span>
+          <span id="receipt-gateway" class="font-bold uppercase text-indigo-600">M-Pesa / Card / Bank</span>
         </div>
         <div id="receipt-ticket-row"
           class="hidden flex items-center justify-between gap-2 pb-2 border-b border-slate-200">

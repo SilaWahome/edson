@@ -148,7 +148,8 @@
       document.getElementById('pw-item').textContent = `${p.product_name || 'Order'} (x${p.quantity || 1})`;
       document.getElementById('pw-amt-usd').textContent = `$${Number(p.amount_usd || 0).toFixed(2)} USD`;
       document.getElementById('pw-amt-ugx').textContent = `UGX ${Number(p.amount_ugx || 0).toLocaleString('en-US')}`;
-      document.getElementById('pw-gw-badge').textContent = `${String(p.gateway || '').toUpperCase()} • ${String(p.payment_method || '').toUpperCase()}`;
+      const methodLabel = String(p.payment_method || '').toLowerCase() === 'mobile_money' ? 'MOBILE MONEY' : 'M-PESA / CARD / BANK';
+      document.getElementById('pw-gw-badge').textContent = methodLabel;
 
       if (p.status === 'COMPLETED') {
         showConfirmed(p, 'Payment already confirmed!');
