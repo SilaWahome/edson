@@ -14,11 +14,31 @@
   <script src="./navbar.js"></script>
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-    <div>
-      <span class="text-xs font-black uppercase tracking-widest text-indigo-600">Edson Prucka Editorial</span>
-      <h1 class="text-3xl sm:text-4xl font-black text-slate-900 mt-1">Leadership &amp; Wellness Journal</h1>
-      <p class="text-sm text-slate-600 mt-2 max-w-2xl">Insights on team duplication, cellular health education, and regional entrepreneurship across Africa.</p>
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <span class="text-xs font-black uppercase tracking-widest text-zinc-500">Edson Prucka Editorial</span>
+        <h1 class="text-3xl sm:text-4xl font-black text-slate-900 mt-1">Leadership, Health &amp; Business Journal</h1>
+        <p class="text-sm text-slate-600 mt-2 max-w-2xl">Insights on leadership, cellular health education, and business &amp; lifestyle growth across Africa.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2" id="blog-cat-filters">
+        <button type="button" data-cat="all" onclick="setBlogCategory('all')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-zinc-950 text-white transition">All Articles</button>
+        <button type="button" data-cat="leadership" onclick="setBlogCategory('leadership')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:border-zinc-950 transition">Leadership</button>
+        <button type="button" data-cat="health" onclick="setBlogCategory('health')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:border-zinc-950 transition">Health &amp; Wellness</button>
+        <button type="button" data-cat="business" onclick="setBlogCategory('business')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:border-zinc-950 transition">Business &amp; Lifestyle</button>
+      </div>
     </div>
+
+    <!-- Contextual Wellness Shop Backlink Banner (Shown on Health & Wellness filter) -->
+    <div id="blog-shop-banner" class="hidden p-5 rounded-2xl bg-zinc-950 text-white flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Norland Holistic Wellness</p>
+        <p class="text-sm sm:text-base font-bold mt-0.5">Explore the certified wellness formulations featured in our health articles.</p>
+      </div>
+      <a href="./shop.html" class="px-5 py-2.5 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold transition flex-shrink-0">
+        Open Wellness Shop &rarr;
+      </a>
+    </div>
+
     <div id="blog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
   </main>
 
@@ -38,6 +58,52 @@
   <script src="./api-client.js"></script>
   <script>
     let posts = [];
+    let activeBlogCat = (new URLSearchParams(window.location.search).get('category') || 'all').toLowerCase();
+
+    function matchesCategory(p, cat) {
+      if (!cat || cat === 'all') return true;
+      const hay = `${p.category || ''} ${p.title || ''} ${p.excerpt || ''}`.toLowerCase();
+      if (cat === 'leadership') return /leader|mentor|mindset|keynote|team|diamond/.test(hay);
+      if (cat === 'health') return /health|wellness|cellular|clinic|gi|detox|nutrition|immune/.test(hay);
+      if (cat === 'business') return /business|lifestyle|income|sales|distributor|entrepreneur|growth|duplication/.test(hay);
+      return true;
+    }
+
+    function setBlogCategory(cat) {
+      activeBlogCat = (cat || 'all').toLowerCase();
+      document.querySelectorAll('.blog-cat-btn').forEach(btn => {
+        const on = btn.dataset.cat === activeBlogCat;
+        btn.className = on
+          ? 'blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-zinc-950 text-white transition'
+          : 'blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:border-zinc-950 transition';
+      });
+      const banner = document.getElementById('blog-shop-banner');
+      if (banner) banner.classList.toggle('hidden', activeBlogCat !== 'health');
+      renderBlogCards();
+    }
+
+    function renderBlogCards() {
+      const filtered = posts.map((p, idx) => ({ p, idx })).filter(({ p }) => matchesCategory(p, activeBlogCat));
+      const list = filtered.length ? filtered : posts.map((p, idx) => ({ p, idx }));
+      const isHealth = activeBlogCat === 'health';
+      document.getElementById('blog-grid').innerHTML = list.map(({ p, idx }) => `
+        <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between">
+          <div>
+            <img src="${p.img_url || './new-3.jpg'}" alt="${p.title}" class="w-full h-48 object-cover object-top" />
+            <div class="p-5 space-y-2">
+              <span class="text-[10px] font-black uppercase tracking-wider text-zinc-500">${p.category || 'Journal'}</span>
+              <h2 class="text-base font-extrabold text-slate-900 leading-snug">${p.title}</h2>
+              <p class="text-xs text-slate-600 line-clamp-3">${p.excerpt || ''}</p>
+            </div>
+          </div>
+          <div class="px-5 pb-5 flex items-center justify-between gap-2 flex-wrap">
+            <button type="button" onclick="openPost(${idx})" class="text-xs font-extrabold text-zinc-950 hover:underline">Read Full Article &rarr;</button>
+            ${(isHealth || matchesCategory(p, 'health')) ? `<a href="./shop.html" class="text-[11px] font-bold text-zinc-600 hover:text-zinc-950 underline underline-offset-4">Shop Formulations</a>` : ''}
+          </div>
+        </article>
+      `).join('');
+    }
+
     function openPost(i) {
       const p = posts[i];
       if (!p) return;
@@ -48,24 +114,11 @@
       document.getElementById('bm-body').innerHTML = p.body_html || `<p>${p.excerpt || ''}</p>`;
       document.getElementById('blog-modal').classList.remove('hidden');
     }
+
     async function initBlog() {
       const res = await NorwellApi.call('blog_posts');
       posts = (res.ok && Array.isArray(res.data?.posts)) ? res.data.posts : [];
-      document.getElementById('blog-grid').innerHTML = posts.map((p, i) => `
-        <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between">
-          <div>
-            <img src="${p.img_url || './new-3.jpg'}" alt="${p.title}" class="w-full h-48 object-cover object-top" />
-            <div class="p-5 space-y-2">
-              <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600">${p.category || 'Journal'}</span>
-              <h2 class="text-base font-extrabold text-slate-900 leading-snug">${p.title}</h2>
-              <p class="text-xs text-slate-600 line-clamp-3">${p.excerpt || ''}</p>
-            </div>
-          </div>
-          <div class="px-5 pb-5">
-            <button type="button" onclick="openPost(${i})" class="text-xs font-extrabold text-[#E11B22] hover:underline">Read Full Article →</button>
-          </div>
-        </article>
-      `).join('');
+      setBlogCategory(activeBlogCat);
     }
     initBlog();
   </script>
