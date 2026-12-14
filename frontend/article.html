@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+  <title>Article | Edson Prucka Journal</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    (function () {
+      const saved = localStorage.getItem('norwell_theme') || 'dark';
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    })();
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"DM Sans"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+
+<body class="bg-white text-zinc-950 dark:bg-[#09090b] dark:text-zinc-100 font-sans antialiased overflow-x-hidden min-h-screen flex flex-col transition-colors duration-300">
+
+  <div id="site-navbar"></div>
+  <script src="./navbar.js"></script>
+
+  <main class="flex-1 pt-12 pb-24 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8">
+
+    <!-- Back & Category -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-8">
+      <a href="./blog.html"
+        class="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white transition">
+        <i class="fas fa-arrow-left text-[10px]"></i>
+        <span>Back to All Articles</span>
+      </a>
+      <span id="art-cat" class="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest bg-zinc-100 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-800">
+        Journal
+      </span>
+    </div>
+
+    <!-- Article Container -->
+    <article id="article-shell" class="space-y-8">
+      <header class="space-y-5">
+        <h1 id="art-title" class="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-zinc-950 dark:text-white leading-[1.1]">
+          Loading article...
+        </h1>
+
+        <!-- Author Byline + Estimated Read Time + Date -->
+        <div class="flex flex-wrap items-center justify-between gap-4 py-4 border-y border-zinc-200 dark:border-zinc-800">
+          <div class="flex items-center gap-3">
+            <img src="./hero-main.png" alt="Author"
+              class="w-11 h-11 rounded-full object-cover object-top bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700" />
+            <div>
+              <p class="text-xs font-bold text-zinc-950 dark:text-white">Written by <span id="art-author">Edson Prucka</span></p>
+              <p id="art-date" class="text-[11px] text-zinc-500 dark:text-zinc-400">Edson Prucka Editorial</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-4 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800">
+              <i class="far fa-clock text-[11px]"></i>
+              <span id="art-read-time">4 min read</span>
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Cover Image -->
+      <div id="art-img-wrap" class="rounded-3xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 max-h-[480px]">
+        <img id="art-img" src="./new-3.jpg" alt="" class="w-full h-full max-h-[480px] object-cover object-top" />
+      </div>
+
+      <!-- Readable Body -->
+      <div id="art-body"
+        class="prose prose-zinc dark:prose-invert max-w-none text-base sm:text-lg text-zinc-700 dark:text-zinc-300 leading-relaxed space-y-5">
+      </div>
+
+      <!-- Contextual Wellness Shop Backlink (Shown on Health/Wellness articles) -->
+      <div id="art-shop-cta" class="hidden p-6 sm:p-8 rounded-3xl bg-zinc-950 dark:bg-[#141417] text-white border border-zinc-800 flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1">
+          <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">Holistic Wellness</p>
+          <p class="text-base font-bold">Explore Certified Norland Formulations</p>
+          <p class="text-xs text-zinc-300">Discover the wellness products referenced in our health &amp; longevity journal.</p>
+        </div>
+        <a href="./shop.html"
+          class="px-6 py-3 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-bold transition">
+          Visit Wellness Shop &rarr;
+        </a>
+      </div>
+    </article>
+
+    <!-- Related Articles -->
+    <section id="related-section" class="mt-20 pt-12 border-t border-zinc-200 dark:border-zinc-800 space-y-6 hidden">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-bold text-zinc-950 dark:text-white">Continue Reading</h2>
+        <a href="./blog.html" class="text-xs font-semibold text-zinc-500 hover:text-zinc-950 dark:hover:text-white transition">View All &rarr;</a>
+      </div>
+      <div id="related-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-6"></div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#050507] py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+      <p>&copy; <span id="yr"></span> Edson Prucka. All rights reserved.</p>
+      <div class="flex items-center gap-5">
+        <a href="./index.html" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+        <a href="./blog.html" class="hover:text-zinc-950 dark:hover:text-white transition">Journal</a>
+        <a href="./shop.html" class="hover:text-zinc-950 dark:hover:text-white transition">Wellness Shop</a>
+        <a href="./contact.html" class="hover:text-zinc-950 dark:hover:text-white transition">Contact</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./api-client.js"></script>
+  <script>
+    document.getElementById('yr').textContent = new Date().getFullYear();
+
+    function stripHtml(html) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html || '';
+      return (tmp.textContent || tmp.innerText || '').trim();
+    }
+
+    function computeReadTime(post) {
+      if (post.read_time && String(post.read_time).trim()) return String(post.read_time).trim();
+      const raw = stripHtml(post.body_html || post.content || post.excerpt || '');
+      const words = raw.split(/\s+/).filter(Boolean).length;
+      const mins = Math.max(1, Math.ceil(words / 200));
+      return `${mins} min read`;
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    async function loadArticlePage() {
+      const params = new URLSearchParams(window.location.search);
+      const idParam = params.get('id');
+      const idxParam = params.get('idx');
+
+      const res = await NorwellApi.call('blog_posts');
+      const posts = (res.ok && Array.isArray(res.data?.posts)) ? res.data.posts : [];
+
+      let post = null;
+      if (idParam) {
+        post = posts.find(p => String(p.id) === String(idParam));
+      }
+      if (!post && idxParam !== null && posts[Number(idxParam)]) {
+        post = posts[Number(idxParam)];
+      }
+      if (!post && posts.length) {
+        post = posts[0];
+      }
+
+      if (!post) {
+        document.getElementById('art-title').textContent = 'Article not found';
+        document.getElementById('art-body').innerHTML = '<p>This article could not be found. <a href="./blog.html" class="underline font-semibold">Return to the Journal</a>.</p>';
+        return;
+      }
+
+      document.title = `${post.title} | Edson Prucka Journal`;
+      document.getElementById('art-cat').textContent = post.category || 'Journal';
+      document.getElementById('art-title').textContent = post.title || 'Untitled Article';
+      document.getElementById('art-author').textContent = post.author || 'Edson Prucka';
+      document.getElementById('art-date').textContent = post.date_str || 'Published on Edson Prucka Journal';
+      document.getElementById('art-read-time').textContent = computeReadTime(post);
+      document.getElementById('art-img').src = post.img_url || './new-3.jpg';
+      document.getElementById('art-img').alt = post.title || 'Article Cover';
+
+      const bodyHtml = post.body_html || post.content || `<p>${esc(post.excerpt || '')}</p>`;
+      document.getElementById('art-body').innerHTML = bodyHtml;
+
+      const hay = `${post.category || ''} ${post.title || ''} ${post.excerpt || ''}`.toLowerCase();
+      if (/health|wellness|cellular|clinic|nutrition|immune|detox/.test(hay)) {
+        document.getElementById('art-shop-cta').classList.remove('hidden');
+      }
+
+      const others = posts.filter(p => String(p.id) !== String(post.id)).slice(0, 2);
+      if (others.length) {
+        document.getElementById('related-section').classList.remove('hidden');
+        document.getElementById('related-grid').innerHTML = others.map((o, i) => `
+          <a href="./article.html?id=${encodeURIComponent(o.id || '')}&idx=${i}"
+            class="p-5 rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 hover:border-zinc-950 dark:hover:border-white transition block space-y-2">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">${esc(o.category || 'Journal')} &bull; ${esc(computeReadTime(o))}</p>
+            <h3 class="text-base font-bold text-zinc-950 dark:text-white leading-snug">${esc(o.title)}</h3>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">By ${esc(o.author || 'Edson Prucka')}</p>
+          </a>`).join('');
+      }
+    }
+
+    loadArticlePage();
+  </script>
+</body>
+</html>

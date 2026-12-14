@@ -2903,6 +2903,8 @@
     function openBlogModal(idx) {
       const post = blogPosts[idx];
       if (!post) return;
+      window.location.href = `./article.html?id=${encodeURIComponent(post.id || '')}&idx=${idx}`;
+      return;
       let modal = document.getElementById('blogModal');
       if (!modal) {
         modal = document.createElement('div');

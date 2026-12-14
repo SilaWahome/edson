@@ -42,19 +42,6 @@
     <div id="blog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
   </main>
 
-  <div id="blog-modal" class="fixed inset-0 z-50 bg-black/75 hidden flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
-    <article class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 space-y-4" onclick="event.stopPropagation()">
-      <div class="flex items-center justify-between">
-        <span id="bm-cat" class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase"></span>
-        <button type="button" onclick="document.getElementById('blog-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-900"><i class="fas fa-times" aria-hidden="true"></i></button>
-      </div>
-      <h2 id="bm-title" class="text-2xl font-black text-slate-900"></h2>
-      <p id="bm-meta" class="text-xs text-slate-500"></p>
-      <img id="bm-img" src="" alt="" class="w-full h-56 object-cover rounded-2xl" />
-      <div id="bm-body" class="text-sm text-slate-700 leading-relaxed space-y-3"></div>
-    </article>
-  </div>
-
   <script src="./api-client.js"></script>
   <script>
     let posts = [];
@@ -82,37 +69,46 @@
       renderBlogCards();
     }
 
+    function estimateReadTime(p) {
+      if (p.read_time && String(p.read_time).trim()) return String(p.read_time).trim();
+      const raw = String(p.body_html || p.content || p.excerpt || '').replace(/<[^>]+>/g, ' ').trim();
+      const words = raw.split(/\s+/).filter(Boolean).length;
+      return `${Math.max(1, Math.ceil(words / 200))} min read`;
+    }
+
     function renderBlogCards() {
       const filtered = posts.map((p, idx) => ({ p, idx })).filter(({ p }) => matchesCategory(p, activeBlogCat));
       const list = filtered.length ? filtered : posts.map((p, idx) => ({ p, idx }));
       const isHealth = activeBlogCat === 'health';
-      document.getElementById('blog-grid').innerHTML = list.map(({ p, idx }) => `
+      document.getElementById('blog-grid').innerHTML = list.map(({ p, idx }) => {
+        const href = `./article.html?id=${encodeURIComponent(p.id || '')}&idx=${idx}`;
+        const author = p.author || 'Edson Prucka';
+        const readTime = estimateReadTime(p);
+        return `
         <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between">
           <div>
-            <img src="${p.img_url || './new-3.jpg'}" alt="${p.title}" class="w-full h-48 object-cover object-top" />
-            <div class="p-5 space-y-2">
-              <span class="text-[10px] font-black uppercase tracking-wider text-zinc-500">${p.category || 'Journal'}</span>
-              <h2 class="text-base font-extrabold text-slate-900 leading-snug">${p.title}</h2>
+            <a href="${href}" class="block overflow-hidden">
+              <img src="${p.img_url || './new-3.jpg'}" alt="${p.title}" class="w-full h-48 object-cover object-top hover:scale-105 transition duration-500" />
+            </a>
+            <div class="p-5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                <span>${p.category || 'Journal'}</span>
+                <span><i class="far fa-clock mr-1"></i>${readTime}</span>
+              </div>
+              <a href="${href}" class="block">
+                <h2 class="text-base font-extrabold text-slate-900 hover:underline leading-snug">${p.title}</h2>
+              </a>
+              <p class="text-[11px] font-semibold text-zinc-500">Written by <span class="text-zinc-900">${author}</span>${p.date_str ? ` &bull; ${p.date_str}` : ''}</p>
               <p class="text-xs text-slate-600 line-clamp-3">${p.excerpt || ''}</p>
             </div>
           </div>
           <div class="px-5 pb-5 flex items-center justify-between gap-2 flex-wrap">
-            <button type="button" onclick="openPost(${idx})" class="text-xs font-extrabold text-zinc-950 hover:underline">Read Full Article &rarr;</button>
+            <a href="${href}" class="text-xs font-extrabold text-zinc-950 hover:underline">Read Full Article &rarr;</a>
             ${(isHealth || matchesCategory(p, 'health')) ? `<a href="./shop.html" class="text-[11px] font-bold text-zinc-600 hover:text-zinc-950 underline underline-offset-4">Shop Formulations</a>` : ''}
           </div>
         </article>
-      `).join('');
-    }
-
-    function openPost(i) {
-      const p = posts[i];
-      if (!p) return;
-      document.getElementById('bm-cat').textContent = p.category || 'Journal';
-      document.getElementById('bm-title').textContent = p.title;
-      document.getElementById('bm-meta').textContent = `${p.author || 'Edson Prucka'} • ${p.date_str || ''} • ${p.read_time || '4 min read'}`;
-      document.getElementById('bm-img').src = p.img_url || './new-3.jpg';
-      document.getElementById('bm-body').innerHTML = p.body_html || `<p>${p.excerpt || ''}</p>`;
-      document.getElementById('blog-modal').classList.remove('hidden');
+      `;
+      }).join('');
     }
 
     async function initBlog() {
