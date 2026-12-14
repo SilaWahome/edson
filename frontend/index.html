@@ -614,53 +614,10 @@
         }
       </style>
 
-      <!-- ===== HERO BOTTOM BAR: CTAS + SCROLL DOWN PILL + SCRIPT TAGLINE & STAMP ===== -->
-      <div class="mt-8 sm:mt-12 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 relative z-30">
-
-        <!-- Left: Primary CTAs (Logo-Matched Clean Monochrome) -->
-        <div class="lg:col-span-5 flex flex-wrap items-center justify-center lg:justify-start gap-2.5">
-          <a href="./masterclasses.html"
-            class="px-5 py-3 rounded-full bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 font-bold text-xs tracking-wide shadow flex items-center gap-2 transition">
-            <span>Business &amp; Leadership Mentorship</span>
-          </a>
-          <a href="./shop.html"
-            class="px-5 py-3 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-900 dark:border-zinc-700 dark:hover:border-white dark:text-white font-semibold text-xs tracking-wide transition">
-            <span>Health Products</span>
-          </a>
-          <a href="./clinic.html"
-            class="px-5 py-3 rounded-full border border-zinc-300 hover:border-zinc-950 text-zinc-700 hover:text-zinc-950 dark:border-zinc-700 dark:hover:border-white dark:text-zinc-300 dark:hover:text-white font-semibold text-xs tracking-wide transition">
-            <span>Wellness Clinic</span>
-          </a>
-        </div>
-
-        <!-- Center: Scroll Down Vertical Pill -->
-        <div class="lg:col-span-2 flex justify-center">
-          <a href="#credentials-bar"
-            class="flex flex-col items-center gap-1.5 text-zinc-700 hover:text-zinc-950 dark:text-white/80 dark:hover:text-white transition group">
-            <div class="w-6 h-10 rounded-full border-2 border-zinc-400 dark:border-white/60 flex items-start justify-center p-1.5">
-              <span class="w-1 h-2 rounded-full bg-zinc-950 dark:bg-white animate-bounce"></span>
-            </div>
-            <span class="text-[9px] font-bold uppercase tracking-[0.25em]">Scroll Down</span>
-          </a>
-        </div>
-
-        <!-- Right: Handwritten Script Tagline + Tilted Norland Stamp -->
-        <div class="lg:col-span-5 flex items-center justify-center lg:justify-end gap-4">
-          <p class="font-script text-3xl sm:text-4xl text-zinc-950 dark:text-white/95 tracking-wide drop-shadow-sm">
-            The Home of Mentorship
-          </p>
-          <div class="mk-stamp px-3 py-2 rounded-lg bg-zinc-950/5 border border-zinc-300 dark:bg-white/10 dark:border-white/20 backdrop-blur-sm text-center">
-            <p class="text-[8px] font-black uppercase tracking-widest text-zinc-700 dark:text-[#F7941E]">Norland</p>
-            <p class="text-xs font-black text-zinc-950 dark:text-white">5★ DIAMOND</p>
-          </div>
-        </div>
-
-      </div>
-
     </div>
   </section>
 
-  <!-- ================= LIVE CHAPTERS TICKER BAR ================= -->
+  <!-- ================= LIVE CHAPTERS TICKER BAR + SCROLL DOWN ================= -->
   <section id="credentials-bar" class="relative z-30 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4">
     <div class="overflow-hidden">
       <div>
@@ -691,6 +648,18 @@
         </div>
       </div>
     </div>
+
+    <!-- Scroll Down Vertical Pill (Positioned Below Country Hubs Slider) -->
+    <div class="mt-6 flex justify-center">
+      <a href="#grow-section"
+        class="flex flex-col items-center gap-1.5 text-zinc-700 hover:text-zinc-950 dark:text-white/80 dark:hover:text-white transition group">
+        <div class="w-6 h-10 rounded-full border-2 border-zinc-400 dark:border-white/60 flex items-start justify-center p-1.5">
+          <span class="w-1 h-2 rounded-full bg-zinc-950 dark:bg-white animate-bounce"></span>
+        </div>
+        <span class="text-[9px] font-bold uppercase tracking-[0.25em]">Scroll Down</span>
+      </a>
+    </div>
+
     <style>
       @keyframes marquee {
         0% {
@@ -705,7 +674,7 @@
   </section>
 
   <!-- ================= BUCKETLISTLY "WHERE DO YOU WANT TO GROW?" CATEGORY NAVIGATOR ================= -->
-  <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+  <section id="grow-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 scroll-mt-20">
     <div class="text-center mb-8">
       <span class="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Explore Your Next
         Breakthrough</span>
