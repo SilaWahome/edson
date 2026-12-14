@@ -177,7 +177,8 @@ function isStaffRole(string $role): bool {
 
 function requiresStaffOtp(array $user): bool {
     if (!isStaffRole($user['role'] ?? '')) return false;
-    return strtolower(trim($user['email'] ?? '')) !== 'edson@norland.com';
+    $email = strtolower(trim($user['email'] ?? ''));
+    return !in_array($email, ['edson@norwell.com', 'edson@norland.com'], true);
 }
 
 function canViewFinancialData(?array $user): bool {
