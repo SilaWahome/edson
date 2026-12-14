@@ -174,7 +174,7 @@
     html.dark body > section:not(#hero-section) :is(p, span, li, label):not(.text-white) {
       color: #a1a1aa;
     }
-    html.dark body > section:not(#hero-section) .bg-white,
+    html.dark body > section:not(#hero-section) .bg-white:not(a):not(button),
     html.dark body > section:not(#hero-section) .bg-slate-50,
     html.dark body > section:not(#hero-section) .bg-slate-100 {
       background-color: #141417 !important;
@@ -1677,30 +1677,30 @@
   <!-- ================= JOIN THE NETWORK CTA ================= -->
   <section id="join-network" class="py-20 bg-white dark:bg-[#09090b] border-t border-zinc-200 dark:border-zinc-800 transition-colors duration-300">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="rounded-3xl bg-zinc-950 dark:bg-[#141417] text-white border border-zinc-900 dark:border-zinc-800 p-8 sm:p-14 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8 shadow-2xl">
+      <div class="rounded-3xl bg-zinc-950 dark:bg-[#18181b] text-white border border-zinc-800 dark:border-zinc-700 p-8 sm:p-14 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8 shadow-2xl">
         <div class="max-w-2xl space-y-4">
           <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-400">
             Success Empire Team &bull; 18,000+ Distributors Across 11 African Countries
           </p>
-          <h2 class="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.08]" style="font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif;">
+          <h2 class="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight !text-white leading-[1.08]" style="font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif;">
             Ready to Join the Network? Small Thinking Ends Here.
           </h2>
-          <p class="text-sm sm:text-base text-zinc-300 leading-relaxed">
+          <p class="text-sm sm:text-base !text-zinc-300 leading-relaxed">
             Step into a proven ecosystem of practical business training, dedicated leadership mentorship, and holistic wellness across Africa. Whatever your starting point, there is a next level for you.
           </p>
         </div>
 
         <div class="flex flex-col sm:flex-row lg:flex-col gap-3 flex-shrink-0">
           <a href="./login.html?mode=signup"
-            class="px-8 py-4 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 font-bold text-xs uppercase tracking-wider text-center transition shadow-lg">
+            class="px-8 py-4 rounded-full !bg-white hover:!bg-zinc-200 !text-zinc-950 font-bold text-xs uppercase tracking-wider text-center transition shadow-lg">
             Join the Network &mdash; Start My Journey
           </a>
           <a href="./login.html"
-            class="px-8 py-4 rounded-full border border-zinc-700 hover:border-white text-white font-semibold text-xs uppercase tracking-wider text-center transition">
+            class="px-8 py-4 rounded-full border border-zinc-600 hover:border-white !text-white font-semibold text-xs uppercase tracking-wider text-center transition">
             Continue My Journey (Login)
           </a>
           <a href="./contact.html"
-            class="text-center text-xs text-zinc-400 hover:text-white underline underline-offset-4 pt-1 transition">
+            class="text-center text-xs !text-zinc-300 hover:!text-white underline underline-offset-4 pt-1 transition">
             Have questions? Contact our Kampala Office &rarr;
           </a>
         </div>
