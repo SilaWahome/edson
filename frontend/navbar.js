@@ -149,6 +149,31 @@
     `;
 
     window.syncThemeUi();
+
+    if (!document.getElementById('scroll-progress-rail')) {
+      const rail = document.createElement('div');
+      rail.id = 'scroll-progress-rail';
+      rail.setAttribute('aria-hidden', 'true');
+      rail.className = 'fixed right-2 sm:right-3.5 top-20 bottom-6 w-[3px] rounded-full bg-zinc-300/60 dark:bg-white/10 z-40 pointer-events-none';
+      rail.innerHTML = '<div id="scroll-progress-fill" class="relative w-full h-0 rounded-full bg-zinc-950 dark:bg-white transition-[height] duration-75 ease-out"><span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-zinc-950 dark:bg-white shadow-[0_0_10px_rgba(0,0,0,0.35)] dark:shadow-[0_0_10px_rgba(255,255,255,0.65)]"></span></div>';
+      document.body.appendChild(rail);
+
+      let ticking = false;
+      function updateScrollRail() {
+        const fill = document.getElementById('scroll-progress-fill');
+        if (!fill) return;
+        const docH = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+        const y = window.scrollY || window.pageYOffset || 0;
+        fill.style.height = Math.min(Math.max((y / docH) * 100, 0), 100).toFixed(2) + '%';
+      }
+      window.addEventListener('scroll', () => {
+        if (!ticking) {
+          requestAnimationFrame(() => { updateScrollRail(); ticking = false; });
+          ticking = true;
+        }
+      }, { passive: true });
+      updateScrollRail();
+    }
   }
 
   document.addEventListener('click', (e) => {

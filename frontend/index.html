@@ -356,6 +356,15 @@
 
 <body class="bg-white text-zinc-950 dark:bg-[#09090b] dark:text-zinc-100 font-sans antialiased overflow-x-hidden transition-colors duration-300">
 
+  <!-- ================= TOP-TO-BOTTOM SCROLL PROGRESS BAR ================= -->
+  <div id="scroll-progress-rail" aria-hidden="true"
+    class="fixed right-2 sm:right-3.5 top-20 bottom-6 w-[3px] rounded-full bg-zinc-300/60 dark:bg-white/10 z-40 pointer-events-none">
+    <div id="scroll-progress-fill"
+      class="relative w-full h-0 rounded-full bg-zinc-950 dark:bg-white transition-[height] duration-75 ease-out">
+      <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-zinc-950 dark:bg-white shadow-[0_0_10px_rgba(0,0,0,0.35)] dark:shadow-[0_0_10px_rgba(255,255,255,0.65)]"></span>
+    </div>
+  </div>
+
   <!-- ================= ULTRA-MINIMAL GHOST NAVIGATION BAR ================= -->
   <header id="main-navbar"
     class="fixed top-0 inset-x-0 z-40 transition-all duration-300 bg-transparent text-zinc-900/80 hover:text-zinc-950 dark:text-white/75 dark:hover:text-white">
@@ -1928,6 +1937,14 @@
           edsonWord.style.transform = '';
           pruckaWord.style.transform = '';
         }
+      }
+
+      // C. Top-to-Bottom Vertical Scroll-With-Me Progress Bar
+      const fillEl = document.getElementById('scroll-progress-fill');
+      if (fillEl) {
+        const docH = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+        const pct = Math.min(Math.max((scrollY / docH) * 100, 0), 100);
+        fillEl.style.height = pct.toFixed(2) + '%';
       }
 
       // B. Ghost Transparent -> Monochrome Translucent Header on Scroll (Light & Dark)
