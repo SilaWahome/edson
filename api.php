@@ -2630,6 +2630,21 @@ function broadcastImmediateResendEmail(PDO $pdo, string $campaignType, string $s
 
 function getLatestUsdUgxRate(bool $forceRefresh = false): array {
     $today = date('Y-m-d');
+    $manualFile = __DIR__ . '/uploads/manual_fx_usd_ugx.json';
+    if (file_exists($manualFile)) {
+        $manual = json_decode(@file_get_contents($manualFile) ?: '{}', true);
+        if (is_array($manual) && !empty($manual['rate']) && (float)$manual['rate'] > 100) {
+            return [
+                'base' => 'USD',
+                'target' => 'UGX',
+                'rate' => round((float)$manual['rate'], 2),
+                'date' => (string)($manual['date'] ?? $today),
+                'fetched_at' => (string)($manual['updated_at'] ?? date('Y-m-d H:i:s')),
+                'source' => 'manual_admin'
+            ];
+        }
+    }
+
     $envRaw = function_exists('getEnvValue') ? trim((string)getEnvValue('UGX_TO_USD_RATE', '')) : '';
     if ($envRaw !== '' && (float)$envRaw > 100) {
         return [
@@ -2703,6 +2718,33 @@ function getLatestUsdUgxRate(bool $forceRefresh = false): array {
 if ($action === 'fx_rate' && $requestMethod === 'GET') {
     $fx = getLatestUsdUgxRate(false);
     respond(array_merge(['status' => 'success'], $fx));
+}
+
+if ($action === 'set_fx_rate' && $requestMethod === 'POST') {
+    $user = getAuthenticatedUser($pdo);
+    $role = strtolower($user['role'] ?? '');
+    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager'], true)) {
+        respond(['status' => 'error', 'message' => 'Admin or Manager access required to set exchange rate.'], 403);
+    }
+    $rate = round((float)($input['rate'] ?? 0), 2);
+    if ($rate <= 100 || $rate > 100000) {
+        respond(['status' => 'error', 'message' => 'Please enter a valid UGX per 1 USD rate (e.g. 3700).'], 400);
+    }
+    $today = date('Y-m-d');
+    $payload = [
+        'base' => 'USD',
+        'target' => 'UGX',
+        'rate' => $rate,
+        'date' => $today,
+        'updated_at' => date('Y-m-d H:i:s'),
+        'updated_by' => $user['name'] ?? 'Admin',
+        'source' => 'manual_admin'
+    ];
+    if (!is_dir(__DIR__ . '/uploads')) @mkdir(__DIR__ . '/uploads', 0775, true);
+    @file_put_contents(__DIR__ . '/uploads/manual_fx_usd_ugx.json', json_encode($payload));
+    @file_put_contents(__DIR__ . '/uploads/fx_usd_ugx.json', json_encode($payload));
+    logTelemetry($pdo, 'FX_RATE_UPDATE', $user['name'] ?? 'Admin', $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Updated system exchange rate to 1 USD = {$rate} UGX", 'INFO', ['rate' => $rate]);
+    respond(array_merge(['status' => 'success', 'message' => "Exchange rate updated to 1 USD = {$rate} UGX."], $payload));
 }
 
 if ($action === 'refresh_fx_rate' && $requestMethod === 'POST') {

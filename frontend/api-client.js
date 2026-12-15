@@ -1635,6 +1635,7 @@
     }
 
     if (action === 'fx_rate' || action === 'refresh_fx_rate') {
+      const savedRate = Number(db.manual_fx_rate || 3700);
       return {
         ok: true,
         status: 200,
@@ -1642,10 +1643,32 @@
           status: 'success',
           base: 'USD',
           target: 'UGX',
-          rate: 3700,
+          rate: savedRate > 100 ? savedRate : 3700,
           date: new Date().toISOString().slice(0, 10),
           fetched_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
-          source: 'local_fallback'
+          source: db.manual_fx_rate ? 'manual_admin' : 'local_fallback'
+        }
+      };
+    }
+
+    if (action === 'set_fx_rate') {
+      const r = Math.round(Number(body.rate || 0) * 100) / 100;
+      if (!r || r <= 100 || r > 100000) {
+        return { ok: false, status: 400, data: { status: 'error', message: 'Please enter a valid UGX per 1 USD rate.' } };
+      }
+      db.manual_fx_rate = r;
+      saveLocalDb(db);
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          status: 'success',
+          base: 'USD',
+          target: 'UGX',
+          rate: r,
+          date: new Date().toISOString().slice(0, 10),
+          source: 'manual_admin',
+          message: `Exchange rate updated to 1 USD = ${r} UGX.`
         }
       };
     }
@@ -1992,7 +2015,7 @@
 
   try {
     const cachedFx = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || '{}');
-    if (cachedFx && Number(cachedFx.rate) >= 4300) {
+    if (cachedFx && Number(cachedFx.rate) > 100) {
       activeFxRate = Number(cachedFx.rate);
       activeFxDate = String(cachedFx.date || '');
     }
@@ -2010,6 +2033,21 @@
       return next;
     },
     getRate() {
+      return activeFxRate;
+    },
+    getFxRate() {
+      return activeFxRate;
+    },
+    setRate(rate) {
+      const r = Number(rate || 0);
+      if (r > 100) {
+        activeFxRate = r;
+        activeFxDate = new Date().toISOString().slice(0, 10);
+        try {
+          localStorage.setItem(FX_CACHE_KEY, JSON.stringify({ rate: activeFxRate, date: activeFxDate, source: 'manual_admin' }));
+        } catch {}
+        window.dispatchEvent(new CustomEvent('norland:currency', { detail: { currency: this.get(), rate: activeFxRate } }));
+      }
       return activeFxRate;
     },
     getMeta() {

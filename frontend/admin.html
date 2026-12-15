@@ -508,12 +508,17 @@
             <span id="admin-theme-label" class="hidden sm:inline">Dark</span>
           </button>
 
-          <!-- Compact Currency Switcher -->
+          <!-- Compact Currency Switcher + Editable Exchange Rate Pill -->
           <div class="flex items-center gap-0.5 bg-white dark:bg-[#141417] rounded-full p-0.5 border border-zinc-300 dark:border-zinc-700 text-[11px] font-bold">
             <button type="button" id="adm-cur-usd" onclick="setAdminCurrency('USD')" class="px-2.5 py-1 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 transition">USD</button>
             <button type="button" id="adm-cur-ugx" onclick="setAdminCurrency('UGX')" class="px-2.5 py-1 rounded-full text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition">UGX</button>
             <span id="admin-fx-badge" class="hidden"></span>
           </div>
+          <button id="admin-fx-edit-btn" type="button" onclick="openFxRateModal()" title="Set USD to UGX Exchange Rate"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white dark:bg-[#141417] border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:border-zinc-950 dark:hover:border-white transition">
+            <i class="fas fa-sliders text-[10px]"></i>
+            <span id="admin-fx-pill-label">FX</span>
+          </button>
 
           <!-- Shift Controls (Only shown when relevant) -->
           <button type="button" id="shift-checkin-btn" onclick="performShiftCheckin()" class="hidden px-3.5 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:text-zinc-950 text-[11px] font-bold tracking-wide transition flex items-center gap-1.5">
@@ -3845,6 +3850,60 @@
       if (icon) icon.className = isDark ? 'fas fa-sun text-[11px]' : 'fas fa-moon text-[11px]';
       if (label) label.textContent = isDark ? 'Light' : 'Dark';
     }
+
+    function openFxRateModal() {
+      const m = document.getElementById('fx-rate-modal');
+      const inp = document.getElementById('fx-rate-input');
+      const msg = document.getElementById('fx-rate-msg');
+      if (inp && window.NorwellCurrency) inp.value = String(NorwellCurrency.getRate() || 3700);
+      if (msg) msg.classList.add('hidden');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    }
+
+    function closeFxRateModal() {
+      const m = document.getElementById('fx-rate-modal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    }
+
+    function refreshFxPillLabel() {
+      const el = document.getElementById('admin-fx-pill-label');
+      if (el && window.NorwellCurrency) {
+        el.textContent = `FX ${Math.round(Number(NorwellCurrency.getRate() || 3700)).toLocaleString('en-US')}`;
+      }
+    }
+
+    async function saveManualFxRate(e) {
+      e.preventDefault();
+      const inp = document.getElementById('fx-rate-input');
+      const msg = document.getElementById('fx-rate-msg');
+      const btn = document.getElementById('fx-rate-save-btn');
+      const rate = Number(inp?.value || 0);
+      if (!rate || rate <= 100 || rate > 100000) {
+        if (msg) { msg.textContent = 'Enter a valid UGX rate per 1 USD (e.g. 3700).'; msg.className = 'text-xs font-bold text-red-600'; msg.classList.remove('hidden'); }
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const token = localStorage.getItem('norland_token');
+        const res = await NorwellApi.call('set_fx_rate', { method: 'POST', token, body: { rate } });
+        if (!res.ok || res.data?.status !== 'success') {
+          throw new Error(res.data?.message || 'Could not save exchange rate.');
+        }
+        if (window.NorwellCurrency && typeof NorwellCurrency.setRate === 'function') {
+          NorwellCurrency.setRate(res.data.rate || rate);
+        }
+        refreshFxPillLabel();
+        if (msg) { msg.textContent = `Saved: 1 USD = ${Number(res.data.rate || rate).toLocaleString('en-US')} UGX`; msg.className = 'text-xs font-bold text-emerald-700'; msg.classList.remove('hidden'); }
+        setTimeout(closeFxRateModal, 700);
+      } catch (err) {
+        if (msg) { msg.textContent = err.message || 'Failed to update exchange rate.'; msg.className = 'text-xs font-bold text-red-600'; msg.classList.remove('hidden'); }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Save Rate'; }
+      }
+    }
+
+    window.addEventListener('norland:currency', refreshFxPillLabel);
+    setTimeout(refreshFxPillLabel, 400);
 
     function toggleAdminTheme() {
       const nextDark = !document.documentElement.classList.contains('dark');
@@ -10595,5 +10654,28 @@
       </div>
     </div>
   </div>
+  <!-- ================= SET EXCHANGE RATE MODAL ================= -->
+  <div id="fx-rate-modal" onclick="closeFxRateModal()" class="fixed inset-0 z-[75] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <form onsubmit="saveManualFxRate(event)" onclick="event.stopPropagation()" class="w-full max-w-sm rounded-3xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-zinc-950 dark:text-white">System Exchange Rate</h3>
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Applies immediately across POS, Shop, Clinic &amp; Admin.</p>
+        </div>
+        <button type="button" onclick="closeFxRateModal()" class="text-zinc-400 hover:text-zinc-900 dark:hover:text-white"><i class="fas fa-times"></i></button>
+      </div>
+      <div>
+        <label for="fx-rate-input" class="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">1 USD equals (UGX)</label>
+        <input id="fx-rate-input" type="number" step="1" min="101" max="100000" required placeholder="e.g. 3700"
+          class="w-full px-4 py-3 rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#09090b] text-sm font-bold text-zinc-950 dark:text-white focus:outline-none focus:border-zinc-950 dark:focus:border-white" />
+      </div>
+      <p id="fx-rate-msg" class="hidden text-xs font-bold"></p>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" onclick="closeFxRateModal()" class="px-4 py-2.5 rounded-full border border-zinc-300 dark:border-zinc-700 text-xs font-semibold text-zinc-700 dark:text-zinc-300">Cancel</button>
+        <button id="fx-rate-save-btn" type="submit" class="px-5 py-2.5 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:text-zinc-950 text-xs font-bold transition">Save Rate</button>
+      </div>
+    </form>
+  </div>
+
 </body>
 </html>
