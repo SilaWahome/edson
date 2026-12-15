@@ -12,15 +12,20 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 
   <script>
+    (function () {
+      const saved = localStorage.getItem('norwell_admin_theme') || 'light';
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    })();
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            sans: ['"DM Sans"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
           }
         }
       }
@@ -37,6 +42,111 @@
     @keyframes highlightRow {
       0% { background-color: rgba(59, 130, 246, 0.14); }
       100% { background-color: transparent; }
+    }
+
+    /* ===== EDITORIAL MONOCHROME ADMIN THEME (MATCHES FRONTEND LIGHT & DARK PILLS) ===== */
+    html:not(.dark) body {
+      background-color: #fafafa !important;
+      color: #09090b !important;
+    }
+    html:not(.dark) #sidebar {
+      background-color: #ffffff !important;
+      border-color: #e4e4e7 !important;
+    }
+    html:not(.dark) #sidebar .nav-tab {
+      border-radius: 9999px !important;
+      color: #3f3f46 !important;
+    }
+    html:not(.dark) #sidebar .nav-tab:hover {
+      background-color: #f4f4f5 !important;
+      color: #09090b !important;
+    }
+    html:not(.dark) #sidebar .nav-tab i {
+      color: #52525b !important;
+    }
+    html:not(.dark) #sidebar .nav-tab.admin-nav-active {
+      background-color: #18181b !important;
+      color: #ffffff !important;
+      font-weight: 700 !important;
+    }
+    html:not(.dark) #sidebar .nav-tab.admin-nav-active i {
+      color: #ffffff !important;
+    }
+    html:not(.dark) #sidebar .nav-tab.admin-nav-active span[id^="sidebar-"] {
+      background-color: rgba(255, 255, 255, 0.18) !important;
+      color: #ffffff !important;
+    }
+    html:not(.dark) header {
+      background-color: rgba(255, 255, 255, 0.92) !important;
+      border-color: #e4e4e7 !important;
+    }
+    html:not(.dark) main .bg-white {
+      background-color: #ffffff !important;
+      border-color: #e4e4e7 !important;
+    }
+    html:not(.dark) #staff-daily-briefing,
+    html:not(.dark) #superadmin-banner {
+      background-image: none !important;
+      background-color: #18181b !important;
+      border-color: #27272a !important;
+    }
+
+    /* Dark Mode Mirror (Same Monochrome Tokens as Frontend) */
+    html.dark body {
+      background-color: #09090b !important;
+      color: #f4f4f5 !important;
+    }
+    html.dark #sidebar {
+      background-color: #0e0e11 !important;
+      border-color: #27272a !important;
+    }
+    html.dark #sidebar .nav-tab {
+      border-radius: 9999px !important;
+      color: #a1a1aa !important;
+    }
+    html.dark #sidebar .nav-tab:hover {
+      background-color: rgba(255, 255, 255, 0.06) !important;
+      color: #ffffff !important;
+    }
+    html.dark #sidebar .nav-tab i {
+      color: #a1a1aa !important;
+    }
+    html.dark #sidebar .nav-tab.admin-nav-active {
+      background-color: #ffffff !important;
+      color: #09090b !important;
+      font-weight: 700 !important;
+    }
+    html.dark #sidebar .nav-tab.admin-nav-active i {
+      color: #09090b !important;
+    }
+    html.dark header,
+    html.dark nav[aria-label="Breadcrumb"] {
+      background-color: rgba(9, 9, 11, 0.9) !important;
+      border-color: #27272a !important;
+      color: #e4e4e7 !important;
+    }
+    html.dark main .bg-white,
+    html.dark main .bg-slate-50 {
+      background-color: #111113 !important;
+      border-color: #27272a !important;
+      color: #f4f4f5 !important;
+    }
+    html.dark main :is(h1, h2, h3, h4, .text-slate-900, .text-slate-800) {
+      color: #ffffff !important;
+    }
+    html.dark main :is(.text-slate-600, .text-slate-500, .text-slate-700) {
+      color: #a1a1aa !important;
+    }
+    html.dark main :is(input, select, textarea) {
+      background-color: #09090b !important;
+      border-color: #3f3f46 !important;
+      color: #ffffff !important;
+    }
+    html.dark main table thead {
+      background-color: #18181b !important;
+    }
+    html.dark main table tr {
+      border-color: #27272a !important;
     }
 
     /* Touch-Responsive Payments Ledger & Controls */
@@ -217,10 +327,11 @@
         <!-- Brand Header -->
         <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between">
           <a href="./index.html" class="flex items-center gap-2.5">
-            <img src="./logo.png" alt="Edson Prucka Logo" class="h-9 w-auto object-contain" />
+            <img id="admin-logo-dark" src="./logo.png" alt="Edson Prucka Logo" class="h-8 w-auto object-contain block dark:hidden" />
+            <img id="admin-logo-white" src="./logo-white.png" alt="Edson Prucka Logo" class="h-8 w-auto object-contain hidden dark:block" />
             <div class="leading-tight">
-              <p class="text-sm font-extrabold tracking-tight text-slate-900">EDSON PRUCKA</p>
-              <p class="text-[9px] font-bold uppercase tracking-widest text-indigo-600">Norland Tailzon CRM</p>
+              <p class="text-sm font-extrabold tracking-tight text-zinc-950 dark:text-white">EDSON PRUCKA</p>
+              <p class="text-[9px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">Norland Operations</p>
             </div>
           </a>
           <button onclick="toggleSidebar(false)" class="lg:hidden text-slate-400 hover:text-slate-700">
@@ -392,51 +503,52 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5">
+          <!-- Light / Dark Mode Pill (Matches Frontend Pill Design) -->
+          <button id="admin-theme-btn" type="button" onclick="toggleAdminTheme()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-[#141417] border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:border-zinc-950 dark:hover:border-white transition">
+            <i id="admin-theme-icon" class="fas fa-moon text-[11px]"></i>
+            <span id="admin-theme-label" class="hidden sm:inline">Dark</span>
+          </button>
+
           <!-- Currency View Switcher + Daily Morning FX Rate -->
-          <div class="flex items-center gap-1.5 bg-slate-100 rounded-full p-1 border border-slate-200 text-[11px] font-extrabold">
-            <button type="button" id="adm-cur-usd" onclick="setAdminCurrency('USD')" class="px-2.5 py-1 rounded-full bg-slate-900 text-white transition">USD</button>
-            <button type="button" id="adm-cur-ugx" onclick="setAdminCurrency('UGX')" class="px-2.5 py-1 rounded-full text-slate-600 hover:text-slate-900 transition">UGX</button>
-            <span id="admin-fx-badge" class="hidden sm:inline px-2 text-[10px] font-bold text-emerald-700" title="Daily USD/UGX Rate">1 USD = 3,700 UGX</span>
+          <div class="flex items-center gap-1 bg-white dark:bg-[#141417] rounded-full p-1 border border-zinc-300 dark:border-zinc-700 text-[11px] font-bold">
+            <button type="button" id="adm-cur-usd" onclick="setAdminCurrency('USD')" class="px-2.5 py-1 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 transition">USD</button>
+            <button type="button" id="adm-cur-ugx" onclick="setAdminCurrency('UGX')" class="px-2.5 py-1 rounded-full text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition">UGX</button>
+            <span id="admin-fx-badge" class="hidden sm:inline px-2 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400" title="Daily USD/UGX Rate">1 USD = 3,700 UGX</span>
           </div>
 
           <!-- Shift Check-In / End Shift Activation Controls -->
           <div class="flex items-center gap-1.5">
-            <button type="button" id="shift-checkin-btn" onclick="performShiftCheckin()" class="hidden px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black uppercase tracking-wider shadow-sm transition flex items-center gap-1.5">
-              <i class="fas fa-clock"></i>
-              <span>Check In &amp; Start Shift</span>
+            <button type="button" id="shift-checkin-btn" onclick="performShiftCheckin()" class="hidden px-3.5 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:text-zinc-950 text-[11px] font-bold tracking-wide shadow-sm transition flex items-center gap-1.5">
+              <i class="fas fa-clock text-[10px]"></i>
+              <span>Start Shift</span>
             </button>
-            <button type="button" id="shift-checkout-btn" onclick="performShiftCheckout()" class="hidden px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black uppercase tracking-wider shadow-sm transition flex items-center gap-1.5">
-              <i class="fas fa-right-from-bracket"></i>
+            <button type="button" id="shift-checkout-btn" onclick="performShiftCheckout()" class="hidden px-3.5 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold tracking-wide shadow-sm transition flex items-center gap-1.5">
+              <i class="fas fa-right-from-bracket text-[10px]"></i>
               <span>End Shift</span>
             </button>
           </div>
 
-          <!-- Gateway Status Pill -->
-          <div class="hidden xl:flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 text-emerald-700 text-[10px] font-bold">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot"></span>
-            <span>Gateway Synced</span>
-          </div>
-
-          <!-- Credential Switcher -->
-          <div class="hidden md:flex items-center gap-2 bg-slate-100 rounded-xl px-3 py-1.5 border border-slate-200">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">View As:</span>
-            <select id="credential-switcher" onchange="switchProfile(this.value)" class="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer">
+          <!-- Credential Switcher Pill -->
+          <div class="hidden md:flex items-center gap-2 bg-white dark:bg-[#141417] rounded-full px-3.5 py-1.5 border border-zinc-300 dark:border-zinc-700">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">View:</span>
+            <select id="credential-switcher" onchange="switchProfile(this.value)" class="bg-transparent text-xs font-semibold text-zinc-800 dark:text-zinc-100 focus:outline-none cursor-pointer">
               <option value="prucka">Edson Prucka (Super Admin)</option>
             </select>
           </div>
 
-          <button onclick="openEmbedModal()" class="superadmin-only hidden px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5">
-            <i class="fab fa-youtube"></i>
-            <span class="hidden sm:inline">Embed Video</span>
+          <button onclick="openEmbedModal()" class="superadmin-only hidden px-4 py-1.5 rounded-full bg-zinc-950 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-950 text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fas fa-play text-[9px]"></i>
+            <span class="hidden sm:inline">Masterclass</span>
           </button>
 
           <!-- User Pill -->
-          <div class="flex items-center gap-2.5 pl-2 border-l border-slate-200">
-            <img id="header-avatar" src="./new-2.jpg" alt="Profile" class="w-8 h-8 rounded-full object-cover object-top border border-slate-300" />
+          <div class="flex items-center gap-2.5 pl-2 border-l border-zinc-200 dark:border-zinc-800">
+            <img id="header-avatar" src="./new-2.jpg" alt="Profile" class="w-8 h-8 rounded-full object-cover object-top border border-zinc-300 dark:border-zinc-700" />
             <div class="hidden sm:block leading-tight">
-              <p id="header-user-name" class="text-xs font-bold text-slate-900">Edson Prucka</p>
-              <p id="header-user-rank" class="text-[10px] font-semibold text-indigo-600">Blue Diamond</p>
+              <p id="header-user-name" class="text-xs font-bold text-zinc-950 dark:text-white">Edson Prucka</p>
+              <p id="header-user-rank" class="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">Blue Diamond</p>
             </div>
           </div>
         </div>
@@ -3702,13 +3814,13 @@
       if (target) target.classList.remove('hidden');
 
       document.querySelectorAll('.nav-tab').forEach(btn => {
-        btn.classList.remove('bg-indigo-50', 'text-indigo-700', 'font-bold');
+        btn.classList.remove('bg-indigo-50', 'text-indigo-700', 'font-bold', 'admin-nav-active');
         btn.classList.add('text-slate-600', 'font-semibold');
       });
 
       const activeBtn = Array.from(document.querySelectorAll('.nav-tab')).find(b => b.getAttribute('onclick')?.includes(`'${tabId}'`));
       if (activeBtn) {
-        activeBtn.classList.add('bg-indigo-50', 'text-indigo-700', 'font-bold');
+        activeBtn.classList.add('admin-nav-active', 'font-bold');
         activeBtn.classList.remove('text-slate-600', 'font-semibold');
       }
 
@@ -3740,6 +3852,22 @@
       } catch {}
       toggleSidebar(false);
     }
+
+    function syncAdminThemeUi() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const icon = document.getElementById('admin-theme-icon');
+      const label = document.getElementById('admin-theme-label');
+      if (icon) icon.className = isDark ? 'fas fa-sun text-[11px]' : 'fas fa-moon text-[11px]';
+      if (label) label.textContent = isDark ? 'Light' : 'Dark';
+    }
+
+    function toggleAdminTheme() {
+      const nextDark = !document.documentElement.classList.contains('dark');
+      document.documentElement.classList.toggle('dark', nextDark);
+      localStorage.setItem('norwell_admin_theme', nextDark ? 'dark' : 'light');
+      syncAdminThemeUi();
+    }
+    syncAdminThemeUi();
 
     function toggleSidebar(open) {
       const sb = document.getElementById('sidebar');
