@@ -141,32 +141,35 @@
           <div>
             <label for="pd-country" class="block text-xs font-bold text-slate-700 mb-1.5">Delivery Country <span class="text-red-500">*</span></label>
             <select id="pd-country" onchange="handleCountryChange()" class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-600">
-              <option value="UG" selected>🇺🇬 Uganda (10,000 UGX Fixed Delivery)</option>
-              <option value="KE">🇰🇪 Kenya (Order via WhatsApp)</option>
+              <option value="UG" selected>🇺🇬 Uganda (UGX • ioTec MoMo / 10k Delivery)</option>
+              <option value="KE">🇰🇪 Kenya (KES • M-Pesa / Card)</option>
+              <option value="GLOBAL">🌍 Global / International (USD • Card / Bank)</option>
               <option value="TZ">🇹🇿 Tanzania (Order via WhatsApp)</option>
               <option value="RW">🇷🇼 Rwanda (Order via WhatsApp)</option>
               <option value="SSD">🇸🇸 South Sudan (Order via WhatsApp)</option>
               <option value="ZM">🇿🇲 Zambia (Order via WhatsApp)</option>
               <option value="CD">🇨🇩 DR Congo (Order via WhatsApp)</option>
-              <option value="OTHER">🌍 Other Country (Order via WhatsApp)</option>
             </select>
           </div>
         </div>
 
-        <!-- UGANDA ORDER SUMMARY & ONLINE CHECKOUT -->
+        <!-- ONLINE CHECKOUT PANEL (UGANDA / KENYA / GLOBAL) -->
         <div id="uganda-checkout-panel" class="space-y-5">
           <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2 text-xs">
             <div class="flex justify-between text-slate-700">
               <span>Product Subtotal (<span id="sum-qty">1</span>x):</span>
               <span id="sum-subtotal" class="font-bold text-slate-900">$45.00 USD</span>
             </div>
-            <div class="flex justify-between text-amber-900">
-              <span>Uganda Fixed Delivery (10,000 UGX):</span>
+            <div id="sum-delivery-row" class="flex justify-between text-amber-900">
+              <span id="sum-delivery-label">Uganda Fixed Delivery (10,000 UGX):</span>
               <span id="sum-delivery" class="font-bold">+$2.70 USD</span>
             </div>
             <div class="pt-2 border-t border-amber-200 flex justify-between items-baseline">
               <span class="text-sm font-black text-slate-900">Total Payable:</span>
-              <span id="sum-total" class="text-xl font-black text-slate-900">$47.70 USD</span>
+              <div class="text-right">
+                <span id="sum-total" class="text-xl font-black text-slate-900 block">$47.70 USD</span>
+                <span id="sum-total-local" class="text-[11px] font-bold text-emerald-700"></span>
+              </div>
             </div>
           </div>
 
@@ -188,33 +191,45 @@
 
             <div class="space-y-2">
               <p class="text-xs font-black text-slate-800 uppercase tracking-wider">Payment Gateway</p>
-              <label class="p-3 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 cursor-pointer flex items-center justify-between gap-3 bg-white">
+
+              <label id="gw-card-mpesa-ke" class="hidden p-3 rounded-2xl border-2 border-emerald-200 hover:border-emerald-500 cursor-pointer flex items-center justify-between gap-3 bg-white">
+                <div class="flex items-center gap-2.5">
+                  <input type="radio" name="pd_gateway" value="mpesa_kenya" onchange="togglePdMomo()" class="w-4 h-4 text-emerald-600" />
+                  <div>
+                    <span class="text-xs font-black text-slate-900 block">M-Pesa Kenya (KES)</span>
+                    <span class="text-[10px] text-slate-500">Instant Safaricom M-Pesa STK Prompt</span>
+                  </div>
+                </div>
+                <span class="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">M-PESA</span>
+              </label>
+
+              <label id="gw-card-paystack" class="p-3 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 cursor-pointer flex items-center justify-between gap-3 bg-white">
                 <div class="flex items-center gap-2.5">
                   <input type="radio" name="pd_gateway" value="paystack_card" checked onchange="togglePdMomo()" class="w-4 h-4 text-indigo-600" />
                   <div>
-                    <span class="text-xs font-black text-slate-900 block">M-Pesa / Card / Bank</span>
+                    <span id="gw-paystack-title" class="text-xs font-black text-slate-900 block">Card / Bank (USD)</span>
                     <span class="text-[10px] text-slate-500">Visa, Mastercard, Apple Pay</span>
                   </div>
                 </div>
                 <i class="fab fa-cc-visa text-blue-600 text-lg" aria-hidden="true"></i>
               </label>
 
-              <label class="p-3 rounded-2xl border-2 border-slate-200 hover:border-emerald-500 cursor-pointer flex items-center justify-between gap-3 bg-white">
+              <label id="gw-card-iotech-momo" class="p-3 rounded-2xl border-2 border-slate-200 hover:border-emerald-500 cursor-pointer flex items-center justify-between gap-3 bg-white">
                 <div class="flex items-center gap-2.5">
                   <input type="radio" name="pd_gateway" value="iotech_momo" onchange="togglePdMomo()" class="w-4 h-4 text-emerald-600" />
                   <div>
-                    <span class="text-xs font-black text-slate-900 block">Mobile Money</span>
+                    <span class="text-xs font-black text-slate-900 block">ioTec Mobile Money (UGX)</span>
                     <span class="text-[10px] text-slate-500">MTN MoMo &amp; Airtel Money USSD Prompt</span>
                   </div>
                 </div>
-                <span class="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">MoMo</span>
+                <span class="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">UGX MoMo</span>
               </label>
 
-              <label class="p-3 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 cursor-pointer flex items-center justify-between gap-3 bg-white">
+              <label id="gw-card-iotech-card" class="p-3 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 cursor-pointer flex items-center justify-between gap-3 bg-white">
                 <div class="flex items-center gap-2.5">
                   <input type="radio" name="pd_gateway" value="iotech_card" onchange="togglePdMomo()" class="w-4 h-4 text-indigo-600" />
                   <div>
-                    <span class="text-xs font-black text-slate-900 block">Card Checkout</span>
+                    <span class="text-xs font-black text-slate-900 block">Direct 3DS Card (ioTec)</span>
                     <span class="text-[10px] text-slate-500">Direct 3DS Visa / Mastercard</span>
                   </div>
                 </div>
@@ -530,14 +545,30 @@
         sub = Math.round(qty * Number(currentProd.price || 0) * 100) / 100;
       }
 
-      const del = qty > 0 ? getDeliveryUsd() : 0;
+      const country = document.getElementById('pd-country')?.value || 'UG';
+      const del = (qty > 0 && country === 'UG') ? getDeliveryUsd() : 0;
       const tot = Math.round((sub + del) * 100) / 100;
+      const ugRate = (window.NorwellCurrency && typeof NorwellCurrency.getRate === 'function') ? NorwellCurrency.getRate() : 4350;
+      const ugxTot = Math.round(tot * (ugRate || 4350));
+      const kesTot = Math.round(tot * 129.5);
 
+      const delLabel = document.getElementById('sum-delivery-label');
+      if (delLabel) {
+        delLabel.textContent = country === 'UG' ? 'Uganda Fixed Delivery (10,000 UGX):' : 'Shipping / Courier:';
+      }
       document.getElementById('sum-qty').textContent = qty;
       document.getElementById('sum-subtotal').textContent = `$${sub.toFixed(2)} USD`;
-      document.getElementById('sum-delivery').textContent = `+$${del.toFixed(2)} USD`;
+      document.getElementById('sum-delivery').textContent = country === 'UG' ? `+$${del.toFixed(2)} USD` : 'Coordinated / Free Pickup';
       document.getElementById('sum-total').textContent = `$${tot.toFixed(2)} USD`;
-      document.getElementById('pd-btn-text').textContent = qty > 0 ? `Pay $${tot.toFixed(2)} USD Now` : 'Cart is Empty';
+      const localEl = document.getElementById('sum-total-local');
+      if (localEl) {
+        localEl.textContent = country === 'UG'
+          ? `≈ UGX ${ugxTot.toLocaleString()}`
+          : (country === 'KE' ? `≈ KES ${kesTot.toLocaleString()}` : 'Charged in USD');
+      }
+      document.getElementById('pd-btn-text').textContent = qty > 0
+        ? (country === 'KE' ? `Pay KES ${kesTot.toLocaleString()} ($${tot.toFixed(2)})` : (country === 'UG' ? `Pay UGX ${ugxTot.toLocaleString()} ($${tot.toFixed(2)})` : `Pay $${tot.toFixed(2)} USD Now`))
+        : 'Cart is Empty';
       document.getElementById('pd-submit-btn').disabled = (qty <= 0);
       updateWhatsappLink(qty, sub);
     }
@@ -558,9 +589,30 @@
 
     function handleCountryChange() {
       const country = document.getElementById('pd-country').value;
-      const isUg = (country === 'UG');
-      document.getElementById('uganda-checkout-panel').classList.toggle('hidden', !isUg);
-      document.getElementById('whatsapp-order-panel').classList.toggle('hidden', isUg);
+      const isOnline = (country === 'UG' || country === 'KE' || country === 'GLOBAL');
+      document.getElementById('uganda-checkout-panel').classList.toggle('hidden', !isOnline);
+      document.getElementById('whatsapp-order-panel').classList.toggle('hidden', isOnline);
+
+      const keMpesaCard = document.getElementById('gw-card-mpesa-ke');
+      const ugMomoCard = document.getElementById('gw-card-iotech-momo');
+      const ioCard = document.getElementById('gw-card-iotech-card');
+      const psTitle = document.getElementById('gw-paystack-title');
+      const phoneEl = document.getElementById('pd-cust-phone');
+
+      keMpesaCard?.classList.toggle('hidden', country !== 'KE');
+      ugMomoCard?.classList.toggle('hidden', country !== 'UG');
+      ioCard?.classList.toggle('hidden', country === 'KE');
+      if (psTitle) {
+        psTitle.textContent = country === 'KE' ? 'Card / Bank (KES)' : 'Card / Bank (USD)';
+      }
+      if (phoneEl) {
+        phoneEl.placeholder = country === 'KE' ? '+254 712 345 678' : (country === 'GLOBAL' ? '+1 / +44 / WhatsApp' : '+256 770 000 000');
+      }
+
+      const defaultGw = country === 'KE' ? 'mpesa_kenya' : (country === 'UG' ? 'iotech_momo' : 'paystack_card');
+      const targetRadio = document.querySelector(`input[name="pd_gateway"][value="${defaultGw}"]`);
+      if (targetRadio) targetRadio.checked = true;
+      togglePdMomo();
       recalcOrder();
     }
 
@@ -603,10 +655,13 @@
         prodName = currentProd.name;
       }
 
-      const totalUsd = Math.round((sub + getDeliveryUsd()) * 100) / 100;
+      const country = document.getElementById('pd-country')?.value || 'UG';
+      const delUsd = country === 'UG' ? getDeliveryUsd() : 0;
+      const totalUsd = Math.round((sub + delUsd) * 100) / 100;
       const gwVal = document.querySelector('input[name="pd_gateway"]:checked')?.value || 'paystack_card';
       const gateway = gwVal.startsWith('iotech') ? 'iotech' : 'paystack';
-      const method = gwVal === 'iotech_momo' ? 'mobile_money' : 'card';
+      const method = (gwVal === 'iotech_momo' || gwVal === 'mpesa_kenya') ? 'mobile_money' : 'card';
+      const preferredCurrency = country === 'KE' ? 'KES' : (country === 'UG' && gateway === 'iotech' ? 'UGX' : 'USD');
       const momoNet = document.querySelector('input[name="pd_momo_net"]:checked')?.value || 'MTN';
 
       const name = document.getElementById('pd-cust-name').value.trim();
@@ -614,7 +669,9 @@
       const phone = document.getElementById('pd-cust-phone').value.trim();
 
       btn.disabled = true;
-      btnText.textContent = `Contacting ${gateway.toUpperCase()}...`;
+      btnText.textContent = gwVal === 'mpesa_kenya'
+        ? 'Initializing M-Pesa Kenya...'
+        : `Contacting ${gateway.toUpperCase()}...`;
 
       try {
         const initRes = await NorwellApi.call('initiate_payment', {
@@ -622,9 +679,11 @@
           body: {
             gateway,
             payment_method: method,
+            country,
+            preferred_currency: preferredCurrency,
             item_type: 'product',
-            delivery_country: 'UG',
-            delivery_fee_ugx: ugDeliveryFeeUgx,
+            delivery_country: country,
+            delivery_fee_ugx: country === 'UG' ? ugDeliveryFeeUgx : 0,
             amount_usd: totalUsd,
             customer_name: name,
             customer_email: email,
@@ -659,7 +718,11 @@
           if (!d.is_demo && window.PaystackPop?.setup && psKey && !/norland|sample|placeholder/i.test(psKey)) {
             PaystackPop.setup({
               key: psKey,
-              email, amount: Math.round(totalUsd * 100), currency: d.currency || 'USD', ref: d.reference,
+              email,
+              amount: d.paystack_amount_minor || Math.round(totalUsd * 100),
+              currency: d.currency || preferredCurrency || 'USD',
+              channels: Array.isArray(d.channels) ? d.channels : undefined,
+              ref: d.reference,
               callback: (resp) => finish(resp).catch(err => { showPdAlert(err.message); btn.disabled = false; recalcOrder(); }),
               onClose: () => { btn.disabled = false; recalcOrder(); showPdAlert('Checkout window was closed. Payment was not completed.'); }
             }).openIframe();
@@ -668,12 +731,8 @@
           } else {
             throw new Error('Checkout script failed to load. Please refresh and try again.');
           }
-        } else if (d.authorization_url) {
-          window.location.href = d.authorization_url;
-        } else {
-          btnText.textContent = method === 'mobile_money'
-            ? `STK Push Sent to ${phone} — Enter PIN...`
-            : 'Waiting for payment confirmation...';
+        } else if (d.waiting_stk) {
+          btnText.textContent = `STK Push Sent to ${phone} — Enter PIN...`;
           let confirmed = false;
           for (let attempt = 0; attempt < 30; attempt++) {
             await new Promise(r => setTimeout(r, 3000));
@@ -683,6 +742,10 @@
           if (!confirmed) {
             throw new Error(`Payment confirmation timed out for ${d.reference}. If you approved the STK push, please retry or contact support.`);
           }
+        } else if (d.authorization_url) {
+          window.location.href = d.authorization_url;
+        } else {
+          throw new Error('Unable to open payment checkout.');
         }
       } catch (err) {
         showPdAlert(err.message);
