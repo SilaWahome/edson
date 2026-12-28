@@ -3698,8 +3698,8 @@ if ($action === 'schedule_appointment' && $requestMethod === 'POST') {
     ensureVirtualVisitColumns($pdo);
     $user = getAuthenticatedUser($pdo);
     $role = strtolower($user['role'] ?? '');
-    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager', 'receptionist'], true)) {
-        respond(['status' => 'error', 'message' => 'Receptionist, Manager, or Super Admin access required to schedule medical appointments.'], 403);
+    if (!$user || !in_array($role, ['superadmin', 'admin', 'manager', 'receptionist', 'doctor'], true)) {
+        respond(['status' => 'error', 'message' => 'Receptionist, Doctor, Manager, or Super Admin access required to schedule medical appointments.'], 403);
     }
 
     $patientName = trim($input['patient_name'] ?? '');

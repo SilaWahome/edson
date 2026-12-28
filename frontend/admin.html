@@ -7786,7 +7786,12 @@
 
     function canManageClinicStock() {
       const r = getCurrentUserRole();
-      return r === 'superadmin' || r === 'admin' || r === 'manager';
+      return r === 'superadmin' || r === 'admin' || r === 'manager' || r === 'receptionist';
+    }
+
+    function canScheduleClinicAppointments() {
+      const r = getCurrentUserRole();
+      return r === 'superadmin' || r === 'admin' || r === 'manager' || r === 'receptionist' || r === 'doctor';
     }
 
     async function loadClinicData() {
@@ -7813,9 +7818,9 @@
       setTxt('clinic-diag-badge', (d.consultations || []).length);
       setTxt('clinic-pay-badge', fmt(rev.consultation_revenue_usd || 0));
 
-      const isMgr = canManageClinicStock();
+      const canSched = canScheduleClinicAppointments();
       const schedPanel = document.getElementById('clinic-schedule-panel');
-      if (schedPanel) schedPanel.classList.toggle('hidden', !isMgr);
+      if (schedPanel) schedPanel.classList.toggle('hidden', !canSched);
 
       const docSel = document.getElementById('apt-doctor-id');
       if (docSel) {
