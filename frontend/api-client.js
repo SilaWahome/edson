@@ -1100,7 +1100,7 @@
     }
 
     if (action === 'staff_users') {
-      const staff = (db.distributors || []).filter(u => ['superadmin', 'admin', 'manager', 'inventory_manager', 'event_manager', 'order_scheduler'].includes(u.role));
+      const staff = (db.distributors || []).filter(u => ['superadmin', 'admin', 'manager', 'receptionist', 'inventory_manager', 'event_manager', 'order_scheduler', 'doctor'].includes(String(u.role || '').toLowerCase()));
       return { ok: true, status: 200, data: { status: 'success', staff } };
     }
 

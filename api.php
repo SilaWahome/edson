@@ -766,8 +766,23 @@ if ($action === 'dashboard' && $requestMethod === 'GET') {
         (float) ($user['income_m2_usd'] ?? 0),
         (float) ($user['income_m3_usd'] ?? 0)
     );
-    $isSuperAdmin = ($user['role'] === 'superadmin');
+    $isSuperAdmin = (strtolower($user['role'] ?? '') === 'superadmin');
     $downlines = collectDownlinesRecursive($pdo, $user['norland_id']);
+    if (in_array(strtolower($user['role'] ?? ''), ['superadmin', 'admin', 'manager'], true)) {
+        $seenIds = [];
+        foreach ($downlines as $dl) {
+            $seenIds[(string)($dl['norland_id'] ?? '')] = true;
+        }
+        $seenIds[(string)($user['norland_id'] ?? '')] = true;
+        $allDistRows = $pdo->query("SELECT id, norland_id, username, role, name, email, phone, country, sponsor_id, leg, rank_title, personal_bv, group_bv, total_sales_usd, income_m1_usd, income_m2_usd, income_m3_usd, avatar_url, status, created_at, member_status, existing_norland_id, entry_tier, current_monthly_sales, projected_monthly_sales, cluster_category, consecutive_months_maintained, masterclass_claimed FROM distributors WHERE LOWER(COALESCE(role, 'distributor')) = 'distributor' ORDER BY id DESC")->fetchAll();
+        foreach ($allDistRows as $row) {
+            if (!isset($seenIds[(string)($row['norland_id'] ?? '')])) {
+                $row['level'] = 1;
+                $row['income_status'] = computeIncomeStatus((float)($row['income_m1_usd'] ?? 0), (float)($row['income_m2_usd'] ?? 0), (float)($row['income_m3_usd'] ?? 0));
+                $downlines[] = $row;
+            }
+        }
+    }
 
     $teamSales = (float) $user['total_sales_usd'];
     $tierSummary = ['high_performer' => 0, 'middle_level' => 0, 'entry_level' => 0];
@@ -3387,7 +3402,7 @@ if ($action === 'staff_users' && $requestMethod === 'GET') {
     if (!$user || $user['role'] !== 'superadmin') {
         respond(['status' => 'error', 'message' => 'Super Admin access required.'], 403);
     }
-    $staff = $pdo->query("SELECT id, norland_id, username, role, name, email, phone, permissions_json, status, created_at FROM distributors WHERE role IN ('superadmin', 'admin', 'manager', 'inventory_manager', 'event_manager', 'order_scheduler', 'doctor') ORDER BY id DESC")->fetchAll();
+    $staff = $pdo->query("SELECT id, norland_id, username, role, name, email, phone, permissions_json, status, created_at FROM distributors WHERE LOWER(role) IN ('superadmin', 'admin', 'manager', 'receptionist', 'inventory_manager', 'event_manager', 'order_scheduler', 'doctor') ORDER BY id DESC")->fetchAll();
     respond(['status' => 'success', 'staff' => $staff]);
 }
 
