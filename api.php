@@ -1821,7 +1821,15 @@ if ($action === 'apply_stock_movement' && $requestMethod === 'POST') {
 }
 
 if ($action === 'blog_posts' && $requestMethod === 'GET') {
-    $posts = $pdo->query("SELECT * FROM blog_posts ORDER BY id DESC")->fetchAll();
+    $includeDrafts = !empty($_GET['include_drafts']);
+    if ($includeDrafts) {
+        $authUser = getAuthenticatedUser($pdo);
+        if ($authUser && isStaffRole($authUser['role'] ?? '')) {
+            $posts = $pdo->query("SELECT * FROM blog_posts ORDER BY id DESC")->fetchAll();
+            respond(['status' => 'success', 'posts' => $posts]);
+        }
+    }
+    $posts = $pdo->query("SELECT * FROM blog_posts WHERE COALESCE(is_published, 1) = 1 ORDER BY id DESC")->fetchAll();
     respond(['status' => 'success', 'posts' => $posts]);
 }
 
@@ -1839,6 +1847,8 @@ if ($action === 'save_blog_post' && $requestMethod === 'POST') {
     $readTime = strip_tags(trim($input['read_time'] ?? '5 min read'));
     $author = strip_tags(trim($input['author'] ?? 'Edson Prucka'));
     $dateStr = strip_tags(trim($input['date_str'] ?? date('M d, Y')));
+    $isPublished = isset($input['is_published']) ? ((int)$input['is_published'] === 1 ? 1 : 0)
+        : (strtoupper(trim((string)($input['status'] ?? 'PUBLISHED'))) === 'DRAFT' ? 0 : 1);
 
     if ($title === '') {
         respond(['status' => 'error', 'message' => 'Article title is required.'], 422);
@@ -1847,28 +1857,30 @@ if ($action === 'save_blog_post' && $requestMethod === 'POST') {
     if ($id > 0) {
         $stmt = $pdo->prepare("
             UPDATE blog_posts SET 
-                title = ?, category = ?, excerpt = ?, body_html = ?, img_url = ?, read_time = ?, author = ?, date_str = ?
+                title = ?, category = ?, excerpt = ?, body_html = ?, img_url = ?, read_time = ?, author = ?, date_str = ?, is_published = ?
             WHERE id = ?
         ");
-        $stmt->execute([$title, $category, $excerpt, $bodyHtml, $imgUrl, $readTime, $author, $dateStr, $id]);
+        $stmt->execute([$title, $category, $excerpt, $bodyHtml, $imgUrl, $readTime, $author, $dateStr, $isPublished, $id]);
         $postId = $id;
     } else {
         $stmt = $pdo->prepare("
             INSERT INTO blog_posts (title, category, date_str, read_time, img_url, excerpt, body_html, author, is_published)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
-        $stmt->execute([$title, $category, $dateStr, $readTime, $imgUrl, $excerpt, $bodyHtml, $author]);
+        $stmt->execute([$title, $category, $dateStr, $readTime, $imgUrl, $excerpt, $bodyHtml, $author, $isPublished]);
         $postId = (int)$pdo->lastInsertId();
     }
 
-    logTelemetry($pdo, 'BLOG_PUBLISH', $author, null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Saved blog post: \"$title\"", 'SUCCESS', ['post_id' => $postId]);
+    $logAction = $isPublished ? 'BLOG_PUBLISH' : 'BLOG_DRAFT';
+    $logMsg = $isPublished ? "Published blog post: \"{$title}\"" : "Saved blog draft: \"{$title}\"";
+    logTelemetry($pdo, $logAction, $author, null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', $logMsg, 'SUCCESS', ['post_id' => $postId, 'is_published' => $isPublished]);
     $emailSummary = null;
-    if ($id === 0) {
+    if ($isPublished === 1 && $id === 0) {
         $safeTitle = htmlspecialchars($title);
         $safeExcerpt = htmlspecialchars($excerpt ?: 'Read the latest leadership and health science dispatch from Edson Prucka.');
         $emailSummary = broadcastImmediateResendEmail($pdo, 'blog', "New Blog: {$title}", "<p>Hello Partner,</p><p>A new article has just been published on Edson Prucka Academy:</p><h3 style='margin:12px 0 6px;color:#0f172a'>{$safeTitle}</h3><p>{$safeExcerpt}</p><p><a href='https://edsonprucka.com/frontend/blog.html' style='display:inline-block;padding:10px 18px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold'>Read Full Article</a></p>");
     }
-    respond(['status' => 'success', 'post_id' => $postId, 'email_dispatch' => $emailSummary]);
+    respond(['status' => 'success', 'id' => $postId, 'post_id' => $postId, 'is_published' => $isPublished, 'email_dispatch' => $emailSummary]);
 }
 
 if ($action === 'delete_blog_post' && $requestMethod === 'POST') {

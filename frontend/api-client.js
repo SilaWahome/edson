@@ -637,23 +637,29 @@
 
     if (action === 'blog_posts') {
       if (!db.blog_posts) db.blog_posts = JSON.parse(JSON.stringify(SEED_DB.blog_posts));
-      return { ok: true, status: 200, data: { status: 'success', posts: db.blog_posts } };
+      const includeDrafts = Boolean(options.include_drafts || body.include_drafts);
+      const list = includeDrafts
+        ? db.blog_posts
+        : db.blog_posts.filter(p => p.is_published !== 0 && p.is_published !== false && p.status !== 'DRAFT');
+      return { ok: true, status: 200, data: { status: 'success', posts: list } };
     }
 
     if (action === 'save_blog_post') {
       if (!db.blog_posts) db.blog_posts = JSON.parse(JSON.stringify(SEED_DB.blog_posts));
       const id = body.id ? Number(body.id) : 0;
+      const isPub = (body.is_published === 0 || body.is_published === false || body.status === 'DRAFT') ? 0 : 1;
+      let savedId = id;
       if (id > 0) {
         const idx = db.blog_posts.findIndex(p => p.id === id);
         if (idx !== -1) {
-          db.blog_posts[idx] = { ...db.blog_posts[idx], ...body, id };
+          db.blog_posts[idx] = { ...db.blog_posts[idx], ...body, id, is_published: isPub };
         }
       } else {
-        const newId = Date.now();
-        db.blog_posts.unshift({ ...body, id: newId, date_str: body.date_str || 'Today', author: body.author || 'Edson Prucka' });
+        savedId = Date.now();
+        db.blog_posts.unshift({ ...body, id: savedId, is_published: isPub, date_str: body.date_str || 'Today', author: body.author || 'Edson Prucka' });
       }
       saveLocalDb(db);
-      return { ok: true, status: 200, data: { status: 'success' } };
+      return { ok: true, status: 200, data: { status: 'success', id: savedId, post_id: savedId, is_published: isPub } };
     }
 
     if (action === 'delete_blog_post') {

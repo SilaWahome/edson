@@ -1,35 +1,75 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Editorial &amp; Leadership Journal • Edson Prucka</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+  <title>Editorial &amp; Journal • Edson Prucka</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      const saved = localStorage.getItem('norwell_theme') || 'dark';
+      document.documentElement.classList.toggle('dark', saved === 'dark');
+    })();
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"DM Sans"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+<body class="bg-white text-zinc-950 dark:bg-[#09090b] dark:text-zinc-100 min-h-screen flex flex-col transition-colors duration-300">
   <div id="site-navbar"></div>
   <script src="./navbar.js"></script>
 
+  <!-- ================= BLOG HERO WITH BUSY STREET VIDEO ================= -->
+  <section class="relative w-full min-h-[58vh] sm:min-h-[64vh] flex items-end overflow-hidden bg-zinc-950 text-white border-b border-zinc-200 dark:border-zinc-800">
+    <video autoplay muted loop playsinline preload="metadata" poster="./new-3.jpg"
+      class="absolute inset-0 w-full h-full object-cover object-center opacity-55">
+      <source src="./busy-street.mp4" type="video/mp4" />
+    </video>
+    <div class="absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/65 to-black/35"></div>
+
+    <div class="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-5">
+      <p class="text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-300">
+        Edson Prucka &bull; Personal Insights &amp; Journal
+      </p>
+      <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-white max-w-3xl leading-[1.08]">
+        Perspectives on Excellence, Leadership &amp; Holistic Growth
+      </h1>
+      <p class="text-sm sm:text-base text-zinc-200 max-w-3xl leading-relaxed">
+        Success begins with how we think, what we know and the choices we make. Through this collection of personal insights, experiences and lessons, I share perspectives on wellness, entrepreneurship, leadership and personal development to inspire you to pursue excellence in every area of life.
+      </p>
+    </div>
+  </section>
+
+  <!-- ================= ORDERED CATEGORIES & ARTICLES ================= -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-6">
       <div>
-        <span class="text-xs font-black uppercase tracking-widest text-zinc-500">Edson Prucka Editorial</span>
-        <h1 class="text-3xl sm:text-4xl font-black text-slate-900 mt-1">Leadership, Health &amp; Business Journal</h1>
-        <p class="text-sm text-slate-600 mt-2 max-w-2xl">Insights on leadership, cellular health education, and business &amp; lifestyle growth across Africa.</p>
+        <h2 class="text-xl sm:text-2xl font-bold text-zinc-950 dark:text-white">Browse by Category</h2>
+        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Select a topic to filter articles or explore all dispatches.</p>
       </div>
+      <!-- Exact Category Order: 1. Wellness, 2. Entrepreneurship, 3. Leadership, 4. Personal Growth -->
       <div class="flex flex-wrap items-center gap-2" id="blog-cat-filters">
-        <button type="button" data-cat="all" onclick="setBlogCategory('all')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-zinc-950 text-white transition">All Articles</button>
-        <button type="button" data-cat="leadership" onclick="setBlogCategory('leadership')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:border-zinc-950 transition">Leadership</button>
-        <button type="button" data-cat="health" onclick="setBlogCategory('health')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:border-zinc-950 transition">Health &amp; Wellness</button>
-        <button type="button" data-cat="business" onclick="setBlogCategory('business')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:border-zinc-950 transition">Business &amp; Lifestyle</button>
+        <button type="button" data-cat="all" onclick="setBlogCategory('all')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold transition">All Articles</button>
+        <button type="button" data-cat="wellness" onclick="setBlogCategory('wellness')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold transition">1. Wellness</button>
+        <button type="button" data-cat="entrepreneurship" onclick="setBlogCategory('entrepreneurship')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold transition">2. Entrepreneurship</button>
+        <button type="button" data-cat="leadership" onclick="setBlogCategory('leadership')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold transition">3. Leadership</button>
+        <button type="button" data-cat="personal" onclick="setBlogCategory('personal')" class="blog-cat-btn px-4 py-2 rounded-full text-xs font-bold transition">4. Personal Growth</button>
       </div>
     </div>
 
-    <!-- Contextual Wellness Shop Backlink Banner (Shown on Health & Wellness filter) -->
-    <div id="blog-shop-banner" class="hidden p-5 rounded-2xl bg-zinc-950 text-white flex flex-wrap items-center justify-between gap-4">
+    <!-- Contextual Wellness Shop Backlink Banner (Shown on Wellness filter) -->
+    <div id="blog-shop-banner" class="hidden p-5 rounded-2xl bg-zinc-950 dark:bg-[#141417] text-white border border-zinc-800 flex flex-wrap items-center justify-between gap-4">
       <div>
         <p class="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Norland Holistic Wellness</p>
         <p class="text-sm sm:text-base font-bold mt-0.5">Explore the certified wellness formulations featured in our health articles.</p>
@@ -42,30 +82,53 @@
     <div id="blog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
   </main>
 
+  <footer class="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#050507] py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+      <p>&copy; <span id="yr"></span> Edson Prucka. All rights reserved.</p>
+      <div class="flex items-center gap-5">
+        <a href="./index.html" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+        <a href="./about.html" class="hover:text-zinc-950 dark:hover:text-white transition">About Me</a>
+        <a href="./shop.html" class="hover:text-zinc-950 dark:hover:text-white transition">Wellness Shop</a>
+        <a href="./contact.html" class="hover:text-zinc-950 dark:hover:text-white transition">Contact</a>
+      </div>
+    </div>
+  </footer>
+
   <script src="./api-client.js"></script>
   <script>
+    document.getElementById('yr').textContent = new Date().getFullYear();
+
     let posts = [];
-    let activeBlogCat = (new URLSearchParams(window.location.search).get('category') || 'all').toLowerCase();
+    function normalizeCatParam(raw) {
+      const c = String(raw || 'all').toLowerCase().trim();
+      if (c === 'health') return 'wellness';
+      if (c === 'business') return 'entrepreneurship';
+      if (c === 'personal growth' || c === 'personal_growth') return 'personal';
+      return c || 'all';
+    }
+
+    let activeBlogCat = normalizeCatParam(new URLSearchParams(window.location.search).get('category'));
 
     function matchesCategory(p, cat) {
       if (!cat || cat === 'all') return true;
       const hay = `${p.category || ''} ${p.title || ''} ${p.excerpt || ''}`.toLowerCase();
-      if (cat === 'leadership') return /leader|mentor|mindset|keynote|team|diamond/.test(hay);
-      if (cat === 'health') return /health|wellness|cellular|clinic|gi|detox|nutrition|immune/.test(hay);
-      if (cat === 'business') return /business|lifestyle|income|sales|distributor|entrepreneur|growth|duplication/.test(hay);
+      if (cat === 'wellness') return /wellness|health|cellular|clinic|gi|detox|nutrition|immune/.test(hay);
+      if (cat === 'entrepreneurship') return /entrepreneur|business|lifestyle|income|sales|distributor|duplication/.test(hay);
+      if (cat === 'leadership') return /leader|mentor|keynote|team|diamond/.test(hay);
+      if (cat === 'personal') return /personal|growth|mindset|development|habit|excellence|purpose/.test(hay);
       return true;
     }
 
     function setBlogCategory(cat) {
-      activeBlogCat = (cat || 'all').toLowerCase();
+      activeBlogCat = normalizeCatParam(cat);
       document.querySelectorAll('.blog-cat-btn').forEach(btn => {
         const on = btn.dataset.cat === activeBlogCat;
         btn.className = on
-          ? 'blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-zinc-950 text-white transition'
-          : 'blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:border-zinc-950 transition';
+          ? 'blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 transition'
+          : 'blog-cat-btn px-4 py-2 rounded-full text-xs font-bold bg-white dark:bg-[#111113] border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-zinc-950 dark:hover:border-white transition';
       });
       const banner = document.getElementById('blog-shop-banner');
-      if (banner) banner.classList.toggle('hidden', activeBlogCat !== 'health');
+      if (banner) banner.classList.toggle('hidden', activeBlogCat !== 'wellness');
       renderBlogCards();
     }
 
@@ -77,34 +140,44 @@
     }
 
     function renderBlogCards() {
-      const filtered = posts.map((p, idx) => ({ p, idx })).filter(({ p }) => matchesCategory(p, activeBlogCat));
-      const list = filtered.length ? filtered : posts.map((p, idx) => ({ p, idx }));
-      const isHealth = activeBlogCat === 'health';
+      const published = posts.filter(p => p.is_published !== 0 && p.is_published !== false && p.status !== 'DRAFT');
+      const filtered = published.map((p, idx) => ({ p, idx })).filter(({ p }) => matchesCategory(p, activeBlogCat));
+      const list = filtered.length ? filtered : published.map((p, idx) => ({ p, idx }));
+      const isWellness = activeBlogCat === 'wellness';
+
+      if (!list.length) {
+        document.getElementById('blog-grid').innerHTML = `
+          <div class="col-span-full p-12 rounded-3xl border border-zinc-200 dark:border-zinc-800 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            No published articles in this category yet.
+          </div>`;
+        return;
+      }
+
       document.getElementById('blog-grid').innerHTML = list.map(({ p, idx }) => {
         const href = `./article.html?id=${encodeURIComponent(p.id || '')}&idx=${idx}`;
         const author = p.author || 'Edson Prucka';
         const readTime = estimateReadTime(p);
         return `
-        <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between">
+        <article class="bg-white dark:bg-[#111113] rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between">
           <div>
             <a href="${href}" class="block overflow-hidden">
               <img src="${p.img_url || './new-3.jpg'}" alt="${p.title}" class="w-full h-48 object-cover object-top hover:scale-105 transition duration-500" />
             </a>
             <div class="p-5 space-y-2.5">
-              <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 <span>${p.category || 'Journal'}</span>
                 <span><i class="far fa-clock mr-1"></i>${readTime}</span>
               </div>
               <a href="${href}" class="block">
-                <h2 class="text-base font-extrabold text-slate-900 hover:underline leading-snug">${p.title}</h2>
+                <h2 class="text-base font-extrabold text-zinc-950 dark:text-white hover:underline leading-snug">${p.title}</h2>
               </a>
-              <p class="text-[11px] font-semibold text-zinc-500">Written by <span class="text-zinc-900">${author}</span>${p.date_str ? ` &bull; ${p.date_str}` : ''}</p>
-              <p class="text-xs text-slate-600 line-clamp-3">${p.excerpt || ''}</p>
+              <p class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">Written by <span class="text-zinc-950 dark:text-white">${author}</span>${p.date_str ? ` &bull; ${p.date_str}` : ''}</p>
+              <p class="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-3">${p.excerpt || ''}</p>
             </div>
           </div>
           <div class="px-5 pb-5 flex items-center justify-between gap-2 flex-wrap">
-            <a href="${href}" class="text-xs font-extrabold text-zinc-950 hover:underline">Read Full Article &rarr;</a>
-            ${(isHealth || matchesCategory(p, 'health')) ? `<a href="./shop.html" class="text-[11px] font-bold text-zinc-600 hover:text-zinc-950 underline underline-offset-4">Shop Formulations</a>` : ''}
+            <a href="${href}" class="text-xs font-extrabold text-zinc-950 dark:text-white hover:underline">Read Full Article &rarr;</a>
+            ${(isWellness || matchesCategory(p, 'wellness')) ? `<a href="./shop.html" class="text-[11px] font-bold text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white underline underline-offset-4">Shop Formulations</a>` : ''}
           </div>
         </article>
       `;

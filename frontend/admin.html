@@ -3572,11 +3572,15 @@
           <span id="msword-save-status" class="text-[11px] font-semibold text-emerald-200 hidden sm:inline-flex items-center gap-1">
             <i class="fas fa-check-circle"></i> Synced
           </span>
-          <button onclick="saveWordPostLive()" class="px-3.5 py-1 rounded bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black uppercase tracking-wider transition shadow-sm flex items-center gap-1">
+          <button type="button" onclick="saveWordPostLive(false)" class="px-3.5 py-1 rounded bg-white/20 hover:bg-white/30 text-white text-xs font-bold uppercase tracking-wider transition shadow-sm flex items-center gap-1">
+            <i class="fas fa-floppy-disk"></i>
+            <span>Save Draft</span>
+          </button>
+          <button type="button" onclick="saveWordPostLive(true)" class="px-3.5 py-1 rounded bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black uppercase tracking-wider transition shadow-sm flex items-center gap-1">
             <i class="fas fa-cloud-arrow-up"></i>
             <span>Publish Live</span>
           </button>
-          <button onclick="closeWordEditor()" class="w-7 h-7 rounded hover:bg-white/20 text-white flex items-center justify-center transition">
+          <button type="button" onclick="closeWordEditor()" class="w-7 h-7 rounded hover:bg-white/20 text-white flex items-center justify-center transition">
             <i class="fas fa-times text-xs"></i>
           </button>
         </div>
@@ -3702,11 +3706,10 @@
         <div>
           <label class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mb-0.5">Category</label>
           <select id="msword-category" class="w-full px-3 py-1.5 bg-white border border-[#d2d0ce] rounded-lg text-xs font-semibold focus:outline-none focus:border-[#185abd]">
-            <option>Leadership</option>
-            <option>Health Science</option>
-            <option>Entrepreneurship</option>
-            <option>Product Spotlight</option>
-            <option>Regional Expansion</option>
+            <option value="Wellness">1. Wellness</option>
+            <option value="Entrepreneurship">2. Entrepreneurship</option>
+            <option value="Leadership">3. Leadership</option>
+            <option value="Personal Growth">4. Personal Growth</option>
           </select>
         </div>
         <div>
@@ -3738,9 +3741,12 @@
           <span id="msword-char-count">Characters: 0</span>
           <span class="hidden sm:inline">English (United States)</span>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2">
           <span>100%</span>
-          <button onclick="saveWordPostLive()" class="px-3 py-0.5 rounded bg-white text-[#185abd] hover:bg-slate-100 font-black uppercase text-[10px] tracking-wider transition">
+          <button type="button" onclick="saveWordPostLive(false)" class="px-3 py-0.5 rounded bg-white/20 text-white hover:bg-white/30 font-bold uppercase text-[10px] tracking-wider transition">
+            Save Draft
+          </button>
+          <button type="button" onclick="saveWordPostLive(true)" class="px-3 py-0.5 rounded bg-white text-[#185abd] hover:bg-slate-100 font-black uppercase text-[10px] tracking-wider transition">
             Save &amp; Publish
           </button>
         </div>
@@ -6081,7 +6087,8 @@
 
     async function loadAdminBlogData() {
       try {
-        const { ok, data } = await NorwellApi.call('blog_posts');
+        const token = getToken();
+        const { ok, data } = await NorwellApi.call('blog_posts&include_drafts=1', { token, include_drafts: true });
         if (ok && data && data.status === 'success' && Array.isArray(data.posts) && data.posts.length > 0) {
           adminBlogPosts = data.posts.map(p => ({
             id: p.id,
@@ -6092,7 +6099,8 @@
             img: p.img_url || p.img,
             excerpt: p.excerpt,
             body: p.body_html || p.body,
-            author: p.author || 'Edson Prucka'
+            author: p.author || 'Edson Prucka',
+            is_published: (p.is_published === 0 || p.is_published === false || p.status === 'DRAFT') ? 0 : 1
           }));
         }
       } catch (e) {
@@ -6150,6 +6158,7 @@
               <div class="relative h-44 rounded-xl overflow-hidden bg-slate-100 mb-4 border border-slate-200">
                 <img src="${post.img}" alt="${post.title}" class="w-full h-full object-cover object-top group-hover:scale-105 transition duration-500" />
                 <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-slate-900 text-[10px] font-black uppercase tracking-wider shadow">${post.category}</span>
+                ${post.is_published === 0 ? `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow">Draft</span>` : ''}
                 <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded bg-black/70 text-white text-[10px] font-mono">${post.readTime}</span>
               </div>
               <div class="text-[11px] font-semibold text-slate-400 mb-1.5">${post.date} • By ${post.author || 'Edson Prucka'}</div>
@@ -6407,22 +6416,23 @@
       }
     }
 
-    async function saveWordPostLive() {
+    async function saveWordPostLive(publishNow = true) {
       const id = parseInt(document.getElementById('msword-post-id').value) || 0;
       const title = document.getElementById('msword-title').value.trim();
       const category = document.getElementById('msword-category').value;
       const img = document.getElementById('msword-img').value.trim() || './new-3.jpg';
       const excerpt = document.getElementById('msword-excerpt').value.trim();
       const canvasHtml = document.getElementById('msword-canvas').innerHTML;
+      const isPublished = publishNow ? 1 : 0;
 
       if (!title) {
-        alert('Please enter an Article Headline Title before publishing.');
+        alert(publishNow ? 'Please enter an Article Headline Title before publishing.' : 'Please enter an Article Headline Title before saving your draft.');
         return;
       }
 
       const statusEl = document.getElementById('msword-save-status');
       if (statusEl) {
-        statusEl.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Saving to Database...`;
+        statusEl.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${publishNow ? 'Publishing...' : 'Saving Draft...'}`;
         statusEl.classList.remove('hidden');
       }
 
@@ -6435,7 +6445,9 @@
         img_url: img,
         excerpt: excerpt || title,
         body_html: canvasHtml,
-        author: 'Edson Prucka'
+        author: 'Edson Prucka',
+        is_published: isPublished,
+        status: publishNow ? 'PUBLISHED' : 'DRAFT'
       };
 
       try {
@@ -6445,8 +6457,9 @@
           token,
           body: payload
         });
-        if (ok && data && data.status === 'success' && data.id) {
-          payload.id = data.id;
+        if (ok && data && data.status === 'success' && (data.id || data.post_id)) {
+          payload.id = data.id || data.post_id;
+          document.getElementById('msword-post-id').value = payload.id;
         }
       } catch (err) {}
 
@@ -6461,14 +6474,17 @@
           img: payload.img_url,
           excerpt: payload.excerpt,
           body: payload.body_html,
-          author: payload.author
+          author: payload.author,
+          is_published: isPublished
         });
+        currentWordPostIndex = 0;
       } else {
         adminBlogPosts[currentWordPostIndex].title = payload.title;
         adminBlogPosts[currentWordPostIndex].category = payload.category;
         adminBlogPosts[currentWordPostIndex].img = payload.img_url;
         adminBlogPosts[currentWordPostIndex].excerpt = payload.excerpt;
         adminBlogPosts[currentWordPostIndex].body = payload.body_html;
+        adminBlogPosts[currentWordPostIndex].is_published = isPublished;
       }
 
       renderAdminBlogGrid();
@@ -6478,7 +6494,7 @@
       if (badgeEl) badgeEl.textContent = `${adminBlogPosts.length} Posts`;
 
       if (statusEl) {
-        statusEl.innerHTML = `<i class="fas fa-check-circle text-emerald-300"></i> Saved &amp; Published Live!`;
+        statusEl.innerHTML = `<i class="fas fa-check-circle text-emerald-300"></i> ${publishNow ? 'Saved &amp; Published Live!' : 'Saved as Draft!'}`;
       }
 
       setTimeout(() => {
