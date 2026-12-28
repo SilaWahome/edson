@@ -2850,8 +2850,10 @@ if ($action === 'sandbox_confirm_payment' && $requestMethod === 'POST') {
 if ($action === 'initiate_payment' && $requestMethod === 'POST') {
     $gateway = strtolower(trim($input['gateway'] ?? 'paystack'));
     $method = strtolower(trim($input['payment_method'] ?? ($gateway === 'iotech' ? 'mobile_money' : 'card')));
+    $country = strtoupper(trim($input['country'] ?? ''));
+    $preferredCurrency = strtoupper(trim($input['preferred_currency'] ?? ''));
     $amount = (float)($input['amount_usd'] ?? $input['amount'] ?? 0);
-    $currency = 'USD'; // All payments strictly in USD
+    $currency = 'USD'; // Ledger base currency in USD
     $customerName = trim($input['customer_name'] ?? 'Valued Customer');
     $customerEmail = trim($input['customer_email'] ?? 'customer@example.com');
     $customerPhone = trim($input['customer_phone'] ?? '');
@@ -2904,6 +2906,8 @@ if ($action === 'initiate_payment' && $requestMethod === 'POST') {
     $reference = $refPrefix . strtoupper(bin2hex(random_bytes(6)));
 
     $initMeta = [];
+    if ($country !== '') $initMeta['country'] = $country;
+    if ($preferredCurrency !== '') $initMeta['preferred_currency'] = $preferredCurrency;
     if (!empty($cartItems)) $initMeta['cart_items'] = $cartItems;
     if ($itemType === 'consultation') {
         $initMeta['scheduled_at'] = trim($input['scheduled_at'] ?? '');
@@ -2929,11 +2933,20 @@ if ($action === 'initiate_payment' && $requestMethod === 'POST') {
         'product' => $productName
     ]);
 
-    // Paystack Gateway Handling (USD)
+    // Paystack Gateway Handling (USD / KES M-Pesa Kenya)
     if ($gateway === 'paystack') {
         $paystackPublic = defined('PAYSTACK_PUBLIC_KEY') ? PAYSTACK_PUBLIC_KEY : 'pk_test_norwell_paystack_usd';
         $paystackSecret = defined('PAYSTACK_SECRET_KEY') ? PAYSTACK_SECRET_KEY : '';
-        $paystackCurrency = defined('PAYSTACK_CURRENCY') ? PAYSTACK_CURRENCY : 'USD';
+        $defaultPsCurrency = defined('PAYSTACK_CURRENCY') ? PAYSTACK_CURRENCY : 'USD';
+        $paystackCurrency = ($preferredCurrency === 'KES' || $country === 'KE')
+            ? 'KES'
+            : (($preferredCurrency === 'USD' || $country === 'GLOBAL') ? 'USD' : $defaultPsCurrency);
+        $paystackAmountMinor = ($paystackCurrency === 'KES')
+            ? (int)round($amount * 129.5 * 100)
+            : (int)round($amount * 100);
+        $paystackChannels = ($paystackCurrency === 'KES' && in_array($method, ['mobile_money', 'mpesa'], true))
+            ? ['mobile_money']
+            : (($method === 'card') ? ['card', 'bank'] : ['card', 'mobile_money', 'bank']);
         $isDemo = isDemoGatewayCredential($paystackSecret) || isDemoGatewayCredential($paystackPublic);
         $authorizationUrl = '';
         $accessCode = '';
@@ -2950,12 +2963,14 @@ if ($action === 'initiate_payment' && $requestMethod === 'POST') {
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
                 'email' => $customerEmail,
-                'amount' => (int)round($amount * 100), // in cents
+                'amount' => $paystackAmountMinor,
                 'currency' => $paystackCurrency,
+                'channels' => $paystackChannels,
                 'reference' => $reference,
                 'metadata' => [
                     'customer_name' => $customerName,
                     'customer_phone' => $customerPhone,
+                    'country' => $country ?: 'GLOBAL',
                     'product_code' => $productCode,
                     'product_name' => $productName,
                     'quantity' => $quantity
@@ -3006,10 +3021,13 @@ if ($action === 'initiate_payment' && $requestMethod === 'POST') {
             'status' => 'success',
             'gateway' => 'paystack',
             'payment_method' => $method,
+            'country' => $country ?: 'GLOBAL',
             'reference' => $reference,
             'amount' => $amount,
             'amount_usd' => $amount,
+            'paystack_amount_minor' => $paystackAmountMinor,
             'currency' => $paystackCurrency,
+            'channels' => $paystackChannels,
             'is_demo' => $isDemo,
             'public_key' => $paystackPublic,
             'paystack_public_key' => $paystackPublic,

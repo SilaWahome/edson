@@ -224,11 +224,13 @@
         print-color-adjust: exact !important;
       }
       body:has(#stock-receipt-modal:not(.hidden)) > *:not(#stock-receipt-modal),
+      body:has(#pos-receipt-modal:not(.hidden)) > *:not(#pos-receipt-modal),
       body:has(#stockin-print-modal:not(.hidden)) > *:not(#stockin-print-modal),
       body:has(#backorders-print-modal:not(.hidden)) > *:not(#backorders-print-modal) {
         display: none !important;
       }
       #stock-receipt-modal,
+      #pos-receipt-modal,
       #stockin-print-modal,
       #backorders-print-modal {
         position: static !important;
@@ -237,6 +239,19 @@
         margin: 0 !important;
         display: block !important;
         inset: auto !important;
+        overflow: visible !important;
+      }
+      #pos-receipt-sheet {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 0 !important;
+        max-width: 110mm !important;
+        width: 100% !important;
+        margin: 0 auto !important;
+        padding: 6mm !important;
+      }
+      #pos-receipt-items-scroll {
+        max-height: none !important;
         overflow: visible !important;
       }
       #stockin-print-sheet,
@@ -306,6 +321,7 @@
         font-size: 9px !important;
       }
       #stock-receipt-modal .no-print,
+      #pos-receipt-modal .no-print,
       #stockin-print-modal .print\:hidden,
       #backorders-print-modal .print\:hidden {
         display: none !important;
@@ -7139,7 +7155,7 @@
       }
       const isOut = receipt.transaction_type === 'STOCK_OUT';
       modal.innerHTML = `
-        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 p-6" onclick="event.stopPropagation()">
+        <div id="pos-receipt-sheet" class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 p-6" onclick="event.stopPropagation()">
           <div class="flex items-center justify-between border-b border-slate-200 pb-4 mb-4">
             <div>
               <span class="text-[10px] font-black uppercase tracking-widest text-indigo-600">Norland Warehouse System</span>
@@ -8815,7 +8831,7 @@
       `).join('');
 
       modal.innerHTML = `
-        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 p-6" onclick="event.stopPropagation()">
+        <div id="pos-receipt-sheet" class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 p-6" onclick="event.stopPropagation()">
           <div class="flex items-start justify-between border-b border-slate-200 pb-4 mb-4">
             <div>
               <span class="text-[10px] font-black uppercase tracking-widest text-emerald-700">Edson Prucka • Norland Regional POS</span>
@@ -8833,7 +8849,7 @@
             <div class="flex justify-between"><span class="text-slate-500">Date / Time:</span><span class="font-mono text-[11px] text-slate-600">${receipt.created_at || new Date().toLocaleString()}</span></div>
           </div>
 
-          <div class="max-h-48 overflow-y-auto mb-4 px-1">
+          <div id="pos-receipt-items-scroll" class="max-h-48 overflow-y-auto mb-4 px-1">
             ${itemsRows}
           </div>
 
@@ -9276,10 +9292,37 @@
       window._clinicPayBaseUgx = baseUgx;
       if (document.getElementById('cpm-discount-ugx')) document.getElementById('cpm-discount-ugx').value = '0';
       if (document.getElementById('cpm-discount-note')) document.getElementById('cpm-discount-note').value = '';
+      const countrySel = document.getElementById('cpm-country');
+      if (countrySel) {
+        const cleanPh = String(apt.patient_phone || '').replace(/\s+/g, '');
+        if (cleanPh.startsWith('+254') || cleanPh.startsWith('254')) countrySel.value = 'KE';
+        else if (cleanPh && !cleanPh.startsWith('+256') && !cleanPh.startsWith('256') && !cleanPh.startsWith('07') && !cleanPh.startsWith('03')) countrySel.value = 'GLOBAL';
+        else countrySel.value = 'UG';
+      }
       updateClinicPayTotals();
+      updateClinicPayCountry();
       document.getElementById('cpm-status-box').classList.add('hidden');
       document.getElementById('cpm-verify-btn').classList.add('hidden');
       document.getElementById('clinic-pay-modal').classList.remove('hidden');
+    }
+
+    function updateClinicPayCountry() {
+      const country = document.getElementById('cpm-country')?.value || 'UG';
+      const phoneEl = document.getElementById('cpm-phone');
+      const ugBtn = document.getElementById('cpm-btn-ug-momo');
+      const keBtn = document.getElementById('cpm-btn-ke-mpesa');
+      const ioCardBtn = document.getElementById('cpm-btn-iotech-card');
+      const psLabel = document.getElementById('cpm-paystack-label');
+      if (phoneEl) {
+        phoneEl.placeholder = country === 'KE' ? '+254 712 345 678' : (country === 'GLOBAL' ? '+1 / +44 / WhatsApp' : '+256 770 000 000');
+      }
+      ugBtn?.classList.toggle('hidden', country !== 'UG');
+      keBtn?.classList.toggle('hidden', country !== 'KE');
+      ioCardBtn?.classList.toggle('hidden', country === 'KE');
+      if (psLabel) {
+        psLabel.textContent = country === 'KE' ? 'Paystack Card / M-Pesa (KES)' : 'Paystack Card / Bank (USD)';
+      }
+      updateClinicPayTotals();
     }
 
     function updateClinicPayTotals() {
@@ -9288,15 +9331,25 @@
       const discUgx = Math.max(0, Math.min(baseUgx, Number(document.getElementById('cpm-discount-ugx')?.value || 0)));
       const finalUgx = Math.max(0, baseUgx - discUgx);
       const finalUsd = Number((finalUgx / (fx || 4350)).toFixed(2));
+      const finalKes = Math.round(finalUsd * 129.5);
+      const country = document.getElementById('cpm-country')?.value || 'UG';
       const baseNote = document.getElementById('cpm-base-note');
       const finalUgxEl = document.getElementById('cpm-final-ugx');
       const finalUsdEl = document.getElementById('cpm-final-usd');
       const cashBtnLbl = document.getElementById('cpm-cash-btn-label');
       if (baseNote) baseNote.textContent = discUgx > 0 ? `Base: UGX ${baseUgx.toLocaleString()} − Discount: UGX ${discUgx.toLocaleString()}` : `Base Fee: UGX ${baseUgx.toLocaleString()}`;
-      if (finalUgxEl) finalUgxEl.textContent = `UGX ${finalUgx.toLocaleString()}`;
-      if (finalUsdEl) finalUsdEl.textContent = `$${finalUsd.toFixed(2)} USD`;
+      if (finalUgxEl) {
+        finalUgxEl.textContent = country === 'KE'
+          ? `KES ${finalKes.toLocaleString()}`
+          : (country === 'GLOBAL' ? `$${finalUsd.toFixed(2)} USD` : `UGX ${finalUgx.toLocaleString()}`);
+      }
+      if (finalUsdEl) {
+        finalUsdEl.textContent = country === 'KE'
+          ? `$${finalUsd.toFixed(2)} USD • UGX ${finalUgx.toLocaleString()}`
+          : (country === 'GLOBAL' ? `UGX ${finalUgx.toLocaleString()} • KES ${finalKes.toLocaleString()}` : `$${finalUsd.toFixed(2)} USD`);
+      }
       if (cashBtnLbl) cashBtnLbl.textContent = finalUgx > 0 ? `Desk Cash (${finalUgx.toLocaleString()})` : 'Waive / Zero Fee (UGX 0)';
-      return { baseUgx, discUgx, finalUgx, finalUsd };
+      return { baseUgx, discUgx, finalUgx, finalUsd, finalKes, country };
     }
 
     async function triggerClinicGateway(methodKey) {
@@ -9343,12 +9396,21 @@
         document.getElementById('cpm-phone')?.focus();
         return;
       }
+      if (methodKey === 'mpesa_kenya' && (!phone || phone.replace(/\D/g, '').length < 9)) {
+        showNorwellToast('Enter the Kenyan client phone number (e.g. +254712345678) for M-Pesa prompt.', 'error');
+        document.getElementById('cpm-phone')?.focus();
+        return;
+      }
 
-      const gateway = methodKey === 'paystack_card' ? 'paystack' : 'iotech';
-      const payment_method = methodKey === 'iotech_momo' ? 'mobile_money' : 'card';
+      const country = document.getElementById('cpm-country')?.value || 'UG';
+      const preferred_currency = country === 'KE' ? 'KES' : (country === 'UG' && methodKey.startsWith('iotech') ? 'UGX' : 'USD');
+      const gateway = (methodKey === 'paystack_card' || methodKey === 'mpesa_kenya') ? 'paystack' : 'iotech';
+      const payment_method = (methodKey === 'iotech_momo' || methodKey === 'mpesa_kenya') ? 'mobile_money' : 'card';
 
       statusBox.classList.remove('hidden');
-      statusTxt.textContent = `Contacting ${gateway.toUpperCase()} gateway for UGX ${feeUgx.toLocaleString()} ($${feeUsd})...`;
+      statusTxt.textContent = methodKey === 'mpesa_kenya'
+        ? `Initializing M-Pesa Kenya (KES) prompt for $${feeUsd}...`
+        : `Contacting ${gateway.toUpperCase()} (${preferred_currency}) for $${feeUsd}...`;
 
       const res = await NorwellApi.call('initiate_payment', {
         method: 'POST',
@@ -9356,6 +9418,8 @@
         body: {
           gateway,
           payment_method,
+          country,
+          preferred_currency,
           item_type: 'consultation',
           appointment_id: apt.id,
           send_to_doctor: true,
@@ -9382,12 +9446,13 @@
       document.getElementById('cpm-verify-btn').classList.remove('hidden');
 
       if (gateway === 'paystack' && !d.is_demo && window.PaystackPop?.setup && d.paystack_public_key) {
-        statusTxt.textContent = `Paystack checkout opened (${d.reference})...`;
+        statusTxt.textContent = `${methodKey === 'mpesa_kenya' ? 'M-Pesa Kenya' : 'Paystack'} checkout opened (${d.reference})...`;
         PaystackPop.setup({
           key: d.paystack_public_key,
           email: d.customer_email || email,
-          amount: Math.round(feeUsd * 100),
-          currency: d.currency || 'USD',
+          amount: d.paystack_amount_minor || Math.round(feeUsd * 100),
+          currency: d.currency || preferred_currency || 'USD',
+          channels: Array.isArray(d.channels) ? d.channels : undefined,
           ref: d.reference,
           callback: () => verifyClinicGatewayNow(true),
           onClose: () => { statusTxt.textContent = `Checkout closed. Click "Verify Payment & Send to Doctor" if paid (${d.reference}).`; }
@@ -10689,8 +10754,16 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Client Country / Payment Channel</label>
+          <select id="cpm-country" onchange="updateClinicPayCountry()" class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900">
+            <option value="UG">Uganda (UGX • ioTec Mobile Money / Card)</option>
+            <option value="KE">Kenya (KES • M-Pesa / Card)</option>
+            <option value="GLOBAL">Global / International (USD • Card / Bank)</option>
+          </select>
+        </div>
         <div>
-          <label class="block text-[11px] font-bold text-slate-700 mb-1">Client Phone (for MoMo STK Push)</label>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Client Phone (for MoMo / M-Pesa)</label>
           <input id="cpm-phone" type="tel" placeholder="+256 770 000 000" class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300 font-mono" />
         </div>
         <div>
@@ -10719,14 +10792,17 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-        <button type="button" onclick="triggerClinicGateway('iotech_momo')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black flex items-center justify-center gap-1.5 shadow-sm">
-          <i class="fas fa-mobile-screen-button"></i> Prompt ioTec MoMo
+        <button id="cpm-btn-ug-momo" type="button" onclick="triggerClinicGateway('iotech_momo')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black flex items-center justify-center gap-1.5 shadow-sm">
+          <i class="fas fa-mobile-screen-button"></i> Prompt ioTec MoMo (UGX)
         </button>
-        <button type="button" onclick="triggerClinicGateway('paystack_card')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black flex items-center justify-center gap-1.5 shadow-sm">
-          <i class="fas fa-credit-card"></i> Paystack Card / Bank
+        <button id="cpm-btn-ke-mpesa" type="button" onclick="triggerClinicGateway('mpesa_kenya')" class="hidden min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black flex items-center justify-center gap-1.5 shadow-sm">
+          <i class="fas fa-mobile-screen-button"></i> Prompt M-Pesa Kenya (KES)
         </button>
-        <button type="button" onclick="triggerClinicGateway('iotech_card')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold flex items-center justify-center gap-1.5">
-          <i class="fas fa-credit-card"></i> ioTec Card
+        <button id="cpm-btn-paystack" type="button" onclick="triggerClinicGateway('paystack_card')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black flex items-center justify-center gap-1.5 shadow-sm">
+          <i class="fas fa-credit-card"></i> <span id="cpm-paystack-label">Card / Bank (USD)</span>
+        </button>
+        <button id="cpm-btn-iotech-card" type="button" onclick="triggerClinicGateway('iotech_card')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold flex items-center justify-center gap-1.5">
+          <i class="fas fa-credit-card"></i> ioTec Card (UGX/USD)
         </button>
         <button type="button" onclick="triggerClinicGateway('cash')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center justify-center gap-1.5 shadow-sm">
           <i class="fas fa-money-bill-wave"></i> <span id="cpm-cash-btn-label">Desk Cash (250k)</span>
