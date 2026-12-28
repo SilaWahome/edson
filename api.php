@@ -3804,6 +3804,8 @@ if ($action === 'collect_clinic_fee' && $requestMethod === 'POST') {
     }
     $id = (int)($input['id'] ?? 0);
     $feeUgx = max(0, (float)($input['fee_ugx'] ?? 250000));
+    $discountUgx = max(0, (float)($input['discount_ugx'] ?? 0));
+    $discountNote = trim((string)($input['discount_note'] ?? ''));
     $fx = getLatestUsdUgxRate(false);
     $rate = (float)($fx['rate'] ?? 4350);
     $feeUsd = round($feeUgx / ($rate > 0 ? $rate : 4350), 2);
@@ -3830,15 +3832,22 @@ if ($action === 'collect_clinic_fee' && $requestMethod === 'POST') {
             $apt['patient_email'] ?: 'clinic-patient@norland.com',
             $apt['patient_phone'] ?: '',
             "Medical Consultation ({$apt['appointment_code']})",
-            json_encode(['recorded_by' => $user['name'], 'appointment_id' => $id, 'fee_ugx' => $feeUgx])
+            json_encode([
+                'recorded_by' => $user['name'],
+                'appointment_id' => $id,
+                'fee_ugx' => $feeUgx,
+                'discount_ugx' => $discountUgx,
+                'discount_note' => $discountNote
+            ])
         ]);
     }
     $pdo->prepare("UPDATE medical_appointments SET payment_status = 'PAID', payment_reference = COALESCE(NULLIF(payment_reference, ''), ?), consultation_fee_usd = ?, status = ? WHERE id = ?")
         ->execute([$payRef ?: null, $feeUsd, $newStatus, $id]);
 
-    logTelemetry($pdo, 'CLINIC_FEE_COLLECTED', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Collected UGX " . number_format($feeUgx) . " (\${$feeUsd}) via {$payMethod} for {$apt['patient_name']} ({$apt['appointment_code']}) and set status {$newStatus}", 'SUCCESS', ['appointment_id' => $id, 'fee_ugx' => $feeUgx, 'fee_usd' => $feeUsd, 'payment_method' => $payMethod, 'payment_reference' => $payRef, 'status' => $newStatus]);
+    $discSuffix = $discountUgx > 0 ? (" [Cash Discount: UGX " . number_format($discountUgx) . ($discountNote !== '' ? " - {$discountNote}" : '') . "]") : '';
+    logTelemetry($pdo, 'CLINIC_FEE_COLLECTED', $user['name'], $user['norland_id'] ?? null, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1', "Collected UGX " . number_format($feeUgx) . " (\${$feeUsd}) via {$payMethod} for {$apt['patient_name']} ({$apt['appointment_code']}){$discSuffix} and set status {$newStatus}", 'SUCCESS', ['appointment_id' => $id, 'fee_ugx' => $feeUgx, 'discount_ugx' => $discountUgx, 'discount_note' => $discountNote, 'fee_usd' => $feeUsd, 'payment_method' => $payMethod, 'payment_reference' => $payRef, 'status' => $newStatus]);
 
-    respond(['status' => 'success', 'id' => $id, 'fee_ugx' => $feeUgx, 'fee_usd' => $feeUsd, 'payment_reference' => $payRef, 'new_status' => $newStatus]);
+    respond(['status' => 'success', 'id' => $id, 'fee_ugx' => $feeUgx, 'discount_ugx' => $discountUgx, 'fee_usd' => $feeUsd, 'payment_reference' => $payRef, 'new_status' => $newStatus]);
 }
 
 function ensureStaffShiftsTable(PDO $pdo): void {

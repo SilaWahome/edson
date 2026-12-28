@@ -1901,8 +1901,13 @@
                 <label class="block text-[11px] font-bold text-slate-700 mb-1">Consultation + Checkup Fee (USD • 250,000 UGX)</label>
                 <div class="flex gap-1.5">
                   <input id="apt-fee-usd" type="number" step="0.01" min="0" value="57.47" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:outline-none focus:border-emerald-600" />
-                  <button type="button" onclick="document.getElementById('apt-fee-usd').value = (250000 / (window.NorwellCurrency ? NorwellCurrency.getRate() : 4350)).toFixed(2)" title="Set UGX 250,000" class="px-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-black whitespace-nowrap">250k UGX</button>
+                  <button type="button" onclick="document.getElementById('apt-discount-ugx').value = '0'; applyAptCashDiscount();" title="Reset to UGX 250,000" class="px-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-black whitespace-nowrap">250k UGX</button>
                 </div>
+              </div>
+              <div id="apt-discount-wrap">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Cash Discount (UGX) <span class="font-normal text-slate-400">optional</span></label>
+                <input id="apt-discount-ugx" type="number" min="0" max="250000" step="1000" value="0" oninput="applyAptCashDiscount()" placeholder="e.g. 50000" class="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:outline-none focus:border-emerald-600" />
+                <p id="apt-discount-preview" class="text-[10px] text-emerald-700 font-bold mt-1 hidden"></p>
               </div>
               <div id="apt-pay-wrap">
                 <label class="block text-[11px] font-bold text-slate-700 mb-1">Consultation Payment</label>
@@ -7863,7 +7868,7 @@
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${a.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-800' : (a.status === 'CHECKED_IN' ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-700')}">${a.status}</span>
               </td>
               <td class="p-3.5 text-right space-x-1">
-                ${a.payment_status !== 'PAID' && a.visit_type !== 'VIRTUAL' ? `<button type="button" onclick="collectClinicFeeAndCheckIn(${a.id})" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10px] font-extrabold">Collect 250k UGX &amp; Send to Doctor</button>` : ''}
+                ${a.payment_status !== 'PAID' && a.visit_type !== 'VIRTUAL' ? `<button type="button" onclick="collectClinicFeeAndCheckIn(${a.id})" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10px] font-extrabold">Prompt / Collect Fee &amp; Send to Doctor</button>` : ''}
                 ${a.status === 'SCHEDULED' && (a.payment_status === 'PAID' || a.visit_type === 'VIRTUAL') ? `<button type="button" onclick="updateAptStatus(${a.id}, 'CHECKED_IN')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[10px] font-bold">Send to Doctor</button>` : ''}
                 <button type="button" onclick="selectAptForConsult(${a.id})" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 text-[10px] font-bold">Consult</button>
               </td>
@@ -7958,6 +7963,26 @@
       const off = 'px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900';
       document.getElementById('apt-type-inperson').className = virtual ? off : on;
       document.getElementById('apt-type-virtual').className = virtual ? on : off;
+      const discWrap = document.getElementById('apt-discount-wrap');
+      if (discWrap) discWrap.classList.toggle('hidden', virtual);
+    }
+
+    function applyAptCashDiscount() {
+      const rate = (window.NorwellCurrency && typeof NorwellCurrency.getRate === 'function') ? NorwellCurrency.getRate() : 4350;
+      const discEl = document.getElementById('apt-discount-ugx');
+      const feeEl = document.getElementById('apt-fee-usd');
+      const prevEl = document.getElementById('apt-discount-preview');
+      const discUgx = Math.max(0, Math.min(250000, Number(discEl?.value || 0)));
+      const netUgx = Math.max(0, 250000 - discUgx);
+      if (feeEl) feeEl.value = (netUgx / (rate || 4350)).toFixed(2);
+      if (prevEl) {
+        if (discUgx > 0) {
+          prevEl.textContent = `Discounted Fee: UGX ${netUgx.toLocaleString()} (saved UGX ${discUgx.toLocaleString()})`;
+          prevEl.classList.remove('hidden');
+        } else {
+          prevEl.classList.add('hidden');
+        }
+      }
     }
 
     async function submitScheduleAppointment(e) {
@@ -7965,6 +7990,11 @@
       const visitType = document.getElementById('apt-visit-type').value || 'IN_PERSON';
       const rawPaySel = document.getElementById('apt-payment-status').value;
       const promptGatewayNow = (visitType !== 'VIRTUAL' && rawPaySel === 'PROMPT_GATEWAY');
+      const discUgx = Math.max(0, Number(document.getElementById('apt-discount-ugx')?.value || 0));
+      let reasonTxt = document.getElementById('apt-reason').value.trim();
+      if (visitType !== 'VIRTUAL' && discUgx > 0) {
+        reasonTxt = `${reasonTxt ? reasonTxt + ' ' : ''}[Cash Discount: UGX ${discUgx.toLocaleString()}]`;
+      }
       const res = await NorwellApi.call('schedule_appointment', {
         method: 'POST',
         token: getToken(),
@@ -7978,7 +8008,7 @@
           scheduled_at: document.getElementById('apt-scheduled-at').value.replace('T', ' '),
           consultation_fee_usd: Number(document.getElementById('apt-fee-usd').value || 20),
           payment_status: promptGatewayNow ? 'PENDING' : rawPaySel,
-          reason: document.getElementById('apt-reason').value.trim()
+          reason: reasonTxt
         }
       });
       if (!res.ok || res.data?.status !== 'success') {
@@ -7986,6 +8016,8 @@
         return;
       }
       e.target.reset();
+      if (document.getElementById('apt-discount-ugx')) document.getElementById('apt-discount-ugx').value = '0';
+      document.getElementById('apt-discount-preview')?.classList.add('hidden');
       setAptVisitType('IN_PERSON');
       await loadClinicData();
       await fetchAdminPayments();
@@ -8580,6 +8612,7 @@
 
     let _posIotecPollTimer = null;
     let _posActiveIotecRef = '';
+    let _posPendingReceiptSnapshot = null;
 
     async function submitPosCheckout(e) {
       e.preventDefault();
@@ -8669,6 +8702,32 @@
         return;
       }
 
+      const receiptSnapshot = {
+        reference: '',
+        client_type: clientType,
+        customer_name: custName,
+        customer_phone: custPhone,
+        customer_norland_id: custNlid,
+        notes: document.getElementById('pos-notes').value.trim(),
+        rate: rate || 4350,
+        total_usd: totalUsd,
+        total_ugx: orderUgxNum,
+        cash_tendered_ugx: isCash ? cashState.tendered_ugx : 0,
+        change_due_ugx: isCash ? cashState.change_ugx : 0,
+        cash_summary_text: isCash ? cashState.summary_text : '',
+        backordered_units: totalBoUnits,
+        cashier: (typeof getCurrentUser === 'function' && getCurrentUser()?.name) ? getCurrentUser().name : 'Staff',
+        created_at: new Date().toLocaleString(),
+        items: posCart.map(it => ({
+          name: it.name,
+          quantity: it.quantity,
+          price_usd: it.price,
+          line_usd: it.price * it.quantity,
+          line_ugx: Math.round(it.price * it.quantity * (rate || 4350)),
+          backordered: Math.max(0, it.quantity - it.max)
+        }))
+      };
+
       const res = await NorwellApi.call('pos_checkout', {
         method: 'POST',
         token: getToken(),
@@ -8677,7 +8736,7 @@
           customer_name: custName,
           customer_phone: custPhone,
           customer_norland_id: custNlid,
-          notes: document.getElementById('pos-notes').value.trim(),
+          notes: receiptSnapshot.notes,
           allow_backorder: allowBackorder,
           cash_denominations: isCash && cashState.tendered_ugx > 0 ? cashState.denominations : null,
           cash_tendered_ugx: isCash ? cashState.tendered_ugx : 0,
@@ -8687,6 +8746,8 @@
       });
 
       if (res.ok && res.data?.status === 'pending_iotec') {
+        receiptSnapshot.reference = res.data.reference || '';
+        _posPendingReceiptSnapshot = receiptSnapshot;
         startPosIotecPolling(res.data);
         return;
       }
@@ -8696,16 +8757,109 @@
         return;
       }
 
+      receiptSnapshot.reference = res.data.reference || 'POS-RCPT';
+      receiptSnapshot.backordered_units = Number(res.data.backordered_units ?? totalBoUnits);
+
       finalizePosUiReset(e.target);
       await loadInventoryData();
       await loadBackordersData();
       await loadPosData();
-      const boMsg = Number(res.data.backordered_units || 0) > 0 ? ` (${res.data.backordered_units} unit(s) queued in Backorders)` : '';
+      const boMsg = receiptSnapshot.backordered_units > 0 ? ` (${receiptSnapshot.backordered_units} unit(s) queued in Backorders)` : '';
       showNorwellToast(isEw
-        ? `E-Wallet Variance Logged (${res.data.reference})${boMsg}`
-        : `Cash Sale Cleared (${res.data.reference}): UGX ${totalUgx} collected!${boMsg}`,
+        ? `E-Wallet Variance Logged (${receiptSnapshot.reference})${boMsg}`
+        : `Cash Sale Cleared (${receiptSnapshot.reference}): UGX ${totalUgx} collected!${boMsg}`,
         isEw ? 'warning' : 'success'
       );
+      await promptPosReceipt(receiptSnapshot);
+    }
+
+    async function promptPosReceipt(receipt) {
+      if (!receipt) return;
+      const dlg = await openNorwellDialog({
+        badge: 'POS RECEIPT READY',
+        title: `Sale Completed (${receipt.reference}) — Get Receipt?`,
+        acceptLabel: 'View & Print Receipt',
+        declineLabel: 'Skip',
+        messageHtml: `
+          <div class="space-y-2 text-xs text-slate-600">
+            <p>Client: <strong class="text-slate-900">${receipt.customer_name}</strong> • Total: <strong class="text-emerald-700">UGX ${Number(receipt.total_ugx || 0).toLocaleString()}</strong> ($${Number(receipt.total_usd || 0).toFixed(2)})</p>
+            ${receipt.cash_tendered_ugx > 0 ? `<p>Cash Tendered: <strong>UGX ${Number(receipt.cash_tendered_ugx).toLocaleString()}</strong> • Change Due: <strong>UGX ${Number(Math.max(0, receipt.change_due_ugx || 0)).toLocaleString()}</strong></p>` : ''}
+            <p>Click <strong>View &amp; Print Receipt</strong> to open the itemized receipt.</p>
+          </div>
+        `
+      });
+      if (dlg.accepted) {
+        openPosReceiptModal(receipt);
+      }
+    }
+
+    function openPosReceiptModal(receipt) {
+      let modal = document.getElementById('pos-receipt-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'pos-receipt-modal';
+        modal.className = 'fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4';
+        modal.onclick = () => modal.classList.add('hidden');
+        document.body.appendChild(modal);
+      }
+      const isEw = receipt.client_type === 'NORLAND_EWALLET';
+      const methodLabel = isEw ? 'Norland E-Wallet (Variance)' : (receipt.client_type === 'IOTEC_MOMO' ? 'ioTec Mobile Money' : 'POS Cash');
+      const itemsRows = (receipt.items || []).map(it => `
+        <div class="flex justify-between gap-2 py-1 border-b border-dashed border-slate-200 text-xs">
+          <div>
+            <span class="font-bold text-slate-900">${it.quantity}× ${it.name}</span>
+            ${it.backordered > 0 ? `<span class="block text-[10px] font-bold text-rose-600">(${it.backordered} Backorder)</span>` : ''}
+          </div>
+          <span class="font-mono font-bold text-slate-900 whitespace-nowrap">UGX ${Number(it.line_ugx || 0).toLocaleString()}</span>
+        </div>
+      `).join('');
+
+      modal.innerHTML = `
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 p-6" onclick="event.stopPropagation()">
+          <div class="flex items-start justify-between border-b border-slate-200 pb-4 mb-4">
+            <div>
+              <span class="text-[10px] font-black uppercase tracking-widest text-emerald-700">Edson Prucka • Norland Regional POS</span>
+              <h3 class="text-lg font-black text-slate-900">Official POS Sale Receipt</h3>
+              <p class="text-[10px] text-slate-500">Cham Towers, Level 1, Rm 159 • Kampala Rd</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${isEw ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${methodLabel}</span>
+          </div>
+
+          <div class="space-y-1.5 text-xs bg-slate-50 p-3.5 rounded-2xl border border-slate-200 mb-4">
+            <div class="flex justify-between"><span class="text-slate-500">Receipt Ref:</span><span class="font-mono font-black text-slate-900">${receipt.reference}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Client:</span><span class="font-bold text-slate-900">${receipt.customer_name}${receipt.customer_phone ? ` (${receipt.customer_phone})` : ''}</span></div>
+            ${receipt.customer_norland_id ? `<div class="flex justify-between"><span class="text-slate-500">Norland ID:</span><span class="font-mono font-bold text-slate-900">${receipt.customer_norland_id}</span></div>` : ''}
+            <div class="flex justify-between"><span class="text-slate-500">Served By:</span><span class="font-bold text-slate-800">${receipt.cashier || 'Staff'}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Date / Time:</span><span class="font-mono text-[11px] text-slate-600">${receipt.created_at || new Date().toLocaleString()}</span></div>
+          </div>
+
+          <div class="max-h-48 overflow-y-auto mb-4 px-1">
+            ${itemsRows}
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-900 text-white text-xs space-y-1 mb-5">
+            <div class="flex justify-between items-center text-sm font-black">
+              <span>${isEw ? 'Stock Value (Variance):' : 'Total Paid:'}</span>
+              <span>UGX ${Number(receipt.total_ugx || 0).toLocaleString()} ($${Number(receipt.total_usd || 0).toFixed(2)})</span>
+            </div>
+            ${receipt.cash_tendered_ugx > 0 ? `
+              <div class="flex justify-between text-[11px] text-slate-300 pt-1 border-t border-slate-700">
+                <span>Cash Tendered:</span><span class="font-mono">UGX ${Number(receipt.cash_tendered_ugx).toLocaleString()}</span>
+              </div>
+              <div class="flex justify-between text-[11px] text-emerald-300 font-bold">
+                <span>Change Given:</span><span class="font-mono">UGX ${Number(Math.max(0, receipt.change_due_ugx || 0)).toLocaleString()}</span>
+              </div>
+            ` : ''}
+            ${receipt.backordered_units > 0 ? `<p class="text-[11px] text-rose-300 font-bold pt-1">Note: ${receipt.backordered_units} unit(s) placed on Backorder.</p>` : ''}
+          </div>
+
+          <div class="no-print flex items-center gap-3">
+            <button type="button" onclick="window.print()" class="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold"><i class="fas fa-print mr-1"></i> Print Receipt</button>
+            <button type="button" onclick="document.getElementById('pos-receipt-modal').classList.add('hidden')" class="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold">Done</button>
+          </div>
+        </div>
+      `;
+      modal.classList.remove('hidden');
     }
 
     function finalizePosUiReset(formEl) {
@@ -8744,13 +8898,17 @@
       }
       const st = res.data?.payment_state;
       if (st === 'COMPLETED') {
+        const snap = _posPendingReceiptSnapshot ? { ..._posPendingReceiptSnapshot, reference: res.data.reference || _posPendingReceiptSnapshot.reference, backordered_units: Number(res.data.backordered_units ?? _posPendingReceiptSnapshot.backordered_units ?? 0) } : null;
+        _posPendingReceiptSnapshot = null;
         cancelPosIotecWait();
         finalizePosUiReset(document.querySelector('#tab-pos form'));
         await loadInventoryData();
         await loadPosData();
         const boMsg = Number(res.data.backordered_units || 0) > 0 ? ` (${res.data.backordered_units} on Backorder)` : '';
         showNorwellToast(`ioTec MoMo Paid & Stock Updated (${res.data.reference})${boMsg}!`);
+        if (snap) await promptPosReceipt(snap);
       } else if (st === 'FAILED') {
+        _posPendingReceiptSnapshot = null;
         cancelPosIotecWait();
         showNorwellToast(res.data?.message || 'ioTec Mobile Money payment failed/cancelled.', 'error');
       }
@@ -9110,17 +9268,42 @@
       document.getElementById('cpm-patient').textContent = `${apt.patient_name} (${apt.appointment_code})`;
       document.getElementById('cpm-phone').value = apt.patient_phone || '';
       document.getElementById('cpm-email').value = apt.patient_email || '';
+      const fx = (window.NorwellCurrency && typeof NorwellCurrency.getRate === 'function') ? NorwellCurrency.getRate() : 4350;
+      const schedUsd = Number(apt.consultation_fee_usd || 0);
+      const baseUgx = (schedUsd > 0 && Math.abs(schedUsd - (250000 / (fx || 4350))) > 0.25)
+        ? Math.max(0, Math.round((schedUsd * (fx || 4350)) / 500) * 500)
+        : 250000;
+      window._clinicPayBaseUgx = baseUgx;
+      if (document.getElementById('cpm-discount-ugx')) document.getElementById('cpm-discount-ugx').value = '0';
+      if (document.getElementById('cpm-discount-note')) document.getElementById('cpm-discount-note').value = '';
+      updateClinicPayTotals();
       document.getElementById('cpm-status-box').classList.add('hidden');
       document.getElementById('cpm-verify-btn').classList.add('hidden');
       document.getElementById('clinic-pay-modal').classList.remove('hidden');
     }
 
+    function updateClinicPayTotals() {
+      const fx = (window.NorwellCurrency && typeof NorwellCurrency.getRate === 'function') ? NorwellCurrency.getRate() : 4350;
+      const baseUgx = Number(window._clinicPayBaseUgx ?? 250000);
+      const discUgx = Math.max(0, Math.min(baseUgx, Number(document.getElementById('cpm-discount-ugx')?.value || 0)));
+      const finalUgx = Math.max(0, baseUgx - discUgx);
+      const finalUsd = Number((finalUgx / (fx || 4350)).toFixed(2));
+      const baseNote = document.getElementById('cpm-base-note');
+      const finalUgxEl = document.getElementById('cpm-final-ugx');
+      const finalUsdEl = document.getElementById('cpm-final-usd');
+      const cashBtnLbl = document.getElementById('cpm-cash-btn-label');
+      if (baseNote) baseNote.textContent = discUgx > 0 ? `Base: UGX ${baseUgx.toLocaleString()} − Discount: UGX ${discUgx.toLocaleString()}` : `Base Fee: UGX ${baseUgx.toLocaleString()}`;
+      if (finalUgxEl) finalUgxEl.textContent = `UGX ${finalUgx.toLocaleString()}`;
+      if (finalUsdEl) finalUsdEl.textContent = `$${finalUsd.toFixed(2)} USD`;
+      if (cashBtnLbl) cashBtnLbl.textContent = finalUgx > 0 ? `Desk Cash (${finalUgx.toLocaleString()})` : 'Waive / Zero Fee (UGX 0)';
+      return { baseUgx, discUgx, finalUgx, finalUsd };
+    }
+
     async function triggerClinicGateway(methodKey) {
       const apt = _clinicPayActiveApt;
       if (!apt) return;
-      const fx = (window.NorwellCurrency && typeof NorwellCurrency.getRate === 'function') ? NorwellCurrency.getRate() : 4350;
-      const feeUgx = 250000;
-      const feeUsd = Number((feeUgx / (fx || 4350)).toFixed(2));
+      const { discUgx, finalUgx: feeUgx, finalUsd: feeUsd } = updateClinicPayTotals();
+      const discountNote = document.getElementById('cpm-discount-note')?.value.trim() || '';
       const phone = document.getElementById('cpm-phone').value.trim();
       const email = document.getElementById('cpm-email').value.trim() || 'clinic-patient@norland.com';
       const statusBox = document.getElementById('cpm-status-box');
@@ -9130,16 +9313,28 @@
         const res = await NorwellApi.call('collect_clinic_fee', {
           method: 'POST',
           token: getToken(),
-          body: { id: apt.id, fee_ugx: feeUgx, payment_method: 'cash', send_to_doctor: true }
+          body: {
+            id: apt.id,
+            fee_ugx: feeUgx,
+            discount_ugx: discUgx,
+            discount_note: discountNote,
+            payment_method: 'cash',
+            send_to_doctor: true
+          }
         });
         if (!res.ok || res.data?.status !== 'success') {
           showNorwellToast(res.data?.message || 'Could not collect cash fee.', 'error');
           return;
         }
         closeClinicPayModal();
-        showNorwellToast('UGX 250,000 Cash recorded & patient sent to Doctor queue!');
+        showNorwellToast(`UGX ${feeUgx.toLocaleString()} Cash recorded${discUgx > 0 ? ` (Discount: UGX ${discUgx.toLocaleString()})` : ''} & patient sent to Doctor queue!`);
         await loadClinicData();
         await fetchAdminPayments();
+        return;
+      }
+
+      if (feeUgx <= 0) {
+        showNorwellToast('Fee is UGX 0 after discount. Click "Waive / Zero Fee (UGX 0)" to send patient to Doctor.', 'warning');
         return;
       }
 
@@ -9220,8 +9415,9 @@
         body: { reference: _clinicPayRef }
       });
       if (res.ok && res.data?.status === 'success' && res.data?.verified) {
+        const { finalUgx } = updateClinicPayTotals();
         closeClinicPayModal();
-        showNorwellToast('UGX 250,000 payment verified & patient sent to Doctor queue!');
+        showNorwellToast(`UGX ${finalUgx.toLocaleString()} payment verified & patient sent to Doctor queue!`);
         await loadClinicData();
         await fetchAdminPayments();
       } else if (forceFeedback) {
@@ -10501,6 +10697,25 @@
           <label class="block text-[11px] font-bold text-slate-700 mb-1">Client Email (Receipt / Paystack)</label>
           <input id="cpm-email" type="email" placeholder="patient@email.com" class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300" />
         </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Cash Discount (UGX)</label>
+          <input id="cpm-discount-ugx" type="number" min="0" step="1000" value="0" oninput="updateClinicPayTotals()" placeholder="0" class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300 font-mono font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 mb-1">Discount Reason <span class="font-normal text-slate-400">optional</span></label>
+          <input id="cpm-discount-note" type="text" placeholder="e.g. Loyal client / Senior" class="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300" />
+        </div>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+        <div>
+          <span class="text-[10px] font-bold uppercase text-slate-500 block">Amount to Prompt / Collect</span>
+          <span id="cpm-base-note" class="text-[11px] text-slate-500">Base Fee: UGX 250,000</span>
+        </div>
+        <div class="text-right">
+          <strong id="cpm-final-ugx" class="text-base font-black text-emerald-700 block">UGX 250,000</strong>
+          <span id="cpm-final-usd" class="text-[11px] font-mono text-slate-500">$57.47 USD</span>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -10514,7 +10729,7 @@
           <i class="fas fa-credit-card"></i> ioTec Card
         </button>
         <button type="button" onclick="triggerClinicGateway('cash')" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center justify-center gap-1.5 shadow-sm">
-          <i class="fas fa-money-bill-wave"></i> Desk Cash (250k)
+          <i class="fas fa-money-bill-wave"></i> <span id="cpm-cash-btn-label">Desk Cash (250k)</span>
         </button>
       </div>
 
